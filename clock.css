@@ -1,0 +1,15 @@
+/* City clock: no changes to the weather layout or palette. */
+.city-block{align-items:flex-start;gap:24px}
+.city-copy{min-width:0;flex:1}
+.city-title{max-width:100%;overflow-wrap:anywhere}
+.city-title span{min-width:0}
+.city-meta{display:flex;align-items:center;gap:7px;min-height:28px;flex-wrap:wrap}
+.city-meta .timestamp{margin:0;gap:6px}
+.city-meta .refresh{padding:4px 5px;min-height:28px;min-width:28px;gap:5px;font-size:12px;border-radius:4px}
+.city-meta .refresh svg{width:14px;height:14px}
+.city-clock{flex:0 0 auto;min-width:106px;text-align:right;color:#1f2933;padding-top:1px}
+#city-time{display:block;font-size:32px;font-weight:600;letter-spacing:-.035em;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+#city-clock-label,#city-timezone,#city-clock-date{display:block;margin-top:5px;color:#68717d;font-size:11px;font-weight:500;line-height:1.3}
+#city-timezone,#city-clock-date{margin-top:2px}
+#city-timezone:empty{display:none}
+@media(max-width:640px){.city-block{gap:12px}.city-title{font-size:clamp(20px,5.65vw,26px);gap:5px}.city-title svg{width:16px}.city-clock{min-width:79px;padding-top:1px}#city-time{font-size:25px}#city-clock-label,#city-clock-date{font-size:10px}#city-timezone{display:none}.city-meta{gap:3px;min-height:32px}.city-meta .timestamp{font-size:11px}.city-meta .refresh{min-width:32px;min-height:32px;padding:4px}.city-meta .refresh span{display:none}}

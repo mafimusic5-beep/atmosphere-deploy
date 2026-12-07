@@ -1,0 +1,41 @@
+'use strict';
+let cityClockTimer;
+const clockFormats=new Map();
+function clockFormat(zone,kind){
+  const k=(zone||'device')+'|'+kind;
+  if(!clockFormats.has(k)){
+    const opt=kind==='time'?{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}:kind==='offset'?{timeZoneName:'shortOffset'}:kind==='short'?{timeZoneName:'short'}:kind==='day'?{year:'numeric',month:'2-digit',day:'2-digit'}:{weekday:'short',day:'numeric',month:'long'};
+    clockFormats.set(k,new Intl.DateTimeFormat(kind==='short'||kind==='offset'?'en-GB':'ru-RU',{...opt,...(zone?{timeZone:zone}:{})}));
+  }
+  return clockFormats.get(k);
+}
+function clockZone(){
+  for(const z of [data?.timezone,place?.timezone,key(place)===key(def)?'Europe/Moscow':null]){
+    if(z){try{clockFormat(z,'time');return z}catch{}}
+  }
+  return undefined;
+}
+function clockPart(zone,kind,now){return clockFormat(zone,kind).formatToParts(now).find(x=>x.type==='timeZoneName')?.value||''}
+function updateCityClock(){
+  const now=new Date(),zone=clockZone(),time=$('city-time'),label=$('city-clock-label'),tz=$('city-timezone'),dateEl=$('city-clock-date');
+  time.textContent=clockFormat(zone,'time').format(now);time.dateTime=now.toISOString();
+  label.textContent=zone?'Местное время':'Время устройства';
+  let offset=clockPart(zone,'offset',now).replace(/^GMT/,'UTC'),short=clockPart(zone,'short',now);
+  if(zone==='Europe/Moscow')short='MSK';
+  if(zone==='Europe/Amsterdam')short=offset==='UTC+2'?'CEST':'CET';
+  tz.textContent=zone?(short&&!/^GMT|^UTC/.test(short)?short+' · ':'')+offset:'';
+  dateEl.hidden=!zone||clockFormat(zone,'day').format(now)===clockFormat(undefined,'day').format(now);
+  if(!dateEl.hidden)dateEl.textContent=clockFormat(zone,'date').format(now);
+  const updated=$('weather-updated');
+  if(updated&&Number.isFinite(loadedAt)&&loadedAt>0){
+    const age=Math.max(0,Math.floor((now.getTime()-loadedAt)/60000)),cached=updated.dataset.cached==='true';
+    const ago=age===0?'только что':age<60?age+' мин назад':age<1440?Math.floor(age/60)+' ч назад':Math.floor(age/1440)+' дн назад';
+    const text=cached?'Сохранённый прогноз · '+ago:'Обновлено '+ago;
+    if(updated.textContent!==text)updated.textContent=text;
+    updated.title='Получено: '+clockFormat(zone,'time').format(new Date(loadedAt));
+  }
+}
+function scheduleCityClock(){clearTimeout(cityClockTimer);updateCityClock();cityClockTimer=setTimeout(scheduleCityClock,60000-Date.now()%60000+80)}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')scheduleCityClock()});
+window.addEventListener('pageshow',scheduleCityClock);
+scheduleCityClock();
