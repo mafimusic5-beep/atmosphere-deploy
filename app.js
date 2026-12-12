@@ -2,23 +2,56 @@
 const $=id=>document.getElementById(id),def={name:mfT("Санкт-Петербург"),latitude:59.9343,longitude:30.3351,country:mfT("Россия")},NS='http://www.w3.org/2000/svg';
 const icons={search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',loc:'<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',chev:'<path d="m6 9 6 6 6-6"/>',left:'<path d="m15 6-6 6 6 6"/>',right:'<path d="m9 6 6 6-6 6"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',refresh:'<path d="M20 11a8 8 0 1 0-2 6m2-13v7h-7"/>',drop:'<path d="M12 3C10 6 5 11 5 15a7 7 0 0 0 14 0c0-4-5-9-7-12Z"/>',wind:'<path d="M3 8h13a3 3 0 1 0-3-3M3 12h17a2.5 2.5 0 1 1-2.5 2.5M3 16h10a3 3 0 1 1-3 3"/>',pressure:'<path d="M5 19a9 9 0 1 1 14 0H5Z M12 14l4-5"/><circle cx="12" cy="14" r="1"/>',thermo:'<path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0Z M12 8v9"/>'};
 function svg(name,size=20){let s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('width',size);s.setAttribute('height',size);s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','1.65');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');s.setAttribute('aria-hidden','true');s.innerHTML=icons[name]||'';return s}
-// Meteofact weather pictograms: color, silhouette and precipitation intensity.
-const wxCloud=(fill='#A9C3DA',edge='#6888A6',shine='#DCEAF5')=>'<path d="M12 32.5a8 8 0 0 1-1.6-15.8 12 12 0 0 1 22.8-3.1A9.6 9.6 0 0 1 36 32.5Z" fill="'+fill+'" stroke="'+edge+'"/><path d="M12 20a5 5 0 0 1 4-2.5 8.5 8.5 0 0 1 12.2-5.3" stroke="'+shine+'" stroke-width="2.3" fill="none"/>';
-const wxSun='<g stroke="#F59A0A" stroke-width="2.4"><circle cx="24" cy="24" r="10.5" fill="#FFC933" stroke="#E99A0A"/><path d="M24 3v5m0 32v5M3 24h5m32 0h5M9 9l4 4m22 22 4 4M9 39l4-4m22-22 4-4"/><path d="M18 20a7 7 0 0 1 5-3" stroke="#FFF1A3" stroke-width="2.2"/></g>';
-const wxMoon='<path d="M29 5A19 19 0 1 0 43 31 16 16 0 0 1 29 5Z" fill="#899CF4" stroke="#4F63C3"/><path d="M38 5v8m-4-4h8M44 17v4m-2-2h4" stroke="#687EE0" stroke-width="1.8"/>';
-const wxFair=day=>day?wxSun:wxMoon;
-const wxPartial=(day,more=false)=>'<g transform="translate(-1 -2) scale(.71)">'+wxFair(day)+'</g><g transform="translate(5 8) scale(.91)">'+(day?wxCloud(more?'#A5BED2':'#C3DCEB','#7B9DB7','#F1F8FC'):wxCloud('#8799C6','#586D9E','#B9C9EF'))+'</g>';
-const wxOvercast=()=>'<g transform="translate(11 -3) scale(.78)">'+wxCloud('#8395B0','#687D9A','#A9BBD0')+'</g><g transform="translate(-3 7) scale(.92)">'+wxCloud('#B2C2D3','#798DA6','#DBE6F0')+'</g>';
-const wxRain=(level,shower=false,freeze=false)=>{
- const base=wxCloud(level===3?'#7186AE':'#9CB7D9',level===3?'#4E6491':'#637FA9','#D3E5F9');
- const drops=level===1?'<path d="m18 37-2 4m12-4-2 4"/>':level===2?'<path d="m14 36-3 7m13-7-3 7m13-7-3 7"/>':'<path d="m10 36-4 9m14-9-4 9m14-9-4 9m14-9-4 9"/>';
- const ice=freeze?'<path d="m24 36 3 3-3 3-3-3Z" fill="#C5F5FF" stroke="#148BAA"/>':'';
- return (shower?'<g transform="translate(0 -3) scale(.68)">'+wxSun+'</g>':'')+'<g transform="'+(shower?'translate(5 4) scale(.89)':'translate(0 0)')+'">'+base+'</g><g stroke="'+(freeze?'#0C9CBE':level===1?'#4299F0':'#1976E8')+'" stroke-width="'+(level===3?3:2.5)+'">'+drops+'</g>'+ice;
+// Meteofact soft-volume weather icons. Unique paint IDs per rendered icon.
+const wxPalette={
+ sun:[['0%','#fff4b9'],['38%','#ffdc70'],['76%','#ffc24d'],['100%','#e99a22']],
+ ray:[['0%','#ffe6a0'],['100%','#ffc050']],
+ moon:[['0%','#fff6d5'],['48%','#ffe39a'],['82%','#ffd16c'],['100%','#f0b547']],
+ light:[['0%','#f7fbff'],['35%','#e5f1fc'],['73%','#bfd8ef'],['100%','#94bde2']],
+ back:[['0%','#ecf6ff'],['48%','#bfd7ed'],['100%','#83a9cd']],
+ night:[['0%','#e5eefb'],['43%','#bbcde7'],['100%','#8fa7ca']],
+ storm:[['0%','#d5e6f5'],['33%','#9fbed8'],['72%','#7397b8'],['100%','#506e94']],
+ shine:[['0%','#ffffff',.65],['70%','#ffffff',0]],
+ cloudShade:[['0%','#6d9ec9',.26],['100%','#6d9ec9',0]],
+ warmShade:[['0%','#f5bb45',.22],['100%','#f5bb45',0]],
+ drop:[['0%','#a6e8ff'],['40%','#58c7f7'],['80%','#249ce4'],['100%','#1674be']],
+ ice:[['0%','#effcff'],['48%','#b4e9fa'],['100%','#58a5d0']],
+ flake:[['0%','#bce9ff'],['45%','#77c7ef'],['100%','#4098cd']],
+ bolt:[['0%','#fff4ad'],['45%','#ffdf69'],['100%','#ffb62c']],
+ star:[['0%','#d4e7f8'],['100%','#83a9ce']]
 };
-const wxFlake=(x,y,r=3.4)=>'<g transform="translate('+x+' '+y+')" stroke="#159BC9" stroke-width="1.65"><path d="M0 -'+r+'V'+r+'M-'+r+' 0H'+r+'M-'+(r*.7)+' -'+(r*.7)+' '+(r*.7)+' '+(r*.7)+'M-'+(r*.7)+' '+(r*.7)+' '+(r*.7)+' -'+(r*.7)+'"/></g>';
-const wxSnow=(level=2,shower=false)=> (shower?'<g transform="translate(0 -3) scale(.68)">'+wxSun+'</g>':'')+'<g transform="'+(shower?'translate(5 4) scale(.89)':'translate(0 0)')+'">'+wxCloud('#D0E8F6','#79AAC9','#F4FBFF')+'</g>'+ (level===1?wxFlake(18,39)+wxFlake(31,43):level===3?wxFlake(10,38,3)+wxFlake(19,44,3)+wxFlake(29,38,3)+wxFlake(38,44,3):wxFlake(13,40)+wxFlake(24,43)+wxFlake(35,38));
-const wxFog=(rime=false)=>'<g transform="translate(4 -3) scale(.84)">'+wxCloud('#D0DDE4','#94A9B5','#F4F8FA')+'</g><g stroke="'+(rime?'#70B9D2':'#8CA9BA')+'" stroke-width="2.8"><path d="M6 32h35M10 38h30M5 44h31"/></g>';
-const wxStorm=(hail=false,heavy=false)=>wxCloud('#7885B4','#4F5D95','#B9C7E9')+'<path d="M25 25 15 38h9l-3 9 14-16H25l4-6Z" fill="#FFD238" stroke="#DF9608" stroke-width="1.7"/>'+(hail?'<g fill="#B4E9FF" stroke="#268FC1"><circle cx="9" cy="39" r="2.3"/><circle cx="39" cy="40" r="2.3"/>'+(heavy?'<circle cx="35" cy="46" r="1.5"/>':'')+'</g>':'<g stroke="#377BE6" stroke-width="2.4"><path d="m11 35-3 7m34-7-3 7"/></g>');
+const wxPaint=name=>'url(#@'+name+')';
+function wxDefs(art){
+ const names=new Set(Array.from(art.matchAll(/url\(#@([a-zA-Z][a-zA-Z0-9]*)\)/g),m=>m[1]));
+ return '<defs>'+Array.from(names,name=>{
+ if(name==='fog')return '<linearGradient id="@fog" x1="0%" x2="100%" y1="0%" y2="20%"><stop stop-color="#b3d2ea"/><stop offset=".48" stop-color="#e5f1fc"/><stop offset="1" stop-color="#afcfe8"/></linearGradient>';
+ const attrs=name.endsWith('Shade')?'cx="50%" cy="50%" r="50%"':name==='shine'?'cx="32%" cy="21%" r="68%"':'cx="30%" cy="22%" r="92%"';
+ return '<radialGradient id="@'+name+'" '+attrs+'>'+wxPalette[name].map(([offset,color,opacity])=>'<stop offset="'+offset+'" stop-color="'+color+'"'+(opacity==null?'':' stop-opacity="'+opacity+'"')+'/>').join('')+'</radialGradient>';
+ }).join('')+'</defs>';
+}
+const wxShadow=(cx=24,cy=37,rx=19,ry=4,warm=false)=>'<ellipse cx="'+cx+'" cy="'+cy+'" rx="'+rx+'" ry="'+ry+'" fill="'+wxPaint(warm?'warmShade':'cloudShade')+'"/>';
+const wxCloudPath='M12 33C5.7 33 2.5 29.2 2.5 24.4c0-5.3 4.1-9.4 9.5-10 2.6-7.3 9.2-11.3 16-10.2 6.5 1 10.7 5.6 12.4 11.1 5.1 1 7.1 5.6 6 10.3C45.4 30.1 41.1 33 35.6 33Z';
+const wxCloud=(tone='light')=>wxShadow(24,34.5,22,5)+'<path d="'+wxCloudPath+'" fill="'+wxPaint(tone)+'"/><path d="'+wxCloudPath+'" fill="'+wxPaint('shine')+'" opacity=".68"/>';
+const wxSun=wxShadow(24,44,16,3,true)+'<g fill="'+wxPaint('ray')+'">'+Array.from({length:8},(_,i)=>'<rect x="22.3" y="2.5" width="3.4" height="7.4" rx="1.7" transform="rotate('+(i*45)+' 24 24)"/>').join('')+'</g><circle cx="24" cy="24" r="12.3" fill="'+wxPaint('sun')+'"/>';
+const wxStar=(x,y,r)=>'<path d="M0 '+(-r)+' Q'+(r*.2)+' '+(-r*.2)+' '+r+' 0 Q'+(r*.2)+' '+(r*.2)+' 0 '+r+' Q'+(-r*.2)+' '+(r*.2)+' '+(-r)+' 0 Q'+(-r*.2)+' '+(-r*.2)+' 0 '+(-r)+'Z" transform="translate('+x+' '+y+')" fill="'+wxPaint('star')+'"/>';
+const wxMoon=wxShadow(23,43,18,4)+'<path d="M26.6 4.5C13.1 3.9 4.2 13.2 4.2 24.1 4.2 36.1 14 44 25.4 42.1c9.7-1.7 15.4-8.4 16.4-16.8-5 5.2-13 7.1-19.2 2.7-8.4-5.9-6-17.9 4-23.5Z" fill="'+wxPaint('moon')+'"/>'+wxStar(39,9,3.1)+wxStar(32,18,2.5);
+const wxFair=day=>day?wxSun:wxMoon;
+const wxPartial=(day,more=false)=>'<g transform="translate(15 -1) scale(.69)">'+wxFair(day)+'</g><g transform="translate(0 9) scale(.96)">'+wxCloud(day?(more?'back':'light'):'night')+'</g>';
+const wxOvercast=()=>'<g transform="translate(11 2) scale(.76)">'+wxCloud('back')+'</g><g transform="translate(-.5 10) scale(.93)">'+wxCloud()+'</g>';
+const wxPrecipCloud=(tone,shower=false,day=true)=>(shower?'<g transform="translate(17 -1) scale(.57)">'+wxFair(day)+'</g>':'')+'<g transform="translate(1 '+(shower?5:2)+') scale(.94 .79)">'+wxCloud(tone)+'</g>';
+const wxDrop=(x,y,scale=1,freeze=false)=>'<g transform="translate('+x+' '+y+') scale('+scale+')"><path d="M2.9 -5.8C3.8-1.4 3.8 2.9.8 4.6-1.9 6.1-5 3.8-4.2.8-3.7-1.3-.7-4.3 2.9-5.8Z" fill="'+wxPaint(freeze?'ice':'drop')+'"/></g>';
+const wxFlake=(x,y,r=4.3)=>'<g transform="translate('+x+' '+y+') scale('+r/4.3+')" stroke="'+wxPaint('flake')+'" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">'+[0,60,120].map(i=>'<g transform="rotate('+i+')"><path d="M0-4.3V4.3M-1.6-3.1 0-1.7 1.6-3.1M-1.6 3.1 0 1.7 1.6 3.1" fill="none"/></g>').join('')+'</g>';
+const wxRain=(level,shower=false,freeze=false,day=true,drizzle=false)=>{
+ const positions=level===1?[[16,36],[31,39]]:level===2?[[12,35],[24,40],[36,35]]:[[8,35],[19,41],[30,35],[40,41]];
+ return wxPrecipCloud(level===3?'back':'light',shower,day)+positions.map(([x,y])=>wxDrop(x,y,drizzle ? .62 : level===1 ? .83 : .94,freeze)).join('')+(freeze?wxFlake(24,32,3):'');
+};
+const wxSnow=(level=2,shower=false,day=true,grains=false)=>{
+ const positions=level===1?[[17,35],[31,41]]:level===2?[[12,35],[24,41],[36,35]]:[[8,35],[19,41],[30,35],[40,41]];
+ return wxPrecipCloud('light',shower,day)+positions.map(([x,y])=>grains?'<circle cx="'+x+'" cy="'+y+'" r="2.3" fill="'+wxPaint('ice')+'"/>':wxFlake(x,y,level===3?3.4:4.1)).join('');
+};
+const wxFog=(rime=false)=>'<g transform="translate(1 3) scale(.94 .83)">'+wxCloud()+'</g><g fill="'+wxPaint(rime?'ice':'fog')+'"><rect x="11" y="25" width="27" height="3.4" rx="1.7"/><rect x="3" y="32" width="19" height="3.4" rx="1.7"/><rect x="25" y="32" width="20" height="3.4" rx="1.7"/><rect x="13" y="39" width="25" height="3.4" rx="1.7"/></g>';
+const wxStorm=(hail=false,heavy=false)=>wxPrecipCloud('storm')+'<path d="M25 23Q26 22 28 22h4q1.3 0 .5 1.5L27.8 31h5.7q1.1 0 .5 1.2L20.4 46q-1.5 1.1-.8-.8L23.3 35h-5.5q-1.2 0-.5-1.3Z" fill="'+wxPaint('bolt')+'"/>'+(hail?'<g fill="'+wxPaint('ice')+'"><circle cx="9" cy="36" r="2.8"/><circle cx="39" cy="35" r="2.8"/><circle cx="34" cy="43" r="'+(heavy?2.8:1.8)+'"/></g>':wxDrop(10,37,.83)+wxDrop(39,36,.83)+wxDrop(34,43,.56));
+let wxSequence=0;
 function weather(c,day=1){
  const isDay=day!==0;
  switch(c){
@@ -28,11 +61,11 @@ function weather(c,day=1){
  case 3:return[mfT("Пасмурно"),wxOvercast()];
  case 45:return[mfT("Туман"),wxFog()];
  case 48:return[mfT("Изморозь и туман"),wxFog(true)];
- case 51:return[mfT("Слабая морось"),wxRain(1)];
- case 53:return[mfT("Морось"),wxRain(2)];
- case 55:return[mfT("Сильная морось"),wxRain(3)];
- case 56:return[mfT("Слабая ледяная морось"),wxRain(1,false,true)];
- case 57:return[mfT("Ледяная морось"),wxRain(2,false,true)];
+ case 51:return[mfT("Слабая морось"),wxRain(1,false,false,isDay,true)];
+ case 53:return[mfT("Морось"),wxRain(2,false,false,isDay,true)];
+ case 55:return[mfT("Сильная морось"),wxRain(3,false,false,isDay,true)];
+ case 56:return[mfT("Слабая ледяная морось"),wxRain(1,false,true,isDay,true)];
+ case 57:return[mfT("Ледяная морось"),wxRain(2,false,true,isDay,true)];
  case 61:return[mfT("Небольшой дождь"),wxRain(1)];
  case 63:return[mfT("Дождь"),wxRain(2)];
  case 65:return[mfT("Сильный дождь"),wxRain(3)];
@@ -41,19 +74,19 @@ function weather(c,day=1){
  case 71:return[mfT("Небольшой снег"),wxSnow(1)];
  case 73:return[mfT("Снег"),wxSnow(2)];
  case 75:return[mfT("Сильный снег"),wxSnow(3)];
- case 77:return[mfT("Снежные зёрна"),wxSnow(1)];
- case 80:return[mfT("Небольшой ливень"),wxRain(1,isDay)];
- case 81:return[mfT("Ливень"),wxRain(2,isDay)];
- case 82:return[mfT("Сильный ливень"),wxRain(3,isDay)];
- case 85:return[mfT("Снежный заряд"),wxSnow(2,isDay)];
- case 86:return[mfT("Сильный снежный заряд"),wxSnow(3,isDay)];
+ case 77:return[mfT("Снежные зёрна"),wxSnow(2,false,isDay,true)];
+ case 80:return[mfT("Небольшой ливень"),wxRain(1,true,false,isDay)];
+ case 81:return[mfT("Ливень"),wxRain(2,true,false,isDay)];
+ case 82:return[mfT("Сильный ливень"),wxRain(3,true,false,isDay)];
+ case 85:return[mfT("Снежный заряд"),wxSnow(2,true,isDay)];
+ case 86:return[mfT("Сильный снежный заряд"),wxSnow(3,true,isDay)];
  case 95:return[mfT("Гроза"),wxStorm()];
  case 96:return[mfT("Гроза с градом"),wxStorm(true)];
  case 99:return[mfT("Гроза с сильным градом"),wxStorm(true,true)];
  default:return[mfT("Нет данных"),'<circle cx="24" cy="24" r="14" stroke="#B3C1CD" stroke-dasharray="3 4"/><path d="M18 24h12" stroke="#8495A5"/>'];
  }
 }
-function wi(c,d=1,large=false){let s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 48 48');s.setAttribute('fill','none');s.setAttribute('stroke-width','1.65');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');s.setAttribute('role','img');const [label,art]=weather(c,d);s.setAttribute('aria-label',label);if(large)s.classList.add('big-icon');s.innerHTML=art;return s}
+function wi(c,d=1,large=false){const s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 48 48');s.setAttribute('fill','none');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');s.setAttribute('role','img');const [label,art]=weather(c,d);s.setAttribute('aria-label',label);if(large)s.classList.add('big-icon');const prefix='mf-wx-'+(++wxSequence)+'-';s.innerHTML=(wxDefs(art)+art).replace(/@([a-zA-Z][a-zA-Z0-9]*)/g,(_,id)=>prefix+id);return s}
 function n(tag,cls='',txt){const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el}
 function setup(id,ic,label){$(id).replaceChildren(svg(ic),...(label?[n('span','',label)]:[]))}
 setup('loc','loc',mfT("Мой город"));setup('dialogLoc','loc',mfT("Моё местоположение"));setup('openSearch','search',mfT("Найти город"));setup('mobileSearch','search');setup('closeSearch','close');setup('searchIcon','search');setup('refresh','refresh',mfT("Обновить"));setup('prev','left');setup('next','right');
