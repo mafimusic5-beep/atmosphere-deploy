@@ -112,9 +112,26 @@ button:focus-visible,a:focus-visible{outline-offset:2px}
 }
 @media(min-width:1600px){:root{--max:1320px}.hour{width:82px}}
 @media(prefers-reduced-motion:reduce){.scroll,.table-scroll{scroll-behavior:auto}}
+
+/* First-visit iOS shortcut suggestion: inline, non-blocking, dismissible. */
+.ios-welcome{margin:18px 0 0;padding:16px;border:1px solid var(--line);border-radius:12px;background:#fff;display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px 12px;align-items:center}
+.ios-welcome-icon{width:44px;height:44px;display:grid;place-items:center;background:var(--blue-soft);color:var(--blue);border-radius:11px}
+.ios-welcome-icon svg{width:28px;height:28px}
+.ios-welcome-copy{min-width:0}
+.ios-welcome-copy h2{font-size:16px;font-weight:650;letter-spacing:-.25px}
+.ios-welcome-copy p{font-size:13px;color:var(--muted);margin-top:3px;line-height:1.45}
+.ios-welcome-actions{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ios-welcome-actions button{min-height:44px;border-radius:8px;padding:8px 10px;font-size:13px;font-weight:600;line-height:1.3}
+.ios-create{background:var(--blue);color:#fff}
+.ios-skip{border:1px solid var(--line);color:var(--muted)}
+.ios-install-steps{grid-column:1/-1;border-top:1px solid var(--line);padding-top:10px;font-size:13px;color:var(--muted);line-height:1.6}
+.ios-install-steps strong{color:var(--ink);font-weight:600}
+.ios-install-steps ol{margin:5px 0 0;padding-inline-start:20px}
+@media(min-width:641px){.ios-welcome{grid-template-columns:44px minmax(0,1fr) auto;gap:10px 14px}.ios-welcome-actions{grid-column:3;grid-template-columns:auto auto}.ios-welcome-actions button{padding-inline:14px}}
+@media(max-width:350px){.ios-welcome{padding:12px;gap:10px}.ios-welcome-actions{grid-template-columns:1fr}}
 </style></head>
 <body><header class="top"><div class="wrap"><div class="brand"><svg width="25" height="25" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 19c4-8 7-10 10-10s6 2 10 10M4 24h20M14 3v2"/></svg>meteofact.ru</div><button id="loc" class="top-location" aria-label="Определить местоположение"></button><button id="openSearch" class="search-open"></button><button id="mobileSearch" class="iconbtn mobile-search" aria-label="Поиск города"></button></div></header>
-<main class="wrap" id="main"><div class="city-block"><div class="city-copy"><h1><button class="city-title" id="city"></button></h1><div class="city-meta"><div class="timestamp" id="timestamp" aria-live="polite">Загрузка прогноза…</div><button class="refresh" id="refresh" aria-label="Обновить прогноз" title="Обновить прогноз"></button></div></div><div class="city-clock" aria-live="off"><time id="city-time">--:--</time><span id="city-clock-label">Местное время</span><span id="city-timezone"></span><span id="city-clock-date" hidden></span></div></div><div class="notice" id="notice" hidden><span id="noticeText"></span><button id="retry">Повторить</button></div><div id="skeleton" class="skeleton">Получаем актуальный прогноз…</div>
+<main class="wrap" id="main"><section class="ios-welcome" id="iosWelcome" aria-labelledby="iosWelcomeTitle" hidden><div class="ios-welcome-icon" aria-hidden="true"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 19c4-8 7-10 10-10s6 2 10 10M4 24h20M14 3v2"/></svg></div><div class="ios-welcome-copy"><h2 id="iosWelcomeTitle">Погода в одно касание</h2><p>Добавьте meteofact.ru на главный экран iPhone.</p></div><div class="ios-welcome-actions"><button type="button" class="ios-create" id="iosCreate" aria-expanded="false" aria-controls="iosInstallSteps">Создать ярлык</button><button type="button" class="ios-skip" id="iosSkip">Продолжить без приложения</button></div><div class="ios-install-steps" id="iosInstallSteps" hidden><strong>Как добавить ярлык</strong><ol><li>Откройте меню «Поделиться» в Safari.</li><li>Выберите «На экран Домой».</li><li>Нажмите «Добавить».</li></ol></div></section><div class="city-block"><div class="city-copy"><h1><button class="city-title" id="city"></button></h1><div class="city-meta"><div class="timestamp" id="timestamp" aria-live="polite">Загрузка прогноза…</div><button class="refresh" id="refresh" aria-label="Обновить прогноз" title="Обновить прогноз"></button></div></div><div class="city-clock" aria-live="off"><time id="city-time">--:--</time><span id="city-clock-label">Местное время</span><span id="city-timezone"></span><span id="city-clock-date" hidden></span></div></div><div class="notice" id="notice" hidden><span id="noticeText"></span><button id="retry">Повторить</button></div><div id="skeleton" class="skeleton">Получаем актуальный прогноз…</div>
 <div class="weather-body" id="weatherBody" hidden><section class="current" aria-label="Текущая погода"><div class="primary-weather" id="current"></div><div class="brief"><p class="brief-label">В ближайшие часы</p><p class="brief-text" id="brief"></p></div></section>
 <section class="section" id="hourSection"><div class="section-head"><div><h2 id="hourTitle">По часам</h2><span class="sub" id="hourSubtitle">Ближайшие 24 часа</span></div><div class="right"><button class="iconbtn" id="prev" aria-label="Предыдущие часы"></button><button class="iconbtn" id="next" aria-label="Следующие часы"></button></div></div><div class="hour-tools" id="tabs"><button class="tab" data-mode="temp" aria-pressed="true">Температура</button><button class="tab" data-mode="rain" aria-pressed="false">Осадки</button><button class="tab" data-mode="wind" aria-pressed="false">Ветер</button><button class="link detail-toggle" id="detailsToggle" aria-expanded="false" aria-controls="details"></button></div><div class="scroll" id="hourScroll" tabindex="0" role="region" aria-label="Почасовой прогноз, прокрутка по горизонтали"><div class="hour-strip" id="hours"></div></div><div class="table-scroll" id="details" tabindex="0" role="region" aria-label="Подробная таблица прогноза, прокрутка по горизонтали" hidden><table id="detailTable" aria-label="Подробный прогноз по часам"></table></div></section>
 <div class="lower"><section class="forecast"><div class="section-head"><h2>Прогноз на 14 дней</h2><span class="sub">Мин. / макс.</span></div><div class="day-list" id="days"></div><button class="link more" id="more" aria-expanded="false"></button></section><aside class="side"><section><div class="section-head"><h2 id="metricTitle">Сейчас в деталях</h2></div><div class="metrics" id="metrics"></div></section><section><h2 id="summaryTitle">Сегодня</h2><p class="summary" id="summary"></p></section><section><h2>Солнце</h2><div id="sun"></div></section></aside></div></div>
@@ -127,6 +144,17 @@ button:focus-visible,a:focus-visible{outline-offset:2px}
   const ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),android=/Android/i.test(ua);
   const standalone=()=>navigator.standalone===true||window.matchMedia('(display-mode: standalone)').matches;
   let installPrompt=null;
+  const welcome=document.getElementById('iosWelcome'),create=document.getElementById('iosCreate'),skip=document.getElementById('iosSkip'),installSteps=document.getElementById('iosInstallSteps');
+  const isPhone=/iPhone|iPod/i.test(ua);
+  const preference='meteofact.iosShortcutDismissed.v1';
+  function dismissed(){try{return localStorage.getItem(preference)==='1'}catch{return false}}
+  function hideWelcome(){welcome.hidden=true;try{localStorage.setItem(preference,'1')}catch{}}
+  welcome.hidden=!isPhone||standalone()||dismissed();
+  create.addEventListener('click',()=>{installSteps.hidden=!installSteps.hidden;create.setAttribute('aria-expanded',String(!installSteps.hidden));});
+  skip.addEventListener('click',hideWelcome);
+  window.addEventListener('appinstalled',()=>{welcome.hidden=true;});
+  window.addEventListener('pageshow',()=>{if(standalone())welcome.hidden=true;});
+
   function showButton(){button.hidden=standalone();}
   function closeGuide(){guide.hidden=true;button.setAttribute('aria-expanded','false');}
   function showGuide(){steps.textContent=ios?'Откройте сайт в Safari → «Поделиться» → «На экран Домой» → «Добавить». При желании включите «Открыть как веб-приложение».':android?'В Chrome откройте меню ⋮ → «Добавить на главный экран» → «Создать ярлык» (или «Установить», если доступно).':/Macintosh/i.test(ua)&&/Safari/i.test(ua)&&!/Chrome|Chromium|Edg/i.test(ua)?'В Safari на Mac откройте «Файл» → «Добавить в Dock», если пункт доступен.':'В Chrome или Edge откройте меню браузера → установите сайт или создайте ярлык, если пункт доступен. В других браузерах можно сохранить страницу в закладки.';guide.hidden=false;button.setAttribute('aria-expanded','true');}
