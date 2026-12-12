@@ -15,7 +15,7 @@ function clockZone(){
   }
   return undefined;
 }
-function clockPart(zone,kind,now){return clockFormat(zone,kind).formatToParts(now).find(x=>x.type==='timeZoneName')?.value||''}
+function clockPart(zone,kind,now){try{return clockFormat(zone,kind).formatToParts(now).find(x=>x.type==='timeZoneName')?.value||''}catch{if(kind==='offset'){try{const parts=new Intl.DateTimeFormat('en-GB',{...(zone?{timeZone:zone}:{}),year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now);const v=Object.fromEntries(parts.map(x=>[x.type,x.value]));const minutes=Math.round((Date.UTC(+v.year,+v.month-1,+v.day,+v.hour%24,+v.minute)-Math.floor(now.getTime()/60000)*60000)/60000);const m=Math.abs(minutes);return 'GMT'+(minutes<0?'-':'+')+Math.floor(m/60)+(m%60?':'+String(m%60).padStart(2,'0'):'')}catch{}}return ''}}
 function updateCityClock(){
   const now=new Date(),zone=clockZone(),time=$('city-time'),label=$('city-clock-label'),tz=$('city-timezone'),dateEl=$('city-clock-date');
   time.textContent=clockFormat(zone,'time').format(now);time.dateTime=now.toISOString();
