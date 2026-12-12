@@ -2,12 +2,58 @@
 const $=id=>document.getElementById(id),def={name:'Санкт-Петербург',latitude:59.9343,longitude:30.3351,country:'Россия'},NS='http://www.w3.org/2000/svg';
 const icons={search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',loc:'<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',chev:'<path d="m6 9 6 6 6-6"/>',left:'<path d="m15 6-6 6 6 6"/>',right:'<path d="m9 6 6 6-6 6"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',refresh:'<path d="M20 11a8 8 0 1 0-2 6m2-13v7h-7"/>',drop:'<path d="M12 3C10 6 5 11 5 15a7 7 0 0 0 14 0c0-4-5-9-7-12Z"/>',wind:'<path d="M3 8h13a3 3 0 1 0-3-3M3 12h17a2.5 2.5 0 1 1-2.5 2.5M3 16h10a3 3 0 1 1-3 3"/>',pressure:'<path d="M5 19a9 9 0 1 1 14 0H5Z M12 14l4-5"/><circle cx="12" cy="14" r="1"/>',thermo:'<path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0Z M12 8v9"/>'};
 function svg(name,size=20){let s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('width',size);s.setAttribute('height',size);s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','1.65');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');s.setAttribute('aria-hidden','true');s.innerHTML=icons[name]||'';return s}
-const cloud='<path d="M12 34a8 8 0 0 1-1-16 12 12 0 0 1 23-3 10 10 0 0 1 3 19Z" fill="#eef2f5" stroke="#718391"/>';
-const sun='<g stroke="#c68e37"><circle cx="24" cy="23" r="8" fill="#f8e6bf"/><path d="M24 7v4m0 24v4M8 23h4m24 0h4M13 12l3 3m16 16 3 3m0-22-3 3M16 31l-3 3"/></g>';
-const moon='<path d="M31 8a17 17 0 1 0 10 26A17 17 0 0 1 31 8Z" fill="#e1e9f4" stroke="#72869e"/>';
-const rain='<g stroke="#3979b8"><path d="m17 39-2 5m10-5-2 5m10-5-2 5"/></g>',snow='<g stroke="#4386c6"><path d="M17 38v8m-4-4h8m-7-3 6 6m0-6-6 6M31 38v8m-4-4h8m-7-3 6 6m0-6-6 6"/></g>',fog='<path d="M7 39h34M12 44h24" stroke="#82929e"/>';
-function weather(c,day=1){if(c==null)return['Нет данных',''];if(c===0)return[day?'Ясно':'Ясная ночь',day?sun:moon];if(c===1||c===2)return[c===1?'Малооблачно':'Переменная облачность','<g transform="translate(-7 -6) scale(.8)">'+(day?sun:moon)+'</g><g transform="translate(4 5) scale(.93)">'+cloud+'</g>'];if(c===3)return['Пасмурно',cloud];if([45,48].includes(c))return['Туман',cloud+fog];if([71,73,75,77,85,86].includes(c))return['Снег',cloud+snow];if([95,96,99].includes(c))return['Гроза',cloud+'<path d="m26 34-7 8h7l-4 7 12-11h-8l4-4" fill="#e1ad4e" stroke="#b4832e"/>'];if([56,57,66,67].includes(c))return['Ледяные осадки',cloud+rain];if([51,53,55].includes(c))return['Морось',cloud+rain];if([61,63,65,80,81,82].includes(c))return['Дождь',cloud+rain];return['Нет данных','']}
-function wi(c,d=1,large=false){let s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 48 48');s.setAttribute('fill','none');s.setAttribute('stroke-width','1.8');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');s.setAttribute('role','img');s.setAttribute('aria-label',weather(c,d)[0]);if(large)s.classList.add('big-icon');s.innerHTML=weather(c,d)[1];return s}
+// Meteofact weather pictograms: color, silhouette and precipitation intensity.
+const wxCloud=(fill='#A9C3DA',edge='#6888A6',shine='#DCEAF5')=>'<path d="M12 32.5a8 8 0 0 1-1.6-15.8 12 12 0 0 1 22.8-3.1A9.6 9.6 0 0 1 36 32.5Z" fill="'+fill+'" stroke="'+edge+'"/><path d="M12 20a5 5 0 0 1 4-2.5 8.5 8.5 0 0 1 12.2-5.3" stroke="'+shine+'" stroke-width="2.3" fill="none"/>';
+const wxSun='<g stroke="#F59A0A" stroke-width="2.4"><circle cx="24" cy="24" r="10.5" fill="#FFC933" stroke="#E99A0A"/><path d="M24 3v5m0 32v5M3 24h5m32 0h5M9 9l4 4m22 22 4 4M9 39l4-4m22-22 4-4"/><path d="M18 20a7 7 0 0 1 5-3" stroke="#FFF1A3" stroke-width="2.2"/></g>';
+const wxMoon='<path d="M29 5A19 19 0 1 0 43 31 16 16 0 0 1 29 5Z" fill="#899CF4" stroke="#4F63C3"/><path d="M38 5v8m-4-4h8M44 17v4m-2-2h4" stroke="#687EE0" stroke-width="1.8"/>';
+const wxFair=day=>day?wxSun:wxMoon;
+const wxPartial=(day,more=false)=>'<g transform="translate(-1 -2) scale(.71)">'+wxFair(day)+'</g><g transform="translate(5 8) scale(.91)">'+(day?wxCloud(more?'#A5BED2':'#C3DCEB','#7B9DB7','#F1F8FC'):wxCloud('#8799C6','#586D9E','#B9C9EF'))+'</g>';
+const wxOvercast=()=>'<g transform="translate(11 -3) scale(.78)">'+wxCloud('#8395B0','#687D9A','#A9BBD0')+'</g><g transform="translate(-3 7) scale(.92)">'+wxCloud('#B2C2D3','#798DA6','#DBE6F0')+'</g>';
+const wxRain=(level,shower=false,freeze=false)=>{
+ const base=wxCloud(level===3?'#7186AE':'#9CB7D9',level===3?'#4E6491':'#637FA9','#D3E5F9');
+ const drops=level===1?'<path d="m18 37-2 4m12-4-2 4"/>':level===2?'<path d="m14 36-3 7m13-7-3 7m13-7-3 7"/>':'<path d="m10 36-4 9m14-9-4 9m14-9-4 9m14-9-4 9"/>';
+ const ice=freeze?'<path d="m24 36 3 3-3 3-3-3Z" fill="#C5F5FF" stroke="#148BAA"/>':'';
+ return (shower?'<g transform="translate(0 -3) scale(.68)">'+wxSun+'</g>':'')+'<g transform="'+(shower?'translate(5 4) scale(.89)':'translate(0 0)')+'">'+base+'</g><g stroke="'+(freeze?'#0C9CBE':level===1?'#4299F0':'#1976E8')+'" stroke-width="'+(level===3?3:2.5)+'">'+drops+'</g>'+ice;
+};
+const wxFlake=(x,y,r=3.4)=>'<g transform="translate('+x+' '+y+')" stroke="#159BC9" stroke-width="1.65"><path d="M0 -'+r+'V'+r+'M-'+r+' 0H'+r+'M-'+(r*.7)+' -'+(r*.7)+' '+(r*.7)+' '+(r*.7)+'M-'+(r*.7)+' '+(r*.7)+' '+(r*.7)+' -'+(r*.7)+'"/></g>';
+const wxSnow=(level=2,shower=false)=> (shower?'<g transform="translate(0 -3) scale(.68)">'+wxSun+'</g>':'')+'<g transform="'+(shower?'translate(5 4) scale(.89)':'translate(0 0)')+'">'+wxCloud('#D0E8F6','#79AAC9','#F4FBFF')+'</g>'+ (level===1?wxFlake(18,39)+wxFlake(31,43):level===3?wxFlake(10,38,3)+wxFlake(19,44,3)+wxFlake(29,38,3)+wxFlake(38,44,3):wxFlake(13,40)+wxFlake(24,43)+wxFlake(35,38));
+const wxFog=(rime=false)=>'<g transform="translate(4 -3) scale(.84)">'+wxCloud('#D0DDE4','#94A9B5','#F4F8FA')+'</g><g stroke="'+(rime?'#70B9D2':'#8CA9BA')+'" stroke-width="2.8"><path d="M6 32h35M10 38h30M5 44h31"/></g>';
+const wxStorm=(hail=false,heavy=false)=>wxCloud('#7885B4','#4F5D95','#B9C7E9')+'<path d="M25 25 15 38h9l-3 9 14-16H25l4-6Z" fill="#FFD238" stroke="#DF9608" stroke-width="1.7"/>'+(hail?'<g fill="#B4E9FF" stroke="#268FC1"><circle cx="9" cy="39" r="2.3"/><circle cx="39" cy="40" r="2.3"/>'+(heavy?'<circle cx="35" cy="46" r="1.5"/>':'')+'</g>':'<g stroke="#377BE6" stroke-width="2.4"><path d="m11 35-3 7m34-7-3 7"/></g>');
+function weather(c,day=1){
+ const isDay=day!==0;
+ switch(c){
+ case 0:return[isDay?'Ясно':'Ясная ночь',wxFair(isDay)];
+ case 1:return['Малооблачно',wxPartial(isDay)];
+ case 2:return['Переменная облачность',wxPartial(isDay,true)];
+ case 3:return['Пасмурно',wxOvercast()];
+ case 45:return['Туман',wxFog()];
+ case 48:return['Изморозь и туман',wxFog(true)];
+ case 51:return['Слабая морось',wxRain(1)];
+ case 53:return['Морось',wxRain(2)];
+ case 55:return['Сильная морось',wxRain(3)];
+ case 56:return['Слабая ледяная морось',wxRain(1,false,true)];
+ case 57:return['Ледяная морось',wxRain(2,false,true)];
+ case 61:return['Небольшой дождь',wxRain(1)];
+ case 63:return['Дождь',wxRain(2)];
+ case 65:return['Сильный дождь',wxRain(3)];
+ case 66:return['Слабый ледяной дождь',wxRain(1,false,true)];
+ case 67:return['Сильный ледяной дождь',wxRain(3,false,true)];
+ case 71:return['Небольшой снег',wxSnow(1)];
+ case 73:return['Снег',wxSnow(2)];
+ case 75:return['Сильный снег',wxSnow(3)];
+ case 77:return['Снежные зёрна',wxSnow(1)];
+ case 80:return['Небольшой ливень',wxRain(1,isDay)];
+ case 81:return['Ливень',wxRain(2,isDay)];
+ case 82:return['Сильный ливень',wxRain(3,isDay)];
+ case 85:return['Снежный заряд',wxSnow(2,isDay)];
+ case 86:return['Сильный снежный заряд',wxSnow(3,isDay)];
+ case 95:return['Гроза',wxStorm()];
+ case 96:return['Гроза с градом',wxStorm(true)];
+ case 99:return['Гроза с сильным градом',wxStorm(true,true)];
+ default:return['Нет данных','<circle cx="24" cy="24" r="14" stroke="#B3C1CD" stroke-dasharray="3 4"/><path d="M18 24h12" stroke="#8495A5"/>'];
+ }
+}
+function wi(c,d=1,large=false){let s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 48 48');s.setAttribute('fill','none');s.setAttribute('stroke-width','1.65');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');s.setAttribute('role','img');const [label,art]=weather(c,d);s.setAttribute('aria-label',label);if(large)s.classList.add('big-icon');s.innerHTML=art;return s}
 function n(tag,cls='',txt){const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el}
 function setup(id,ic,label){$(id).replaceChildren(svg(ic),...(label?[n('span','',label)]:[]))}
 setup('loc','loc','Мой город');setup('dialogLoc','loc','Моё местоположение');setup('openSearch','search','Найти город');setup('mobileSearch','search');setup('closeSearch','close');setup('searchIcon','search');setup('refresh','refresh','Обновить');setup('prev','left');setup('next','right');
