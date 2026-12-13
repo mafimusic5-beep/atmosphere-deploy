@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Notify IndexNow of newly discoverable canonical pages, not hourly weather changes."""
-import json, os, re, sys, tempfile, urllib.request, urllib.error
+import json, os, re, sys, tempfile, subprocess, urllib.request, urllib.error
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -8,11 +8,17 @@ ROOT = "https://meteofact.ru"
 NS = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
 STATE = Path("/var/lib/meteofact-indexnow")
 def get(url, limit=8_000_000):
-    with urllib.request.urlopen(url, timeout=20) as r:
-        raw = r.read(limit + 1)
-        if len(raw) > limit:
-            raise RuntimeError("Response exceeds limit")
-        return raw
+    # The public key must be accessible externally. Read our own sitemap
+    # from the local TLS origin so internal jobs do not depend on edge bot rules.
+    if not url.startswith(ROOT + "/"):
+        raise RuntimeError("Unexpected URL")
+    args = ["curl", "-fsS", "--max-time", "20", "--max-filesize", str(limit)]
+    if url.endswith(".xml"):
+        args += ["--resolve", "meteofact.ru:443:127.0.0.1"]
+    raw = subprocess.run(args + [url], check=True, capture_output=True).stdout
+    if len(raw) > limit:
+        raise RuntimeError("Response exceeds limit")
+    return raw
 
 def main():
     key = (STATE / "key.txt").read_text().strip()
@@ -31,12 +37,7 @@ def main():
     for shard in shards:
         if not shard or not re.fullmatch(re.escape(ROOT) + r"/sitemaps/(?:home|(?:ru|en|de|nl)-[1-9][0-9]{0,3})\.xml", shard):
             raise RuntimeError("Unexpected sitemap URL")
-        try:
-            doc = ET.fromstring(get(shard))
-        except urllib.error.HTTPError as error:
-            if error.code == 404:
-                continue  # forecast readiness can change; never infer deletions
-            raise
+        doc = ET.fromstring(get(shard))  # retry later if readiness changes during enumeration
         for e in doc.findall("s:url/s:loc", NS):
             url = e.text or ""
             if url == ROOT + "/" or re.fullmatch(re.escape(ROOT) + r"/(?:ru|en|de|nl)/weather/[a-z0-9-]+-[1-9][0-9]{0,11}/", url):
