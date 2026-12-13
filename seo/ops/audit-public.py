@@ -5,6 +5,7 @@ import argparse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
+from urllib.error import HTTPError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree as ET
@@ -61,13 +62,23 @@ def audit(origin, mode):
         try:
             assert url.startswith("https://meteofact.ru/"), url
             expected = origin + urlparse(url).path
-            actual, headers, body = get(expected)
+            temporary = False
+            try:
+                actual, headers, body = get(expected)
+            except HTTPError as reply:
+                if reply.code != 503 or "/weather/" not in urlparse(url).path or not reply.headers.get("Retry-After"):
+                    raise
+                temporary = True
+                actual, headers, body = reply.geturl(), reply.headers, reply.read(8_000_000).decode()
             assert actual == expected, "sitemap redirects"
             assert "noindex" not in headers.get("X-Robots-Tag", "").lower(), "noindex header"
             meta = Metadata()
             meta.feed(body)
             assert meta.canonical == [url], "canonical mismatch"
             assert not any("noindex" in value.lower() for value in meta.robots), "noindex meta"
+            if temporary:
+                assert 'class="temperature">' not in body, "expired temperature in 503"
+                return True, f"{url} temporarily unavailable (503 with Retry-After)"
             if urlparse(url).path != "/":
                 assert meta.headings == 1, "missing or duplicate heading"
                 if "/weather/" in urlparse(url).path:
@@ -78,16 +89,18 @@ def audit(origin, mode):
                 for lang, target in meta.alternates.items():
                     expected_locale = "en" if lang == "x-default" else lang
                     assert target == "https://meteofact.ru/" + expected_locale + "/" + url.split("/", 4)[4], "hreflang mismatch"
-            return None
+            return True, None
         except Exception as error:
-            return f"{url} {error}"
+            return False, f"{url} {error}"
 
     with ThreadPoolExecutor(max_workers=4) as pool:
-        errors = [result for result in pool.map(check, targets) if result]
-    print(f"Sitemap URLs: {len(urls)}. Per locale: {dict(counts)}. Tested URLs: {len(targets)}.")
-    for error in errors:
-        print(error)
-    return len(errors)
+        checks = list(pool.map(check, targets))
+    temporary = sum(ok and bool(message) for ok,message in checks)
+    print(f"Sitemap URLs: {len(urls)}. Per locale: {dict(counts)}. Tested URLs: {len(targets)}. Temporarily unavailable: {temporary}.")
+    for _, message in checks:
+        if message:
+            print(message)
+    return sum(not ok for ok,_ in checks)
 
 
 if __name__ == "__main__":

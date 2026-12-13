@@ -23,6 +23,7 @@ console.log(JSON.stringify({
   windows, cohort, indexedFreshCities:fresh.get(time,cohort).count,
   forecastRequests:value('forecastRequests') ?? 0, geocodingRequests:value('geocodingRequests') ?? 0,
   widgetForecastRequests:value('widgetForecastRequests') ?? 0,
+  cohortObservedDays:value('cohortObservedDays') ?? null, cohortPeakForeground:value('cohortPeakForeground') ?? null,
   provider429s:value('http429') ?? 0, last429:iso(value('last429')), pausedUntil:iso(value('pause')),
   cacheBytes:statSync(resolve(data,'weather.sqlite')).size,
 }, null, 2));

@@ -22,12 +22,11 @@ const locative = new Map(Object.entries({
   Киев: 'Киеве', Минск: 'Минске', Псков:'Пскове', Рыбинск:'Рыбинске', 'Великий Новгород':'Великом Новгороде',
 }));
 const nominative = new Map([...locative].map(([name, inflected]) => [normalizeName(inflected), normalizeName(name)]));
+const intentSuffix = / (?:сегодня|завтра|почасово|по часам|на (?:(?:эту|следующую) неделю|неделю|7 дней|14 дней|2 недели)|today|tomorrow|hourly|now|(?:this|next) week|(?:(?:for the |the )?next )?(?:7|14)(?: days| day forecast)|heute und morgen|heute|morgen|nächste woche|stündlich|(?:7|14) tage|vandaag|per uur|(?:de )?komende week|volgende week|(?:7|14) dagen|weather forecast|weather|wetter|weer|погода)$/u;
 function searchTerms(input) {
   const full = normalizeName(input);
-  const city = full
-    .replace(/^(?:(?:почасовая )?погода|прогноз погоды|температура)(?: в| во)? |^(?:(?:hourly )?weather(?: forecast)?(?: in| for)?|wetter(?: in| für)?|(?:het )?weer(?: in| voor)?) /u, '')
-    .replace(/ (?:сегодня|завтра|почасово|по часам|на (?:неделю|7 дней|14 дней|2 недели)|today|tomorrow|hourly|now|(?:this|next) week|(?:(?:for the |the )?next )?(?:7|14)(?: days| day forecast)|heute und morgen|heute|morgen|nächste woche|stündlich|(?:7|14) tage|vandaag|morgen|per uur|(?:7|14) dagen)$/u, '')
-    .replace(/ (?:weather(?: forecast)?|wetter|weer|погода)$/u, '');
+  let city = full.replace(/^(?:(?:почасовая )?погода|прогноз погоды|температура)(?: в| во)? |^(?:(?:hourly )?weather(?: forecast)?(?: in| for)?|wetter(?: in| für)?|(?:het )?weer(?: in| voor)?) /u, '');
+  while (intentSuffix.test(city)) city = city.replace(intentSuffix, '');
   return [...new Set([nominative.get(city), city, full].filter(s => s?.length >= 2))];
 }
 const regions = Object.fromEntries(LANGS.map(lang => [lang, new Intl.DisplayNames(lang, { type: 'region' })]));
@@ -47,10 +46,10 @@ function metadata(p, l) {
     de: 'heute, morgen und 14 Tage', nl: 'vandaag, morgen en 14 dagen',
   }[l];
   const description = {
-    ru: 'Почасовой прогноз и прогноз на 14 дней: температура, вероятность осадков, ветер и влажность.',
-    en: 'Hourly and 14-day forecast with temperatures, chance of rain, wind and humidity.',
-    de: 'Stunden- und 14-Tage-Prognose mit Temperatur, Regenwahrscheinlichkeit, Wind und Luftfeuchtigkeit.',
-    nl: 'Verwachting per uur en voor 14 dagen met temperatuur, neerslagkans, wind en luchtvochtigheid.',
+    ru: 'Погода по часам, на неделю и 14 дней. Температура, вероятность осадков, ветер и влажность.',
+    en: 'Hourly, weekly and 14-day weather with temperatures, chance of rain, wind and humidity.',
+    de: 'Wetter pro Stunde, für 7 und 14 Tage. Temperatur, Regenwahrscheinlichkeit, Wind und Luftfeuchtigkeit.',
+    nl: 'Weer per uur, voor een week en 14 dagen. Temperatuur, neerslagkans, wind en luchtvochtigheid.',
   }[l];
   return {
     heading, where, title: heading + (where ? ' (' + where + ')' : '') + ' — ' + period + ' | Meteofact',
@@ -96,7 +95,22 @@ const pageLabels = {
   de: ['Gefühlt', 'Aktualisiert', 'Heute', 'Morgen', 'Luftfeuchtigkeit', 'Wind', 'm/s', '14-Tage-Prognose', 'Weitere Orte im Land'],
   nl: ['Gevoelstemperatuur', 'Bijgewerkt', 'Vandaag', 'Morgen', 'Luchtvochtigheid', 'Wind', 'm/s', '14-daagse verwachting', 'Andere plaatsen in dit land'],
 };
-function renderPage(templates, p, l, c, indexable, related = []) {
+function brandHome(template) {
+  const identity = {
+    '@context':'https://schema.org', '@type':'WebSite', url:ORIGIN + '/',
+    name:'Meteofact', alternateName:['Метеофакт','meteofact.ru'],
+  };
+  return template
+    .replace('<head>', '<head><script type="application/ld+json">' + json(identity) +
+      '</script><script>window.mfSeoEnabled=true;</script>')
+    .replace(/(<div class="plain-brand">)<div class="brand">([\s\S]*?meteofact\.ru)<\/div>/,
+      '$1<h1 class="brand">$2</h1>')
+    .replace('<h1><button class="city-title" id="city"></button></h1>',
+      '<div class="mf-city-heading"><button class="city-title" id="city">Прогноз погоды</button></div>')
+    .replace('Получаем актуальный прогноз…</div>', 'Получаем актуальный прогноз…</div><noscript><p>Метеофакт показывает почасовую погоду и прогноз на 14 дней. Откройте <a href="/ru/places/">прогнозы по странам</a>.</p></noscript>');
+}
+
+function renderPage(templates, p, l, c, eligible, related = []) {
   const m = metadata(p, l), n = nameFor(p, l);
   let h = templates[l];
   const patch = (re, value) => {
@@ -109,7 +123,7 @@ function renderPage(templates, p, l, c, indexable, related = []) {
   patch(/<link rel="canonical" href="[^"]*">/, '<link rel="canonical" href="' + E(m.canonical) + '">');
   const alternatives = LANGS.map(lang => '<link rel="alternate" hreflang="' + lang + '" href="' + E(m.alternates[lang]) + '">')
     .join('') + '<link rel="alternate" hreflang="x-default" href="' + E(m.alternates.en) + '">';
-  for (const [k,v] of Object.entries({url:m.canonical,title:m.title,description:m.description})) {
+  for (const [k,v] of Object.entries({url:m.canonical,title:m.title,description:m.description,locale:{ru:'ru_RU',en:'en_GB',de:'de_DE',nl:'nl_NL'}[l]})) {
     patch(new RegExp('<meta property="og:'+k+'" content="[^"]*">'), '<meta property="og:'+k+'" content="'+E(v)+'">');
   }
   const boot = {
@@ -118,7 +132,7 @@ function renderPage(templates, p, l, c, indexable, related = []) {
     forecast: c?.data, at: c?.at, expires: c?.expires,
   };
   patch(/<head>/, '<head><script>window.mfSeoEnabled=true;window.mfPage=' + json(boot) + ';</script>' +
-    (indexable ? alternatives : '<meta name="robots" content="noindex,follow">'));
+    (eligible ? (c ? alternatives : '') : '<meta name="robots" content="noindex,follow">'));
   patch(/<h1><button class="city-title" id="city"><\/button><\/h1>/,
     '<h1 class="mf-city-heading"><button class="city-title" id="city">' + E(m.heading) + '</button></h1>');
   patch(/<!-- MF_DIRECTORY -->/, directoryLink(l));
@@ -187,4 +201,4 @@ function sitemap(rows, l, extra = []) {
     paths.map(path => '<url><loc>' + E(ORIGIN + path) + '</loc></url>').join('') + '</urlset>';
 }
 export { LANGS, ORIGIN, E, pathFor, parsePath, nameFor, metadata, validForecast, forecastExpiry, forecastDayEnd, forecastURL, forecastUnits,
-  prepareTemplates, renderPage, sitemapIndex, sitemap, searchTerms, countryName, directoryLabel, directoryLink };
+  brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, searchTerms, countryName, directoryLabel, directoryLink };

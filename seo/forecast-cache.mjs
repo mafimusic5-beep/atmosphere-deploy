@@ -6,6 +6,7 @@ import { backgroundShare, limits, minute, nextCohort } from './quota.mjs';
 const maxInFlight = 8;
 const maxBackgroundInFlight = 2;
 const refreshAhead = 12 * minute;
+const sitemapGrace = 15 * minute;
 
 export function openCache(path, request = fetch, now = Date.now) {
   const db = new DatabaseSync(path);
@@ -39,6 +40,9 @@ export function openCache(path, request = fetch, now = Date.now) {
   const save = db.prepare('INSERT OR REPLACE INTO forecasts VALUES(?,?,?,?)');
   const ready = db.prepare('INSERT OR REPLACE INTO readiness VALUES(?,?,?,?)');
   const usage = db.prepare('SELECT SUM(total) AS total, SUM(foreground) AS foreground FROM usage WHERE minute>=?');
+  const lastWeek = db.prepare(`SELECT CAST((? - minute) / 1440 AS INTEGER) AS day, SUM(foreground) AS foreground,
+    COUNT(DISTINCT CASE WHEN total > foreground THEN minute / 60 END) AS activeHours
+    FROM usage WHERE minute BETWEEN ? AND ? GROUP BY day`);
   const debit = db.prepare(`INSERT INTO usage VALUES(?,?,?)
     ON CONFLICT(minute) DO UPDATE SET total=total+excluded.total,foreground=foreground+excluded.foreground`);
   const flights = new Map(), failures = new Map();
@@ -175,13 +179,18 @@ export function openCache(path, request = fetch, now = Date.now) {
     }
     if (time - (setting.get('cohortChecked')?.value ?? 0) < 24 * 60 * minute) return old;
     const bucket = Math.floor(time / minute);
+    const week = lastWeek.all(bucket,bucket - 7*1440 + 1,bucket);
+    const observedDays = week.filter(day => day.activeHours >= 18).length;
+    const foregroundDay = Math.max(usage.get(bucket - 1440).foreground ?? 0, ...week.map(day=>day.foreground));
     const next = nextCohort({
       floor, ceiling, active:old, time, last429,
       measuredFor: time - (setting.get('telemetryStart')?.value ?? time),
-      foregroundDay: usage.get(bucket - 1440).foreground ?? 0,
+      observedDays, foregroundDay,
       foregroundMonth: usage.get(bucket - 31 * 1440).foreground ?? 0,
       coverage: countReady.get(time, old).count / old,
     });
+    set.run('cohortObservedDays',observedDays);
+    set.run('cohortPeakForeground',foregroundDay);
     set.run('cohort', next);
     set.run('cohortChecked', time);
     return next;
@@ -190,6 +199,9 @@ export function openCache(path, request = fetch, now = Date.now) {
   const readyById = db.prepare('SELECT 1 FROM readiness WHERE id=? AND expires=?');
   const bounds = db.prepare('SELECT DISTINCT ((rank-1)/10000)+1 AS shard FROM readiness WHERE expires>? AND rank<=? ORDER BY shard');
   const shard = db.prepare('SELECT id FROM readiness WHERE rank BETWEEN ? AND ? AND expires>? ORDER BY rank');
+  const imminent = db.prepare('SELECT id FROM readiness WHERE expires>? AND expires<=? AND rank<=? ORDER BY expires LIMIT ?');
+  const recent = db.prepare('SELECT id FROM readiness WHERE id=? AND expires>?');
+  const popular = db.prepare('SELECT id FROM readiness WHERE expires>? AND rank<=? ORDER BY rank LIMIT ?');
   const countries = db.prepare("SELECT DISTINCT country FROM readiness WHERE expires>? AND rank<=? AND country<>'' ORDER BY country");
   const regional = db.prepare('SELECT id,rank FROM readiness WHERE country=? AND rank>? AND rank<=? AND expires>? ORDER BY rank LIMIT ?');
   const clearForecasts = db.prepare('DELETE FROM forecasts WHERE expires<?');
@@ -215,8 +227,14 @@ export function openCache(path, request = fetch, now = Date.now) {
         if (db.isTransaction) db.exec('ROLLBACK');
       }
     },
-    shards: limit => bounds.all(now(), limit).map(row => row.shard),
-    shard: (number, limit) => shard.all((number - 1) * 10000 + 1, Math.min(number * 10000, limit), now()),
+    shards: limit => bounds.all(now() - sitemapGrace, limit).map(row => row.shard),
+    shard: (number, limit) => shard.all((number - 1) * 10000 + 1, Math.min(number * 10000, limit), now() - sitemapGrace),
+    recentlyReady: id => Boolean(recent.get(id,now() - sitemapGrace)),
+    due: (limit,count) => {
+      const t = now();
+      return imminent.all(t - sitemapGrace,t + refreshAhead,limit,count);
+    },
+    popular: (limit,count) => popular.all(now(),limit,count),
     countries: limit => countries.all(now(), limit),
     regional: (country, after, limit, count) => regional.all(country, after, limit, now(), count),
     cursor: () => setting.get('cursor')?.value ?? 0,
@@ -224,7 +242,7 @@ export function openCache(path, request = fetch, now = Date.now) {
     purge() {
       const time = now();
       clearForecasts.run(time - 24 * 60 * minute);
-      clearReady.run(time);
+      clearReady.run(time - sitemapGrace);
       clearUsage.run(Math.floor(time / minute) - 31 * 1440 - 1);
       clearWidgetUsage.run(widgetHourKey(0),widgetHourKey(Math.floor(time / (60 * minute)) - 31*24 - 1));
     },

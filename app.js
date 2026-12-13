@@ -100,7 +100,7 @@ const key=p=>window.mfSeoEnabled?'atmosphere.forecast.v4.'+[p.latitude,p.longitu
 const validPlace=p=>p&&typeof p.name==='string'&&Number.isFinite(p.latitude)&&Number.isFinite(p.longitude);
 const last=storage('atmosphere.place');if(validPlace(window.mfPage?.place))place=window.mfPage.place;else if(validPlace(last))place=last;
 function timeFmt(ms,withDate=false){try{return new Intl.DateTimeFormat(mfLocale(),{timeZone:data?.timezone||'Europe/Moscow',...(withDate?{day:'numeric',month:'short'}:{}),hour:'2-digit',minute:'2-digit'}).format(new Date(ms))}catch{return '—'}}
-function title(){ $('city').replaceChildren(n('span','',window.mfPage?.heading||mfT(place.name)),svg('chev',19));document.title=window.mfPage?.title||mfT(place.name)+mfT(" — погода | meteofact.ru")}
+function title(){ $('city').replaceChildren(n('span','',window.mfPage?.heading||mfT(place.name)),svg('chev',19));if(window.mfPage)document.title=window.mfPage.title;else if(!window.mfSeoEnabled)document.title=mfT(place.name)+mfT(" — погода | meteofact.ru")}
 title();
 function notice(txt,retry=true){$('noticeText').textContent=txt;$('notice').hidden=!txt;$('retry').hidden=!retry}
 function stamp(cached=false){const updated=n('span','',cached?mfT("Сохранённый прогноз"):mfT("Обновлено ")+timeFmt(loadedAt));updated.id='weather-updated';updated.dataset.cached=String(cached);const a=[updated];if(locationHint)a.push(n('span','dot'),n('span','',locationHint));$('timestamp').replaceChildren(...a);if(typeof updateCityClock==='function')updateCityClock()}

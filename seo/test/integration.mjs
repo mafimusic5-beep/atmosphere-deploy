@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { searchTerms } from '../core.mjs';
 import { nextCohort } from '../quota.mjs';
 import { openCache } from '../forecast-cache.mjs';
 import { forecastResponse } from './provider.mjs';
 import { spawn, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
+import { get as httpGet } from 'node:http';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -69,6 +72,27 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   await start();
   assert.equal((await get('/healthz')).status, 200);
   const shell = await (await get('/')).text();
+  const website = JSON.parse(shell.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
+  assert.equal(website['@type'],'WebSite');
+  assert.equal(website.name,'Meteofact');
+  assert.deepEqual(website.alternateName,['Метеофакт','meteofact.ru']);
+  assert.match(shell,/<h1 class="brand">[\s\S]*?meteofact\.ru<\/h1>/);
+  assert.match(shell,/<title>Meteofact — погода/);
+  assert.match(shell,/<link rel="icon" href="\/icon-192.png"/);
+  assert.equal((await get('/favicon.ico')).status,200);
+  assert.equal((await get('/index.html?utm_source=test',{redirect:'manual'})).headers.get('location'),'/?utm_source=test');
+  const alternateHost = await new Promise((resolve,reject) => {
+    httpGet(origin + '/index.html',{headers:{Host:'www.meteofact.ru'}},response => {
+      response.resume();
+      resolve(response.headers.location);
+    }).on('error',reject);
+  });
+  assert.equal(alternateHost,'https://meteofact.ru/');
+  assert.equal((await get('/nl/widget?city=701404',{redirect:'manual'})).headers.get('location'),'/nl/widget/?city=701404');
+  for (const [q,city] of [['погода в пскове завтра по часам','псков'],['st ives cornwall weather forecast 7 days','st ives cornwall'],
+    ['wetter cochem morgen stündlich','cochem'],['weer zutphen morgen per uur','zutphen']]) {
+    assert.equal(searchTerms(q)[0],city);
+  }
   const assetPath = shell.match(/href="(\/app\.js\?v=[a-f0-9]{16})"/)[1];
   const asset = await get(assetPath);
   assert.match(asset.headers.get('cache-control'), /immutable/);
@@ -101,6 +125,7 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.match(html, /class="metric-val">20%/);
     if (lang==='ru') assert.match(html, /<h1[^>]*><button[^>]*>Погода в Мелитополе<\/button><\/h1>/);
   }));
+  assert.match(await (await get('/')).text(), /<details class="mf-related" id="mfPopular">/);
   assert.equal(countCalls(), 1, 'four concurrent language pages share one Open-Meteo request');
   assert.match(shell, /href="\/ru\/widget\/"/);
   assert.match(await (await get('/sitemaps/home.xml')).text(), /https:\/\/meteofact.ru\/en\/widget\//);
@@ -164,17 +189,30 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   assert.equal(countCalls(), 5, 'provider Retry-After stops uncached requests');
   assert.equal((await get('/api/forecast?id=701404')).status, 200, 'cache remains available during backoff');
   at(started + 2 * 3600000);
-  assert.equal((await get('/sitemaps/ru-1.xml')).status, 404);
+  assert.match(await (await get('/sitemaps/ru-1.xml')).text(),/melitopol-701404/,
+    'previously ready URL survives a short rollover');
   const staleFrame = await get('/embed/weather/701404/en/dark/compact/', {method:'HEAD'});
   assert.equal(staleFrame.status,503);
   assert.equal(staleFrame.headers.get('cache-control'),'no-store');
+  writeFileSync(clock + '.outage','1');
+  const rollover = await get('/ru/weather/melitopol-701404/');
+  assert.equal(rollover.status,503);
+  assert.equal(rollover.headers.get('retry-after'),'60');
+  assert.equal(rollover.headers.get('x-robots-tag'),null);
+  const temporary = await rollover.text();
+  assert.match(temporary,/rel="canonical"/);
+  assert.doesNotMatch(temporary,/class="temperature"|noindex/);
+  at(started + 2 * 3600000 + 15 * 60_000);
+  assert.equal((await get('/sitemaps/ru-1.xml')).status,404,'a prolonged outage removes the URL');
+  rmSync(clock + '.outage');
   assert.equal((await get('/api/forecast?id=701404')).status, 200, 'allows refresh after backoff');
-  assert.equal(countCalls(), 6);
+  assert.match(await (await get('/sitemaps/ru-1.xml')).text(),/melitopol-701404/);
+  assert.equal(countCalls(), 7);
   for (let i=0;i<65;i++) {
     assert.equal((await get('/api/forecast?latitude=14&longitude=' + i)).status, 200);
   }
   assert.equal((await get('/api/forecast?latitude=14&longitude=65')).status, 503, 'weighted minute budget enforced');
-  assert.equal(countCalls(), 71);
+  assert.equal(countCalls(), 72);
   assert.equal((await get('/api/forecast?id=701404')).status, 200);
 
   let throttled = false;
@@ -188,13 +226,30 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   }
   assert.ok(throttled,'embedded traffic is throttled independently of forecast fetches');
 
-  const state = {floor:40, ceiling:1000, active:40, measuredFor:7*86400000,
+  const state = {floor:40, ceiling:1000, active:40, measuredFor:7*86400000, observedDays:7,
     foregroundDay:500, foregroundMonth:15000, coverage:1, time:started};
   assert.equal(nextCohort(state),60);
   assert.equal(nextCohort({...state, measuredFor:0}),40);
+  assert.equal(nextCohort({...state, observedDays:6}),40);
   assert.equal(nextCohort({...state, coverage:0.8}),40);
   assert.equal(nextCohort({...state, active:60, last429:started-1000}),40);
   assert.equal(nextCohort({...state, active:60, foregroundDay:4000}),40);
+
+  const cohortPath = join(dir,'cohort.sqlite');
+  const cohort = openCache(cohortPath,fetch,() => started);
+  const telemetry = new DatabaseSync(cohortPath);
+  try {
+    telemetry.prepare("INSERT INTO settings VALUES('telemetryStart',?)").run(started - 8 * 86400000);
+    const record = telemetry.prepare('INSERT INTO usage VALUES(?,?,?)');
+    const ready = telemetry.prepare('INSERT INTO readiness VALUES(?,?,?,?)');
+    for (let hour=0;hour<24*7;hour++) record.run(Math.floor(started/60_000)-hour*60,6,3);
+    for (let id=1;id<=40;id++) ready.run(id,id,'RU',started+60_000);
+    assert.equal(cohort.cohort(40,60),60,'a full observed week allows controlled expansion');
+    assert.equal(telemetry.prepare("SELECT value FROM settings WHERE key='cohortObservedDays'").get().value,7);
+  } finally {
+    telemetry.close();
+    cohort.close();
+  }
 
   let localTime = Date.UTC(2026,11,13,23,30), updates = 0;
   const local = openCache(join(dir,'midnight.sqlite'), url => {

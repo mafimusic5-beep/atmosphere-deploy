@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { setInterval } from 'node:timers';
 import {
-  LANGS, ORIGIN, E, parsePath, pathFor, nameFor, prepareTemplates, renderPage, sitemapIndex, sitemap,
+  LANGS, ORIGIN, E, parsePath, pathFor, nameFor, brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap,
   searchTerms, countryName, directoryLabel, directoryLink,
 } from './core.mjs';
 import { openCache } from './forecast-cache.mjs';
@@ -37,7 +37,7 @@ let indexLimit = cache.cohort(indexFloor, indexCeiling);
 const assets = new Map([
   ['app.js', 'application/javascript'], ['clock.js', 'application/javascript'], ['clock.css', 'text/css'],
   ['manifest.webmanifest', 'application/manifest+json'], ['icon-192.png', 'image/png'],
-  ['icon-512.png', 'image/png'], ['sw.js', 'application/javascript'], ['widget.js', 'application/javascript'],
+  ['icon-512.png', 'image/png'], ['favicon.ico','image/x-icon'], ['sw.js', 'application/javascript'], ['widget.js', 'application/javascript'],
 ].map(([file, type]) => {
   const body = readFileSync(resolve(root,file));
   const version = createHash('sha256').update(body).digest('hex').slice(0,16);
@@ -50,7 +50,7 @@ const template = readFileSync(resolve(root, 'index.html'), 'utf8')
   .replace('href="/clock.css"', 'href="' + versioned('/clock.css') + '"')
   .replace('<meta charset="UTF-8">', '<meta charset="UTF-8"><link rel="preload" as="script" href="' + versioned('/app.js') + '">');
 const templates = prepareTemplates(template);
-const home = template.replace('<head>', '<head><script>window.mfSeoEnabled=true;</script>')
+const home = brandHome(template)
   .replace('<!-- MF_DIRECTORY -->', directoryLink('ru'))
   .replace('<!-- MF_WIDGET -->',widgetLink('ru'));
 let release = '';
@@ -97,6 +97,17 @@ function send(req, res, status, type, body, headers = {}) {
 }
 function getPlaces(rows) {
   return rows.map(({ id }) => getPlace(id)).filter(Boolean);
+}
+function homePage() {
+  const places = getPlaces(cache.popular(indexLimit,6));
+  if (!places.length) return home;
+  const items = places.map(place => {
+    const names = Object.fromEntries(LANGS.map(lang=>[lang,nameFor(place,lang)]));
+    return '<li><a href="' + E(pathFor(place,'ru')) + '" data-names="' + E(JSON.stringify(names)) + '">' +
+      E(names.ru) + '</a></li>';
+  });
+  return home.replace('<!-- MF_RELATED -->', '<details class="mf-related" id="mfPopular"><summary>Прогнозы для городов</summary><ul>' +
+    items.join('') + '</ul></details>');
 }
 function search(query, lang) {
   const terms = searchTerms(query);
@@ -156,7 +167,15 @@ const server = createServer(async (req, res) => {
   try {
     if (!['GET', 'HEAD'].includes(req.method)) return send(req, res, 405, TXT, 'Method not allowed', { Allow:'GET, HEAD' });
     const url = new URL(req.url, ORIGIN), path = url.pathname;
-    if (path === '/') return send(req, res, 200, HTML, home);
+    if (/^www\.meteofact\.ru(?::\d+)?$/i.test(req.headers.host ?? '')) {
+      const canonical = path === '/index.html' ? '/' : path;
+      return send(req,res,301,TXT,'Moved',{Location:ORIGIN + canonical + url.search});
+    }
+    if (path === '/') return send(req, res, 200, HTML, homePage());
+    if (path === '/index.html') return send(req,res,301,TXT,'Moved',{Location:'/' + url.search});
+    if (/^\/(?:ru|en|de|nl)\/widget$/.test(path) || path === '/widget') {
+      return send(req,res,301,TXT,'Moved',{Location:path + '/' + url.search});
+    }
     if (path === '/healthz') return send(req, res, 200, TXT, 'ok\n', { ...noindex, ...healthHeaders });
     const asset = assets.get(path);
     if (asset) {
@@ -249,12 +268,15 @@ const server = createServer(async (req, res) => {
       const canonical = pathFor(place, route.lang);
       if (path !== canonical) return send(req, res, 301, TXT, 'Moved', { Location:canonical + url.search });
       const forecast = await cache.get(place);
-      const indexable = forecast?.expires > Date.now() && place.rank <= indexLimit;
-      const related = indexable && /^[A-Z]{2}$/.test(place.country) ?
+      const fresh = forecast?.expires > Date.now() ? forecast : null;
+      const eligible = place.rank <= indexLimit && (fresh || cache.recentlyReady(place.id));
+      const related = fresh && eligible && /^[A-Z]{2}$/.test(place.country) ?
         getPlaces(cache.regional(place.country, 0, indexLimit, 7)).filter(item => item.id !== place.id).slice(0,6) : [];
-      const body = renderPage(templates, place, route.lang, forecast, indexable, related)
+      const body = renderPage(templates, place, route.lang, fresh, eligible, related)
         .replace('<!-- MF_WIDGET -->',widgetLink(route.lang,place.id));
-      return send(req, res, forecast ? 200 : 503, HTML, body, indexable ? {} : forecast ? noindex : retry);
+      const headers = eligible ? {} : {...noindex};
+      if (!fresh) headers['Retry-After'] = '60';
+      return send(req, res, fresh ? 200 : 503, HTML, body, headers);
     }
     const region = directory(path);
     if (region) return send(req, res, 200, HTML, region, noindex);
@@ -278,8 +300,10 @@ async function warm() {
     const cursor = cache.cursor();
     let rows = roll.all(cursor + 1, indexLimit);
     if (!rows.length) rows = roll.all(1, indexLimit);
-    for (let i = 0; i < rows.length; i += 2) {
-      await Promise.all(rows.slice(i, i + 2).map(place => cache.get(place, true)));
+    const due = getPlaces(cache.due(indexLimit,4));
+    const batch = [...new Map([...due,...rows].map(place=>[place.id,place])).values()];
+    for (let i = 0; i < batch.length; i += 2) {
+      await Promise.all(batch.slice(i, i + 2).map(place => cache.get(place, true)));
     }
     if (rows.length) cache.saveCursor(rows.at(-1).rank);
   } catch (error) {
