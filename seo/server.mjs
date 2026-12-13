@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, statSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
@@ -5,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { setInterval } from 'node:timers';
 import {
-  LANGS, ORIGIN, E, parsePath, pathFor, nameFor, renderPage, sitemapIndex, sitemap,
+  LANGS, ORIGIN, E, parsePath, pathFor, nameFor, prepareTemplates, renderPage, sitemapIndex, sitemap,
   searchTerms, countryName, directoryLabel, directoryLink,
 } from './core.mjs';
 import { openCache } from './forecast-cache.mjs';
@@ -13,9 +14,10 @@ import { openCache } from './forecast-cache.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const data = resolve(process.env.MF_DATA || '/var/lib/meteofact');
 const catalog = resolve(process.env.MF_CATALOG || resolve(data, 'places.sqlite'));
-const indexLimit = Number(process.env.MF_INDEX_LIMIT ?? 40);
-if (!Number.isSafeInteger(indexLimit) || indexLimit < 0 || indexLimit > 10_000_000) {
-  throw Error('MF_INDEX_LIMIT must be an integer between 0 and 10000000');
+const indexFloor = Number(process.env.MF_INDEX_LIMIT ?? 40);
+const indexCeiling = Number(process.env.MF_INDEX_MAX ?? indexFloor);
+if (![indexFloor, indexCeiling].every(i => Number.isSafeInteger(i) && i >= 0 && i <= 10_000_000) || indexFloor > indexCeiling || (!indexFloor && indexCeiling)) {
+  throw Error('Require 0 <= MF_INDEX_LIMIT <= MF_INDEX_MAX <= 10000000; a zero floor disables rollout');
 }
 mkdirSync(data, { recursive: true });
 const db = new DatabaseSync(catalog, { readOnly: true });
@@ -27,14 +29,33 @@ const prefix = db.prepare('SELECT DISTINCT id FROM (SELECT id FROM aliases WHERE
 const cache = openCache(resolve(data, 'weather.sqlite'));
 const catalogStat = statSync(catalog);
 cache.useCatalog(catalogStat.mtimeMs);
+let indexLimit = cache.cohort(indexFloor, indexCeiling);
 
-const template = readFileSync(resolve(root, 'index.html'), 'utf8');
-const home = template.replace('<head>', '<head><script>window.mfSeoEnabled=true;</script>')
-  .replace('<!-- MF_DIRECTORY -->', directoryLink('ru'));
 const assets = new Map([
   ['app.js', 'application/javascript'], ['clock.js', 'application/javascript'], ['clock.css', 'text/css'],
-  ['manifest.webmanifest', 'application/manifest+json'], ['icon-192.png', 'image/png'], ['icon-512.png', 'image/png'],
-].map(([file, type]) => ['/' + file, { type, body: readFileSync(resolve(root, file)) }]));
+  ['manifest.webmanifest', 'application/manifest+json'], ['icon-192.png', 'image/png'],
+  ['icon-512.png', 'image/png'], ['sw.js', 'application/javascript'],
+].map(([file, type]) => {
+  const body = readFileSync(resolve(root,file));
+  const version = createHash('sha256').update(body).digest('hex').slice(0,16);
+  return ['/' + file, { type, body, version }];
+}));
+const versioned = path => path + '?v=' + assets.get(path).version;
+const template = readFileSync(resolve(root, 'index.html'), 'utf8')
+  .replace('/app.js?v=city-seo1', versioned('/app.js'))
+  .replace('/clock.js?v=locale1', versioned('/clock.js'))
+  .replace('href="/clock.css"', 'href="' + versioned('/clock.css') + '"')
+  .replace('<meta charset="UTF-8">', '<meta charset="UTF-8"><link rel="preload" as="script" href="' + versioned('/app.js') + '">');
+const templates = prepareTemplates(template);
+const home = template.replace('<head>', '<head><script>window.mfSeoEnabled=true;</script>')
+  .replace('<!-- MF_DIRECTORY -->', directoryLink('ru'));
+let release = '';
+try {
+  release = readFileSync(resolve(root, '.mf-release'), 'utf8').trim();
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+}
+const healthHeaders = /^[a-f0-9]{40}$/.test(release) ? { 'X-Meteofact-Release':release } : {};
 const HTML = 'text/html; charset=utf-8', TXT = 'text/plain; charset=utf-8', XML = 'application/xml; charset=utf-8';
 const JSON_TYPE = 'application/json; charset=utf-8';
 const noindex = { 'X-Robots-Tag': 'noindex, follow' };
@@ -105,9 +126,18 @@ const server = createServer(async (req, res) => {
     if (!['GET', 'HEAD'].includes(req.method)) return send(req, res, 405, TXT, 'Method not allowed', { Allow:'GET, HEAD' });
     const url = new URL(req.url, ORIGIN), path = url.pathname;
     if (path === '/') return send(req, res, 200, HTML, home);
-    if (path === '/healthz') return send(req, res, 200, TXT, 'ok\n', noindex);
+    if (path === '/healthz') return send(req, res, 200, TXT, 'ok\n', { ...noindex, ...healthHeaders });
     const asset = assets.get(path);
-    if (asset) return send(req, res, 200, asset.type, asset.body, { 'Cache-Control':'public,max-age=300' });
+    if (asset) {
+      const current = url.searchParams.get('v') === asset.version;
+      const tag = 'W/"' + asset.version + '"';
+      const headers = { ETag:tag, 'Cache-Control':path === '/sw.js' ? 'no-cache' :
+        current ? 'public,max-age=31536000,immutable' : 'public,max-age=300' };
+      if (req.headers['if-none-match']?.split(',').map(x => x.trim()).some(x => x === tag || x === '*')) {
+        return send(req, res, 304, asset.type, '', headers);
+      }
+      return send(req, res, 200, asset.type, asset.body, headers);
+    }
     if (path === '/robots.txt') return send(req, res, 200, TXT, 'User-agent: *\nAllow: /\nSitemap: ' + ORIGIN + '/sitemap.xml\n');
     if (path === '/sitemap.xml') return send(req, res, 200, XML, sitemapIndex(cache.shards(indexLimit)));
     if (path === '/sitemaps/home.xml') return send(req, res, 200, XML, sitemap([]));
@@ -158,7 +188,9 @@ const server = createServer(async (req, res) => {
       if (path !== canonical) return send(req, res, 301, TXT, 'Moved', { Location:canonical + url.search });
       const forecast = await cache.get(place);
       const indexable = forecast?.expires > Date.now() && place.rank <= indexLimit;
-      const body = renderPage(template, place, route.lang, forecast, indexable);
+      const related = indexable && /^[A-Z]{2}$/.test(place.country) ?
+        getPlaces(cache.regional(place.country, 0, indexLimit, 7)).filter(item => item.id !== place.id).slice(0,6) : [];
+      const body = renderPage(templates, place, route.lang, forecast, indexable, related);
       return send(req, res, forecast ? 200 : 503, HTML, body, indexable ? {} : forecast ? noindex : retry);
     }
     const region = directory(path);
@@ -179,11 +211,12 @@ async function warm() {
   if (warming) return;
   warming = true;
   try {
+    indexLimit = cache.cohort(indexFloor, indexCeiling);
     const cursor = cache.cursor();
     let rows = roll.all(cursor + 1, indexLimit);
     if (!rows.length) rows = roll.all(1, indexLimit);
-    for (let i = 0; i < rows.length; i += 4) {
-      await Promise.all(rows.slice(i, i + 4).map(place => cache.get(place, true)));
+    for (let i = 0; i < rows.length; i += 2) {
+      await Promise.all(rows.slice(i, i + 2).map(place => cache.get(place, true)));
     }
     if (rows.length) cache.saveCursor(rows.at(-1).rank);
   } catch (error) {

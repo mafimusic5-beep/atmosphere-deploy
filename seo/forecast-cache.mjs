@@ -1,13 +1,11 @@
 import { DatabaseSync } from 'node:sqlite';
 import { gzipSync, gunzipSync } from 'node:zlib';
-import { forecastURL, validForecast, forecastExpiry } from './core.mjs';
+import { forecastURL, validForecast, forecastExpiry, forecastDayEnd, forecastUnits } from './core.mjs';
+import { backgroundShare, limits, minute, nextCohort } from './quota.mjs';
 
-const minute = 60_000;
-const budget = [[1, 200], [60, 2000], [1440, 9000], [31 * 1440, 270000]];
-// The API counts variables in units of ten. Reserve more than the weight of all 23 fields.
-const weight = 4;
 const maxInFlight = 8;
-const refreshAhead = 20 * minute;
+const maxBackgroundInFlight = 2;
+const refreshAhead = 12 * minute;
 
 export function openCache(path, request = fetch, now = Date.now) {
   const db = new DatabaseSync(path);
@@ -29,6 +27,10 @@ export function openCache(path, request = fetch, now = Date.now) {
   `);
   const setting = db.prepare('SELECT value FROM settings WHERE key=?');
   const set = db.prepare('INSERT OR REPLACE INTO settings VALUES(?,?)');
+  const countReady = db.prepare('SELECT COUNT(*) AS count FROM readiness WHERE expires>? AND rank<=?');
+  const increment = db.prepare(`INSERT INTO settings VALUES(?,1)
+    ON CONFLICT(key) DO UPDATE SET value=value+1`);
+  let backgroundInFlight = 0;
   const load = db.prepare('SELECT * FROM forecasts WHERE key=? AND expires>?');
   const save = db.prepare('INSERT OR REPLACE INTO forecasts VALUES(?,?,?,?)');
   const ready = db.prepare('INSERT OR REPLACE INTO readiness VALUES(?,?,?,?)');
@@ -37,16 +39,19 @@ export function openCache(path, request = fetch, now = Date.now) {
     ON CONFLICT(minute) DO UPDATE SET total=total+excluded.total,foreground=foreground+excluded.foreground`);
   const flights = new Map(), failures = new Map();
   const keyFor = p => [p.latitude, p.longitude].join(',');
-  function reserve(background) {
+  function reserve(background, weight, endpoint) {
     const time = now(), bucket = Math.floor(time / minute);
     db.exec('BEGIN IMMEDIATE');
     try {
       if ((setting.get('pause')?.value ?? 0) > time) return false;
-      for (const [window, limit] of budget) {
+      for (const [window, limit] of limits) {
         const used = usage.get(bucket - window);
-        if (used.total + weight > limit || (background ? used.total - used.foreground : used.foreground) + weight > limit / 2) return false;
+        if (used.total + weight > limit ||
+            (background && used.total - used.foreground + weight > limit * backgroundShare)) return false;
       }
       debit.run(bucket, weight, background ? 0 : weight);
+      increment.run(endpoint);
+      if (!setting.get('telemetryStart')) set.run('telemetryStart', time);
       db.exec('COMMIT');
       return true;
     } finally {
@@ -68,7 +73,10 @@ export function openCache(path, request = fetch, now = Date.now) {
     if (response.status === 429) {
       const header = response.headers.get('Retry-After');
       const delay = header && (/^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - now());
-      set.run('pause', now() + Math.max(minute, delay || 60 * minute));
+      const time = now();
+      set.run('pause', Math.max(setting.get('pause')?.value ?? 0, time + Math.max(minute, delay || 60 * minute)));
+      set.run('last429', time);
+      increment.run('http429');
     }
     if (!response.ok) throw Error(`Open-Meteo HTTP ${response.status}`);
     return response;
@@ -80,7 +88,7 @@ export function openCache(path, request = fetch, now = Date.now) {
     const saved = geoCache.get(key);
     if (saved && saved.until > now()) return saved.results;
     if (geoFlights.has(key)) return geoFlights.get(key);
-    if (geoFlights.size >= 2 || !reserve(false)) return [];
+    if (geoFlights.size >= 2 || !reserve(false, 1, 'geocodingRequests')) return [];
     const url = new URL('https://geocoding-api.open-meteo.com/v1/search');
     url.search = new URLSearchParams({ name: query, language, count: '8', format: 'json' });
     const pending = upstream(url).then(response => response.json()).then(data => {
@@ -112,20 +120,57 @@ export function openCache(path, request = fetch, now = Date.now) {
       return null;
     }
   }
+  function needsRefresh(row) {
+    if (!row) return true;
+    const time = now();
+    if (row.expires - time > refreshAhead || time - row.at < 15 * minute) return false;
+    // A request on the same local day cannot extend a midnight-limited forecast.
+    return row.expires < forecastDayEnd(decode(row).data);
+  }
+
   async function get(place, background = false) {
     const key = keyFor(place), row = raw(place);
-    if (row && (!background || row.expires - now() > refreshAhead)) {
+    if (row && (!background || !needsRefresh(row))) {
       if (place.rank && !readyById.get(place.id, row.expires)) mark(place, row);
       return background ? true : decode(row);
     }
     let pending = flights.get(key);
-    if (!pending && flights.size < maxInFlight && (failures.get(key) ?? 0) <= now() && reserve(background)) {
-      pending = fetchForecast(place, key).finally(() => flights.delete(key));
+    const slot = flights.size < maxInFlight && (!background || backgroundInFlight < maxBackgroundInFlight);
+    if (!pending && slot && (failures.get(key) ?? 0) <= now() && reserve(background, forecastUnits, 'forecastRequests')) {
+      if (background) backgroundInFlight++;
+      pending = fetchForecast(place, key).finally(() => {
+        flights.delete(key);
+        if (background) backgroundInFlight--;
+      });
       flights.set(key, pending);
     }
     const result = pending ? await pending : null;
     if (result) mark(place, result);
-    return result || (row && row.expires > now() ? decode(row) : null);
+    return result || (row && row.expires > now() ? (background ? true : decode(row)) : null);
+  }
+
+  function cohort(floor, ceiling) {
+    if (floor === ceiling) return floor;
+    const time = now();
+    const old = Math.min(ceiling, Math.max(floor, setting.get('cohort')?.value ?? floor));
+    const last429 = setting.get('last429')?.value;
+    if (last429 && time - last429 < 1440 * minute) {
+      set.run('cohort', floor);
+      set.run('cohortChecked', time);
+      return floor;
+    }
+    if (time - (setting.get('cohortChecked')?.value ?? 0) < 24 * 60 * minute) return old;
+    const bucket = Math.floor(time / minute);
+    const next = nextCohort({
+      floor, ceiling, active:old, time, last429,
+      measuredFor: time - (setting.get('telemetryStart')?.value ?? time),
+      foregroundDay: usage.get(bucket - 1440).foreground ?? 0,
+      foregroundMonth: usage.get(bucket - 31 * 1440).foreground ?? 0,
+      coverage: countReady.get(time, old).count / old,
+    });
+    set.run('cohort', next);
+    set.run('cohortChecked', time);
+    return next;
   }
 
   const readyById = db.prepare('SELECT 1 FROM readiness WHERE id=? AND expires=?');
@@ -139,6 +184,7 @@ export function openCache(path, request = fetch, now = Date.now) {
   return {
     get,
     geocode,
+    cohort,
     useCatalog(version) {
       if (setting.get('catalog')?.value === version) return;
       db.exec('BEGIN IMMEDIATE');

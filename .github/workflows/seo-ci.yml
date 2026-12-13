@@ -19,3 +19,4 @@ jobs:
         with:
           node-version: '24'
       - run: node seo/test/integration.mjs
+      - run: python3 seo/test/indexnow_test.py
