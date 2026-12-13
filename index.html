@@ -157,30 +157,61 @@ window.mfDict={"Санкт-Петербург":["Saint Petersburg","Sankt Peters
 window.mfLang='ru';
 window.mfT=function(s){const row=Object.prototype.hasOwnProperty.call(mfDict,s)?mfDict[s]:null;const i=['en','de','nl'].indexOf(mfLang);return i>=0&&row?row[i]:s};
 window.mfLocale=()=>({ru:'ru-RU',en:'en-GB',de:'de-DE',nl:'nl-NL'}[mfLang]||'en-GB');
+const mfSupportedLanguages=['ru','en','de','nl'];
+const mfLanguageKey='meteofact.language',mfAutoLanguageKey='meteofact.autoLanguage.v2',mfCountryKey='meteofact.country';
+function mfStorageRead(scope,key){try{return window[scope].getItem(key)||''}catch{return ''}}
+function mfStorageWrite(scope,key,value){try{window[scope].setItem(key,value);return window[scope].getItem(key)===value}catch{return false}}
+function mfStorageRemove(scope,key){try{window[scope].removeItem(key)}catch{}}
+function mfValidLanguage(value){return mfSupportedLanguages.includes(value)}
+function mfReadLanguage(key){return [mfStorageRead('sessionStorage',key),mfStorageRead('localStorage',key)].find(mfValidLanguage)||''}
+function mfHashLanguage(){const match=location.hash.match(/^#mf-lang=(ru|en|de|nl)$/);return match?match[1]:''}
+function mfReadManual(){return mfHashLanguage()||mfReadLanguage(mfLanguageKey)}
+function mfRememberLanguage(key,lang){
+ if(mfStorageWrite('localStorage',key,lang)){mfStorageRemove('sessionStorage',key);return true}
+ return mfStorageWrite('sessionStorage',key,lang)
+}
+function mfSetLanguage(value){
+ if(value==='auto'){
+  for(const scope of ['localStorage','sessionStorage'])for(const key of [mfLanguageKey,mfAutoLanguageKey,mfCountryKey])mfStorageRemove(scope,key);
+  if(mfHashLanguage())history.replaceState(null,'',location.pathname+location.search);
+ }else if(mfValidLanguage(value)){
+  const stored=mfRememberLanguage(mfLanguageKey,value);
+  if(!stored)history.replaceState(null,'',location.pathname+location.search+'#mf-lang='+value);
+  else if(mfHashLanguage())history.replaceState(null,'',location.pathname+location.search);
+ }else return;
+ location.reload()
+}
+const mfCountryLanguages={RU:'ru',BY:'ru',KZ:'ru',KG:'ru',DE:'de',AT:'de',LI:'de',NL:'nl',SR:'nl',AW:'nl',CW:'nl',SX:'nl',BQ:'nl',GB:'en',US:'en',CA:'en',AU:'en',NZ:'en',IE:'en',GG:'en',JE:'en',IM:'en',GI:'en'};
+function mfValidCountry(value){return /^[A-Z]{2}$/.test(value)&&value!=='XX'&&value!=='ZZ'}
 window.mfReady=(async()=>{
- const supported=['ru','en','de','nl'];
- let saved='',automatic='';try{saved=localStorage.getItem('meteofact.language')||'';automatic=localStorage.getItem('meteofact.autoLanguage.v2')||''}catch{}
- if(supported.includes(saved)){window.mfLang=saved;return}
- if(supported.includes(automatic)){window.mfLang=automatic;return}
- const pref=(navigator.languages?.length?navigator.languages:[navigator.language||'']).map(x=>x.toLowerCase().split('-')[0]).find(x=>supported.includes(x));
- const countries={RU:'ru',BY:'ru',KZ:'ru',KG:'ru',DE:'de',AT:'de',NL:'nl',GB:'en',US:'en',CA:'en',AU:'en',NZ:'en',IE:'en'};
- let country='';try{country=sessionStorage.getItem('meteofact.country')||''}catch{}
- if(!/^[A-Z]{2}$/.test(country)||country==='XX'||country==='T1'){
-  const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),850);
-  try{const r=await fetch('/cdn-cgi/trace',{signal:ac.signal,cache:'no-store',credentials:'same-origin'});if(r.ok){const m=(await r.text()).match(/^loc=([A-Z]{2})\s*$/m);if(m&&m[1]!=='XX'&&m[1]!=='T1'){country=m[1];try{sessionStorage.setItem('meteofact.country',country)}catch{}}}}catch{}finally{clearTimeout(timer)}
+ const manual=mfReadManual(),automatic=mfReadLanguage(mfAutoLanguageKey);
+ if(manual||automatic){window.mfLang=manual||automatic;return}
+ const browser=(Array.isArray(navigator.languages)&&navigator.languages.length?navigator.languages:[navigator.language||'']).filter(x=>typeof x==='string').map(x=>x.toLowerCase().split(/[-_]/)[0]).find(mfValidLanguage);
+ let country=mfStorageRead('sessionStorage',mfCountryKey);
+ if(!mfValidCountry(country)){
+  country='';
+  try{
+   const ac=typeof AbortController==='function'?new AbortController():null;
+   let timer;
+   try{
+    const trace=async()=>{const r=await fetch('/cdn-cgi/trace',{...(ac?{signal:ac.signal}:{}),cache:'no-store',credentials:'same-origin'});if(!r.ok)return '';const m=(await r.text()).match(/^loc=([A-Z]{2})\s*$/m);return m&&mfValidCountry(m[1])?m[1]:''};
+    country=await Promise.race([trace(),new Promise(resolve=>{timer=setTimeout(()=>{if(ac)ac.abort();resolve('')},850)})]);
+   }finally{clearTimeout(timer)}
+   if(mfValidCountry(country))mfStorageWrite('sessionStorage',mfCountryKey,country)
+  }catch{country=''}
  }
- const detected=Object.prototype.hasOwnProperty.call(countries,country)?countries[country]:null;
- window.mfLang=detected||pref||'en';
- if(country&&country!=='XX'&&country!=='T1'){try{localStorage.setItem('meteofact.autoLanguage.v2',window.mfLang)}catch{}}
+ const detected=Object.prototype.hasOwnProperty.call(mfCountryLanguages,country)?mfCountryLanguages[country]:'';
+ window.mfLang=detected||browser||'en';
+ if(mfValidCountry(country))mfRememberLanguage(mfAutoLanguageKey,window.mfLang);
 })();
 window.mfStatic=function(){
  document.documentElement.lang=mfLang;document.title=mfT(document.title);
  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let node;
  while(node=walker.nextNode()){if(node.parentElement.closest('script,style,select,textarea'))continue;const raw=node.nodeValue,trim=raw.trim();if(trim&&Object.prototype.hasOwnProperty.call(mfDict,trim))node.nodeValue=raw.replace(trim,mfT(trim))}
  for(const el of document.querySelectorAll('[aria-label],[title],[placeholder],meta[name="description"]'))for(const attr of ['aria-label','title','placeholder','content']){const v=el.getAttribute(attr);if(v&&Object.prototype.hasOwnProperty.call(mfDict,v))el.setAttribute(attr,mfT(v))}
- const sel=document.getElementById('mfLanguage');let manual='';try{manual=localStorage.getItem('meteofact.language')||''}catch{}
- sel.value=['ru','en','de','nl'].includes(manual)?manual:'auto';sel.options[0].textContent=mfT('Автоматически')+' · '+mfLang.toUpperCase();
- sel.addEventListener('change',()=>{try{if(sel.value==='auto'){localStorage.removeItem('meteofact.language');localStorage.removeItem('meteofact.autoLanguage.v2');sessionStorage.removeItem('meteofact.country')}else localStorage.setItem('meteofact.language',sel.value)}catch{}location.reload()});
+ const sel=document.getElementById('mfLanguage');
+ sel.value=mfReadManual()||'auto';sel.options[0].textContent=mfT('Автоматически')+' · '+mfLang.toUpperCase();
+ sel.addEventListener('change',()=>mfSetLanguage(sel.value));
 };
 </script><style>.language-choice{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}.language-choice select{max-width:175px;min-height:44px;background:white;border:1px solid var(--line);border-radius:8px;padding:4px 8px;color:var(--ink);font:inherit}</style><style>
 :root{--max:850px}
