@@ -1,0 +1,9 @@
+[Unit]
+Description=Deploy approved Meteofact production release
+Wants=network-online.target
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/meteofact-release
+TimeoutStartSec=240
+UMask=0022

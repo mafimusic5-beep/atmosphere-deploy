@@ -1,0 +1,84 @@
+#!/bin/bash
+# Installed once by the administrator. Never run downloaded release code as root.
+set -euo pipefail
+umask 022
+base=/opt/meteofact
+repo="$base/deploy.git"
+node="$base/runtime/bin/node"
+exec 9>/run/lock/meteofact-release.lock
+flock -n 9 || exit 0
+test -L "$base/current"
+old=$(readlink "$base/current")
+[[ "$old" =~ ^release-[a-f0-9]{7,40}$ ]] || exit 1
+oldpath="$base/$old"
+git --git-dir="$repo" -c core.hooksPath=/dev/null fetch --depth=1 origin refs/heads/seo-production
+rev=$(git --git-dir="$repo" rev-parse FETCH_HEAD)
+[[ "$rev" =~ ^[a-f0-9]{40}$ ]]
+if [[ -f "$oldpath/.mf-release" ]]; then
+  active=$(cat "$oldpath/.mf-release")
+else
+  active=$(git -C "$oldpath" rev-parse HEAD)
+fi
+[[ "$active" != "$rev" ]] || { echo "Already active $rev"; exit 0; }
+if [[ -f "$base/failed-release" && "$(cat "$base/failed-release")" == "$rev" ]]; then
+  echo "Release blocked after failed check: $rev"; exit 1
+fi
+stage=$(mktemp -d "$base/.stage.XXXXXX")
+switched=0
+cleanup() {
+  status=$?
+  trap - EXIT
+  if (( status != 0 )); then
+    printf '%s\n' "$rev" > "$base/failed-release"
+    if (( switched )); then
+      ln -sfn "$old" "$base/.rollback"
+      mv -Tf "$base/.rollback" "$base/current"
+      systemctl restart meteofact-seo.service || true
+      echo "Rolled back to $old" >&2
+    fi
+  fi
+  rm -rf -- "$stage"
+  exit "$status"
+}
+trap cleanup EXIT
+# Reject symlinks/submodules. Release archive is root-owned; scripts execute only
+# in a private, unprivileged integration-test sandbox.
+git --git-dir="$repo" ls-tree -r "$rev" | awk '$1!="100644" && $1!="100755"{bad=1} END{exit bad}'
+git --git-dir="$repo" archive "$rev" | tar -x --no-same-owner --no-same-permissions -C "$stage"
+chmod 755 "$stage"
+for f in index.html app.js clock.js clock.css manifest.webmanifest icon-192.png icon-512.png seo/server.mjs seo/test/integration.mjs; do
+  test -s "$stage/$f"
+done
+# Runtime/service, database schema migrations and Nginx changes require separate
+# administrator review; the installed service is never overwritten automatically.
+cmp -s "$oldpath/seo/deploy/meteofact-seo.service" "$stage/seo/deploy/meteofact-seo.service"
+cmp -s "$oldpath/seo/deploy/nginx-location.conf" "$stage/seo/deploy/nginx-location.conf"
+cmp -s "$oldpath/seo/import_geonames.py" "$stage/seo/import_geonames.py"
+systemd-run --quiet --wait --collect --pipe \
+  --property=User=meteofact-deploy --property=Group=meteofact-deploy \
+  --property=PrivateTmp=yes --property=PrivateNetwork=yes \
+  --property=ProtectSystem=strict --property=ProtectHome=yes \
+  --property=InaccessiblePaths=/var/lib/meteofact \
+  --property=NoNewPrivileges=yes --property=MemoryMax=500M \
+  --property=RuntimeMaxSec=120 --working-directory="$stage" \
+  "$node" seo/test/integration.mjs
+printf '%s\n' "$rev" > "$stage/.mf-release"
+release="release-$rev"
+test ! -e "$base/$release"
+mv -T "$stage" "$base/$release"
+ln -sfn "$release" "$base/.next"
+switched=1
+mv -Tf "$base/.next" "$base/current"
+systemctl restart meteofact-seo.service
+ready=0
+for i in {1..15}; do
+  if curl -fsS --max-time 2 http://127.0.0.1:8787/healthz >/dev/null; then ready=1; break; fi
+  sleep 1
+done
+test "$ready" = 1
+curl -fsS --max-time 5 http://127.0.0.1:8787/ | grep 'mfSeoEnabled=true' >/dev/null
+curl -fsS --max-time 5 http://127.0.0.1:8787/sitemap.xml | grep 'sitemapindex' >/dev/null
+curl -fsS --max-time 8 --resolve meteofact.ru:443:127.0.0.1 https://meteofact.ru/healthz >/dev/null
+switched=0
+rm -f "$base/failed-release"
+echo "Published $rev"

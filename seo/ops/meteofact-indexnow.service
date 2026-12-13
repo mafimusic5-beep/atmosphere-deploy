@@ -1,0 +1,16 @@
+[Unit]
+Description=Notify IndexNow of new Meteofact canonical URLs
+Wants=network-online.target
+After=network-online.target
+[Service]
+Type=oneshot
+User=meteofact-deploy
+Group=meteofact-deploy
+ExecStart=/usr/bin/python3 /usr/local/lib/meteofact/indexnow.py
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/meteofact-indexnow
+UMask=0077
+TimeoutStartSec=180
