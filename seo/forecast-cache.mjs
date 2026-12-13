@@ -30,7 +30,11 @@ export function openCache(path, request = fetch, now = Date.now) {
   const countReady = db.prepare('SELECT COUNT(*) AS count FROM readiness WHERE expires>? AND rank<=?');
   const increment = db.prepare(`INSERT INTO settings VALUES(?,1)
     ON CONFLICT(key) DO UPDATE SET value=value+1`);
-  let backgroundInFlight = 0;
+  let backgroundInFlight = 0, widgetInFlight = 0;
+  const widgetHourKey = hour => 'widget-hour-' + String(hour).padStart(10,'0');
+  const widgetSums = db.prepare('SELECT COALESCE(SUM(value),0) AS count FROM settings WHERE key BETWEEN ? AND ?');
+  const widgetCounts = [[1,12],[24,90],[31*24,1000]];
+  const clearWidgetUsage = db.prepare('DELETE FROM settings WHERE key BETWEEN ? AND ?');
   const load = db.prepare('SELECT * FROM forecasts WHERE key=? AND expires>?');
   const save = db.prepare('INSERT OR REPLACE INTO forecasts VALUES(?,?,?,?)');
   const ready = db.prepare('INSERT OR REPLACE INTO readiness VALUES(?,?,?,?)');
@@ -39,7 +43,7 @@ export function openCache(path, request = fetch, now = Date.now) {
     ON CONFLICT(minute) DO UPDATE SET total=total+excluded.total,foreground=foreground+excluded.foreground`);
   const flights = new Map(), failures = new Map();
   const keyFor = p => [p.latitude, p.longitude].join(',');
-  function reserve(background, weight, endpoint) {
+  function reserve(background, weight, endpoint, widget = false) {
     const time = now(), bucket = Math.floor(time / minute);
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -48,6 +52,12 @@ export function openCache(path, request = fetch, now = Date.now) {
         const used = usage.get(bucket - window);
         if (used.total + weight > limit ||
             (background && used.total - used.foreground + weight > limit * backgroundShare)) return false;
+      }
+      if (widget) {
+        const hour = Math.floor(bucket / 60), key = widgetHourKey(hour);
+        if (widgetCounts.some(([window,limit]) => widgetSums.get(widgetHourKey(hour-window),key).count >= limit)) return false;
+        increment.run(key);
+        increment.run('widgetForecastRequests');
       }
       debit.run(bucket, weight, background ? 0 : weight);
       increment.run(endpoint);
@@ -128,19 +138,23 @@ export function openCache(path, request = fetch, now = Date.now) {
     return row.expires < forecastDayEnd(decode(row).data);
   }
 
-  async function get(place, background = false) {
+  async function get(place, mode) {
+    const background = mode === 'warm', widget = mode === 'widget', reserved = background || widget;
     const key = keyFor(place), row = raw(place);
     if (row && (!background || !needsRefresh(row))) {
       if (place.rank && !readyById.get(place.id, row.expires)) mark(place, row);
       return background ? true : decode(row);
     }
     let pending = flights.get(key);
-    const slot = flights.size < maxInFlight && (!background || backgroundInFlight < maxBackgroundInFlight);
-    if (!pending && slot && (failures.get(key) ?? 0) <= now() && reserve(background, forecastUnits, 'forecastRequests')) {
-      if (background) backgroundInFlight++;
+    const slot = flights.size < maxInFlight &&
+      (!reserved || backgroundInFlight < maxBackgroundInFlight) && (!widget || widgetInFlight === 0);
+    if (!pending && slot && (failures.get(key) ?? 0) <= now() && reserve(reserved, forecastUnits, 'forecastRequests', widget)) {
+      if (reserved) backgroundInFlight++;
+      if (widget) widgetInFlight++;
       pending = fetchForecast(place, key).finally(() => {
         flights.delete(key);
-        if (background) backgroundInFlight--;
+        if (reserved) backgroundInFlight--;
+        if (widget) widgetInFlight--;
       });
       flights.set(key, pending);
     }
@@ -182,7 +196,12 @@ export function openCache(path, request = fetch, now = Date.now) {
   const clearReady = db.prepare('DELETE FROM readiness WHERE expires<=?');
   const clearUsage = db.prepare('DELETE FROM usage WHERE minute<?');
   return {
-    get,
+    get: (place, background = false) => get(place, background ? 'warm' : 'foreground'),
+    widget: place => get(place, 'widget'),
+    cached(place) {
+      const row = raw(place);
+      return row ? decode(row) : null;
+    },
     geocode,
     cohort,
     useCatalog(version) {
@@ -207,6 +226,7 @@ export function openCache(path, request = fetch, now = Date.now) {
       clearForecasts.run(time - 24 * 60 * minute);
       clearReady.run(time);
       clearUsage.run(Math.floor(time / minute) - 31 * 1440 - 1);
+      clearWidgetUsage.run(widgetHourKey(0),widgetHourKey(Math.floor(time / (60 * minute)) - 31*24 - 1));
     },
     close: () => db.close(),
   };

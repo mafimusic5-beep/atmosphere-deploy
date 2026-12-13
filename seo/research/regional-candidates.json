@@ -1,0 +1,14 @@
+[
+  {"id":504341,"lang":"ru","query":"погода в пскове","intents":["today","tomorrow","week","fortnight"],"qualified":false,"competitor":"https://yandex.com/weather/en/pskov","outreach":"https://visitpskov.ru/contacts/"},
+  {"id":500004,"lang":"ru","query":"погода в рыбинске","intents":["today","tomorrow","week","fortnight"],"qualified":false,"competitor":"https://yandex.com/weather/en/rybinsk"},
+  {"id":519336,"lang":"ru","query":"погода в великом новгороде","intents":["today","tomorrow","week","fortnight"],"qualified":false},
+  {"id":2645826,"lang":"en","query":"weather in kendal","intents":["today","tomorrow","week"],"qualified":false,"competitor":"https://www.bbc.co.uk/weather/2645826","outreach":"https://www.visitlakedistrict.com/contact-us"},
+  {"id":2644972,"lang":"en","query":"weather in lancaster uk","intents":["today","tomorrow","week"],"qualified":true,"competitor":"https://www.bbc.co.uk/weather/2644972"},
+  {"id":2638778,"lang":"en","query":"weather in st ives cornwall","intents":["week","fortnight"],"qualified":true,"competitor":"https://www.bbc.co.uk/weather/2638778","outreach":"https://www.visitcornwall.com/contact-us"},
+  {"id":2952984,"lang":"de","query":"wetter in bamberg","intents":["today","tomorrow","week","fortnight"],"qualified":false,"outreach":"https://www.bamberg.info/kontakt/","competitor":"https://www.meteoblue.com/de/wetter/woche/bamberg_deutschland_2952984"},
+  {"id":2810808,"lang":"de","query":"wetter in wernigerode","intents":["today","tomorrow","week","fortnight"],"qualified":true,"competitor":"https://www.meteoblue.com/de/wetter/woche/wernigerode_deutschland_2810808"},
+  {"id":2939949,"lang":"de","query":"wetter in cochem","intents":["today","tomorrow","week","fortnight"],"qualified":true,"outreach":"https://www.ferienland-cochem.de/de/service/presse/pressekontakt","competitor":"https://www.meteoblue.com/de/wetter/woche/cochem_deutschland_2939949"},
+  {"id":2757345,"lang":"nl","query":"weer in delft","intents":["today","tomorrow","fortnight","hourly"],"qualified":true,"competitor":"https://www.buienradar.nl/weer/delft/nl/2757345"},
+  {"id":2755420,"lang":"nl","query":"weer in gouda","intents":["today","tomorrow","fortnight","hourly"],"qualified":false,"competitor":"https://www.buienradar.nl/weer/gouda/nl/2755420","outreach":"https://welkomingouda.nl/impressum"},
+  {"id":2743608,"lang":"nl","query":"weer in zutphen","intents":["today","tomorrow","fortnight","hourly"],"qualified":false,"competitor":"https://www.buienradar.nl/weer/zutphen/nl/2743608"}
+]

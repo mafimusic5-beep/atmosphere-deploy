@@ -10,6 +10,8 @@ import {
   searchTerms, countryName, directoryLabel, directoryLink,
 } from './core.mjs';
 import { openCache } from './forecast-cache.mjs';
+import { disambiguate, qualifiedPlaces } from './localities.mjs';
+import { builderPage, builderPath, framePage, parseFrame, widgetLink } from './widget.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const data = resolve(process.env.MF_DATA || '/var/lib/meteofact');
@@ -23,6 +25,7 @@ mkdirSync(data, { recursive: true });
 const db = new DatabaseSync(catalog, { readOnly: true });
 const join = 'places p LEFT JOIN regions r ON r.code=p.country||\'.\'||p.admin1';
 const byId = db.prepare(`SELECT p.*,r.name AS region FROM ${join} WHERE p.id=? AND p.rank IS NOT NULL`);
+const getPlace = id => disambiguate(byId.get(id));
 const roll = db.prepare('SELECT * FROM places WHERE rank BETWEEN ? AND ? ORDER BY rank LIMIT 12');
 const exact = db.prepare('SELECT id FROM aliases WHERE name=? ORDER BY population DESC,id LIMIT 8');
 const prefix = db.prepare('SELECT DISTINCT id FROM (SELECT id FROM aliases WHERE name>? AND name<? ORDER BY name LIMIT 256) LIMIT 8');
@@ -34,7 +37,7 @@ let indexLimit = cache.cohort(indexFloor, indexCeiling);
 const assets = new Map([
   ['app.js', 'application/javascript'], ['clock.js', 'application/javascript'], ['clock.css', 'text/css'],
   ['manifest.webmanifest', 'application/manifest+json'], ['icon-192.png', 'image/png'],
-  ['icon-512.png', 'image/png'], ['sw.js', 'application/javascript'],
+  ['icon-512.png', 'image/png'], ['sw.js', 'application/javascript'], ['widget.js', 'application/javascript'],
 ].map(([file, type]) => {
   const body = readFileSync(resolve(root,file));
   const version = createHash('sha256').update(body).digest('hex').slice(0,16);
@@ -48,7 +51,8 @@ const template = readFileSync(resolve(root, 'index.html'), 'utf8')
   .replace('<meta charset="UTF-8">', '<meta charset="UTF-8"><link rel="preload" as="script" href="' + versioned('/app.js') + '">');
 const templates = prepareTemplates(template);
 const home = template.replace('<head>', '<head><script>window.mfSeoEnabled=true;</script>')
-  .replace('<!-- MF_DIRECTORY -->', directoryLink('ru'));
+  .replace('<!-- MF_DIRECTORY -->', directoryLink('ru'))
+  .replace('<!-- MF_WIDGET -->',widgetLink('ru'));
 let release = '';
 try {
   release = readFileSync(resolve(root, '.mf-release'), 'utf8').trim();
@@ -61,17 +65,44 @@ const JSON_TYPE = 'application/json; charset=utf-8';
 const noindex = { 'X-Robots-Tag': 'noindex, follow' };
 const retry = { 'Retry-After': '60', ...noindex };
 const idPattern = /^[1-9][0-9]{0,11}$/;
+const iframeHeaders = {
+  ...noindex,
+  'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors *",
+  'Referrer-Policy':'no-referrer',
+};
+const frameBodies = new Map();
+function limiter(capacity, perSecond) {
+  let tokens = capacity, time = Date.now();
+  return () => {
+    const now = Date.now();
+    tokens = Math.min(capacity,tokens + Math.max(0,now-time)*perSecond/1000);
+    time = now;
+    if (tokens < 1) return false;
+    tokens--;
+    return true;
+  };
+}
+const allowFrame = limiter(100,20);
+const allowWidgetSearch = limiter(40,10);
+function sendFrame(req,res,value) {
+  const remaining = Math.floor((value.until-Date.now())/1000);
+  return send(req,res,200,HTML,value.body,{
+    ...iframeHeaders,'Cache-Control':remaining > 0 ? 'public,max-age=' + remaining + ',must-revalidate' : 'no-store',
+  });
+}
 
 function send(req, res, status, type, body, headers = {}) {
   res.writeHead(status, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', ...headers });
   res.end(req.method === 'HEAD' ? undefined : body);
 }
 function getPlaces(rows) {
-  return rows.map(({ id }) => byId.get(id)).filter(Boolean);
+  return rows.map(({ id }) => getPlace(id)).filter(Boolean);
 }
 function search(query, lang) {
   const terms = searchTerms(query);
-  const hits = new Set(terms.flatMap(term => exact.all(term).map(({ id }) => id)));
+  const hits = new Set(terms
+    .flatMap(term => [qualifiedPlaces.get(term),...exact.all(term).map(({id})=>id)])
+    .filter(Boolean));
   if (hits.size < 8) {
     for (const term of terms) {
       for (const { id } of prefix.all(term, term + '\u{10ffff}')) hits.add(id);
@@ -85,7 +116,7 @@ function search(query, lang) {
 function forecastPlace(query) {
   if (query.has('id')) {
     const id = query.get('id');
-    return idPattern.test(id) ? byId.get(Number(id)) : undefined;
+    return idPattern.test(id) ? getPlace(Number(id)) : undefined;
   }
   const lat = query.get('latitude'), lon = query.get('longitude');
   const decimal = /^-?\d{1,3}(?:\.\d{1,8})?$/;
@@ -140,11 +171,42 @@ const server = createServer(async (req, res) => {
     }
     if (path === '/robots.txt') return send(req, res, 200, TXT, 'User-agent: *\nAllow: /\nSitemap: ' + ORIGIN + '/sitemap.xml\n');
     if (path === '/sitemap.xml') return send(req, res, 200, XML, sitemapIndex(cache.shards(indexLimit)));
-    if (path === '/sitemaps/home.xml') return send(req, res, 200, XML, sitemap([]));
+    if (path === '/sitemaps/home.xml') return send(req, res, 200, XML, sitemap([],undefined,LANGS.map(builderPath)));
     const map = path.match(/^\/sitemaps\/(ru|en|de|nl)-([1-9]\d{0,3})\.xml$/);
     if (map) {
       const rows = getPlaces(cache.shard(Number(map[2]), indexLimit));
       return rows.length ? send(req, res, 200, XML, sitemap(rows, map[1])) : send(req, res, 404, TXT, 'Not found', noindex);
+    }
+    if (path === '/widget/') return send(req,res,302,TXT,'Found',{Location:builderPath('en')});
+    const builder = path.match(/^\/(ru|en|de|nl)\/widget\/$/);
+    if (builder) {
+      const id = url.searchParams.get('city');
+      const place = (idPattern.test(id) ? getPlace(Number(id)) : null) || getPlace(701404);
+      return place ? send(req,res,200,HTML,builderPage(builder[1],place,versioned('/widget.js')),{
+        'Content-Security-Policy':"default-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'",
+      }) : send(req,res,503,TXT,'Temporarily unavailable',retry);
+    }
+    if (path.startsWith('/embed/weather/')) {
+      if (!allowFrame()) return send(req,res,429,TXT,'Please retry later',{...iframeHeaders,'Retry-After':'60'});
+      const options = parseFrame(path), place = options && getPlace(options.id);
+      if (!place) return send(req,res,404,TXT,'Not found',iframeHeaders);
+      const entry = frameBodies.get(path);
+      if (entry?.until > Date.now()) return sendFrame(req,res,entry);
+      const forecast = req.method === 'HEAD' ? cache.cached(place) : await cache.widget(place);
+      if (!forecast || forecast.expires <= Date.now()) {
+        return send(req,res,503,HTML,framePage(place,options,null),{...iframeHeaders,'Retry-After':'60'});
+      }
+      const value = {body:framePage(place,options,forecast),until:Math.min(forecast.expires,Date.now()+60_000)};
+      frameBodies.delete(path);
+      if (frameBodies.size >= 256) frameBodies.delete(frameBodies.keys().next().value);
+      frameBodies.set(path,value);
+      return sendFrame(req,res,value);
+    }
+    if (path === '/api/widget/places') {
+      if (!allowWidgetSearch()) return send(req,res,429,JSON_TYPE,'{}',retry);
+      const lang = url.searchParams.get('lang'), q = url.searchParams.get('q')?.trim() ?? '';
+      if (!LANGS.includes(lang) || q.length > 120 || q.length < 2) return send(req,res,400,JSON_TYPE,'{}',noindex);
+      return send(req,res,200,JSON_TYPE,JSON.stringify({results:search(q,lang)}),noindex);
     }
     const proof = path.match(/^\/(google[a-f0-9]{8,64}\.html|yandex_[a-f0-9]{8,64}\.html|BingSiteAuth\.xml)$/);
     if (proof) {
@@ -166,7 +228,7 @@ const server = createServer(async (req, res) => {
           .filter(p => Number.isSafeInteger(p.id) && typeof p.name === 'string' &&
             Number.isFinite(p.latitude) && Number.isFinite(p.longitude))
           .map(p => {
-            const place = byId.get(p.id);
+            const place = getPlace(p.id);
             return { id:p.id, name:p.name, latitude:p.latitude, longitude:p.longitude,
               country:p.country, admin1:p.admin1, href:place ? pathFor(place, lang) : null };
           });
@@ -182,7 +244,7 @@ const server = createServer(async (req, res) => {
     }
     const route = parsePath(path);
     if (route) {
-      const place = byId.get(route.id);
+      const place = getPlace(route.id);
       if (!place) return send(req, res, 404, TXT, 'Not found', noindex);
       const canonical = pathFor(place, route.lang);
       if (path !== canonical) return send(req, res, 301, TXT, 'Moved', { Location:canonical + url.search });
@@ -190,7 +252,8 @@ const server = createServer(async (req, res) => {
       const indexable = forecast?.expires > Date.now() && place.rank <= indexLimit;
       const related = indexable && /^[A-Z]{2}$/.test(place.country) ?
         getPlaces(cache.regional(place.country, 0, indexLimit, 7)).filter(item => item.id !== place.id).slice(0,6) : [];
-      const body = renderPage(templates, place, route.lang, forecast, indexable, related);
+      const body = renderPage(templates, place, route.lang, forecast, indexable, related)
+        .replace('<!-- MF_WIDGET -->',widgetLink(route.lang,place.id));
       return send(req, res, forecast ? 200 : 503, HTML, body, indexable ? {} : forecast ? noindex : retry);
     }
     const region = directory(path);

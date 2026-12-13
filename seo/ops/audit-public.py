@@ -69,7 +69,11 @@ def audit(origin, mode):
             assert meta.canonical == [url], "canonical mismatch"
             assert not any("noindex" in value.lower() for value in meta.robots), "noindex meta"
             if urlparse(url).path != "/":
-                assert meta.headings == 1 and 'class="temperature">' in body, "missing SSR content"
+                assert meta.headings == 1, "missing or duplicate heading"
+                if "/weather/" in urlparse(url).path:
+                    assert 'class="temperature">' in body, "missing SSR forecast"
+                if urlparse(url).path.endswith("/widget/"):
+                    assert 'id="widget-preview"' in body and 'id="widget-code"' in body, "missing widget builder"
                 assert set(meta.alternates) == LANGS and set(meta.alternates.values()) <= inventory, "hreflang outside sitemap"
                 for lang, target in meta.alternates.items():
                     expected_locale = "en" if lang == "x-default" else lang

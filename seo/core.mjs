@@ -19,14 +19,14 @@ const normalizeName = s => s.normalize('NFKC').toLowerCase().replace(/ё/g, 'е'
 const locative = new Map(Object.entries({
   Мелитополь: 'Мелитополе', Москва: 'Москве', 'Санкт-Петербург': 'Санкт-Петербурге',
   Берлин: 'Берлине', Лондон: 'Лондоне', Амстердам: 'Амстердаме', Париж: 'Париже',
-  Киев: 'Киеве', Минск: 'Минске',
+  Киев: 'Киеве', Минск: 'Минске', Псков:'Пскове', Рыбинск:'Рыбинске', 'Великий Новгород':'Великом Новгороде',
 }));
 const nominative = new Map([...locative].map(([name, inflected]) => [normalizeName(inflected), normalizeName(name)]));
 function searchTerms(input) {
   const full = normalizeName(input);
   const city = full
-    .replace(/^(?:погода|прогноз погоды|температура)(?: в| во)? |^(?:weather(?: in| for)?|wetter(?: in| für)?|weer(?: in| voor)?) /u, '')
-    .replace(/ (?:сегодня|завтра|почасово|по часам|на (?:неделю|7 дней|14 дней|2 недели)|today|tomorrow|hourly|now|this week|(?:7|14)(?: days| day forecast)|heute|morgen|stündlich|(?:7|14) tage|vandaag|morgen|per uur|(?:7|14) dagen)$/u, '')
+    .replace(/^(?:(?:почасовая )?погода|прогноз погоды|температура)(?: в| во)? |^(?:(?:hourly )?weather(?: forecast)?(?: in| for)?|wetter(?: in| für)?|(?:het )?weer(?: in| voor)?) /u, '')
+    .replace(/ (?:сегодня|завтра|почасово|по часам|на (?:неделю|7 дней|14 дней|2 недели)|today|tomorrow|hourly|now|(?:this|next) week|(?:(?:for the |the )?next )?(?:7|14)(?: days| day forecast)|heute und morgen|heute|morgen|nächste woche|stündlich|(?:7|14) tage|vandaag|morgen|per uur|(?:7|14) dagen)$/u, '')
     .replace(/ (?:weather(?: forecast)?|wetter|weer|погода)$/u, '');
   return [...new Set([nominative.get(city), city, full].filter(s => s?.length >= 2))];
 }
@@ -181,8 +181,8 @@ const xml = '<?xml version="1.0" encoding="UTF-8"?>';
 const sitemapIndex = shards => xml + '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
   ['home', ...LANGS.flatMap(l => shards.map(i => l + '-' + i))].map(shard => '<sitemap><loc>' + ORIGIN + '/sitemaps/' +
     shard + '.xml</loc></sitemap>').join('') + '</sitemapindex>';
-function sitemap(rows, l) {
-  const paths = l ? rows.map(p => pathFor(p, l)) : ['/'];
+function sitemap(rows, l, extra = []) {
+  const paths = l ? rows.map(p => pathFor(p, l)) : ['/',...extra];
   return xml + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
     paths.map(path => '<url><loc>' + E(ORIGIN + path) + '</loc></url>').join('') + '</urlset>';
 }

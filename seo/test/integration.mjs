@@ -52,7 +52,9 @@ places = [
     (701404,"Melitopol","PPLA2",46,150000,"UA"),
     (700569,"Mykolaiv","PPLA",47,300000,"UA"),
     (3,"Melitopol","PPL",50,2,"KZ"),
-    (4,"Old Town","PPLQ",12,0,"NL")
+    (4,"Old Town","PPLQ",12,0,"NL"),
+    (2638778,"St Ives","PPL",50,5500,"GB"),
+    (2638776,"Saint Ives","PPL",52,17000,"GB")
 ]
 with zipfile.ZipFile(out/"all.zip","w") as archive:
     archive.writestr("allCountries.txt", "\\n".join("\\t".join(map(str,
@@ -100,6 +102,43 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     if (lang==='ru') assert.match(html, /<h1[^>]*><button[^>]*>Погода в Мелитополе<\/button><\/h1>/);
   }));
   assert.equal(countCalls(), 1, 'four concurrent language pages share one Open-Meteo request');
+  assert.match(shell, /href="\/ru\/widget\/"/);
+  assert.match(await (await get('/sitemaps/home.xml')).text(), /https:\/\/meteofact.ru\/en\/widget\//);
+  for (const lang of ['ru','en','de','nl']) {
+    const builder = await get('/' + lang + '/widget/?city=701404');
+    assert.equal(builder.status,200);
+    const html = await builder.text();
+    assert.equal((html.match(/hreflang=/g) || []).length,5);
+    assert.match(html, /id="widget-code"/);
+    const frame = await get('/embed/weather/701404/' + lang + '/dark/compact/');
+    assert.equal(frame.status,200);
+    assert.match(frame.headers.get('x-robots-tag'), /noindex/);
+    assert.match(frame.headers.get('content-security-policy'), /frame-ancestors \*/);
+    assert.match(frame.headers.get('cache-control'), /max-age=\d+/);
+    const body = await frame.text();
+    assert.match(body, /class="dark compact"/);
+    assert.match(body, /class="now">20°/);
+    assert.match(body, /rel="nofollow noopener noreferrer"/);
+    assert.doesNotMatch(body, /<script/);
+  }
+  assert.equal(countCalls(),1,'embedded widgets reuse site forecasts');
+  assert.equal((await get('/embed/weather/3/en/light/wide/', {method:'HEAD'})).status,503);
+  assert.equal(countCalls(),1,'HEAD cannot trigger a forecast fetch');
+  assert.equal((await get('/embed/weather/3/en/light/wide/')).status,200);
+  assert.equal((await get('/embed/weather/701404/en/invalid/wide/')).status,404);
+  const widgetSearch = await (await get('/api/widget/places?q=Melitopol&lang=en')).json();
+  assert.ok(widgetSearch.results.some(p=>p.id===3));
+  const noMatch = await (await get('/api/widget/places?q=__unknown_test__&lang=en')).json();
+  assert.deepEqual(noMatch.results,[]);
+  assert.equal(countCalls(),2,'widget search never calls geocoding API');
+  for (const [q,id,region] of [
+    ['weather in St Ives Cornwall next 14 days',2638778,'Cornwall'],
+    ['weather in St Ives Cambridgeshire',2638776,'Cambridgeshire'],
+  ]) {
+    const results = (await (await get('/api/widget/places?' + new URLSearchParams({q,lang:'en'}))).json()).results;
+    assert.equal(results[0].id,id);
+    assert.equal(results[0].admin1,region);
+  }
   const twin = await get('/en/weather/melitopol-3/');
   assert.equal(twin.status, 200);
   assert.match(twin.headers.get('x-robots-tag'), /noindex/);
@@ -126,6 +165,9 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   assert.equal((await get('/api/forecast?id=701404')).status, 200, 'cache remains available during backoff');
   at(started + 2 * 3600000);
   assert.equal((await get('/sitemaps/ru-1.xml')).status, 404);
+  const staleFrame = await get('/embed/weather/701404/en/dark/compact/', {method:'HEAD'});
+  assert.equal(staleFrame.status,503);
+  assert.equal(staleFrame.headers.get('cache-control'),'no-store');
   assert.equal((await get('/api/forecast?id=701404')).status, 200, 'allows refresh after backoff');
   assert.equal(countCalls(), 6);
   for (let i=0;i<65;i++) {
@@ -134,6 +176,17 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   assert.equal((await get('/api/forecast?latitude=14&longitude=65')).status, 503, 'weighted minute budget enforced');
   assert.equal(countCalls(), 71);
   assert.equal((await get('/api/forecast?id=701404')).status, 200);
+
+  let throttled = false;
+  for (let attempt = 0; attempt < 101; attempt++) {
+    const response = await get('/embed/weather/701404/en/light/standard/', {method:'HEAD'});
+    if (response.status === 429) {
+      assert.ok(response.headers.get('retry-after'));
+      throttled = true;
+      break;
+    }
+  }
+  assert.ok(throttled,'embedded traffic is throttled independently of forecast fetches');
 
   const state = {floor:40, ceiling:1000, active:40, measuredFor:7*86400000,
     foregroundDay:500, foregroundMonth:15000, coverage:1, time:started};
@@ -161,7 +214,25 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     local.close();
   }
 
-  console.log('Integration passed: catalog, search, 4 SSR locales, cache, weighted quota, backoff, sitemap and expiry');
+  let widgetCalls = 0;
+  const widgets = openCache(join(dir,'widgets.sqlite'), url => {
+    widgetCalls++;
+    return forecastResponse(url, started);
+  }, () => started);
+  try {
+    for (let longitude = 0; longitude < 12; longitude++) {
+      assert.ok(await widgets.widget({latitude:10,longitude}));
+    }
+    assert.equal(await widgets.widget({latitude:10,longitude:12}),null);
+    assert.equal(widgetCalls,12,'widgets cannot exceed the independent cold-request allowance');
+    assert.ok(await widgets.get({latitude:10,longitude:12}),'direct visitors retain upstream capacity');
+    assert.ok(await widgets.widget({latitude:10,longitude:12}),'widgets can still use the shared cache');
+    assert.equal(widgetCalls,13);
+  } finally {
+    widgets.close();
+  }
+
+  console.log('Integration passed: widgets, cache and quota, regional search, SSR, backoff, sitemap and expiry');
 } finally {
   await stop();
   rmSync(dir, {recursive:true,force:true});
