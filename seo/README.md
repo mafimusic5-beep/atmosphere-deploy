@@ -1,23 +1,41 @@
-# Meteofact: worldwide city SEO (preview)
+# Meteofact. Международные страницы прогноза
 
-Not deployed. Production main and the VPS remain unchanged.
+Один сервер Node.js обслуживает прежний интерфейс Meteofact, GeoNames, серверный прогноз, API для интерфейса и XML-карты сайта. Приложение использует Open-Meteo с прежними координатами, полями, единицами и горизонтом 14 дней.
 
-## What is included
-- Full GeoNames populated-place import from allCountries.zip and alternateNamesV2.zip (except historical, abandoned and destroyed settlements), with localized names for ru/en/de/nl when available. GeoNames CC BY attribution remains in Sources.
-- Stable language-specific URL based on city ID, e.g. /ru/weather/melitopol-700569/ (actual slug from catalog), 301 from ID-only URL, 404 for unknown city. Explicit page language overrides IP on that page; homepage retains language preference. Automatic on a city page returns to homepage.
-- Server-rendered real cached hourly and daily forecast preview, full existing interactive interface, canonical and hreflang. Noindex for missing/expired data. Sitemap shards only for fresh cache entries, 10,000 URLs per file.
-- Existing Open-Meteo and attribution retained. The cache warmer makes at most 20 HTTP requests per explicit invocation; weighted provider usage may be higher. No scheduler or commercial purchase.
+## Каталог и локальный запуск
 
-## Staging
-Requires Python 3, Node >=22.13 with node:sqlite, disk and memory check before importing global data. Download official dumps from https://download.geonames.org/export/dump/ outside public repo.
+Нужны Node.js 24 LTS (или Node.js 22.13+ с `node:sqlite`) и Python 3 со SQLite. Храните выгрузки и SQLite вне каталога веб-сервера и Git. Загрузите `allCountries.zip`, `alternateNamesV2.zip` и `admin1CodesASCII.txt` из [официального каталога GeoNames](https://download.geonames.org/export/dump/).
+
 ```sh
-export MF_DATA=/path/to/staging-data
-mkdir -p "$MF_DATA/forecasts"
-python3 seo/import_geonames.py --places /path/to/allCountries.zip --names /path/to/alternateNamesV2.zip --out "$MF_DATA/places.sqlite"
-MF_REFRESH_LIMIT=3 node seo/refresh.mjs 700569
-node seo/server.mjs
+export MF_DATA=/path/to/meteofact-stage
+mkdir -p "$MF_DATA"
+python3 seo/import_geonames.py --places /path/to/allCountries.zip \
+  --names /path/to/alternateNamesV2.zip --regions /path/to/admin1CodesASCII.txt \
+  --out "$MF_DATA/places.sqlite"
+node seo/test/integration.mjs
+MF_BACKGROUND=0 node seo/server.mjs
+# В другом терминале
+node seo/refresh.mjs 701404
+curl -fsS http://127.0.0.1:8787/ru/weather/melitopol-701404/
+curl -fsS http://127.0.0.1:8787/sitemap.xml
 ```
-Loopback port 8787. Test root, city ID redirect, 4 locales, real forecast, bad IDs, noindex, robots and sitemaps. Full real import, Node runtime integration, live API and browser tests are pending. Current sitemap inventory scans cache files and is for a small pilot; before scale add persistent readiness index, regional directory links, fair quota-aware refresh rotation, and retention policy. Do not expose millions of untested or empty pages to indexing.
 
-## Deployment gate
-Existing production deployer publishes only four static files. Do not merge/deploy this branch until integration checks pass. Use separate unprivileged service and reverse proxy only meteofact.ru with rollback, monitor CPU/disk/API quota. Verify live site before submitting sitemap to Google/Yandex/Bing. Commercial API terms must be arranged before monetization.
+Импорт сохраняет весь класс населённых пунктов `P`. Исторические, заброшенные и разрушенные поселения остаются в SQLite для полноты выгрузки и исключаются из активных страниц. Данные и правки названий атрибутированы GeoNames по CC BY 4.0. База каталога заменяется атомарно после проверки целостности. После обновления файла перезапустите сервер, чтобы он открыл новую версию. Обновляйте выгрузки отдельно от релизов приложения.
+
+Один GeoNames ID соответствует одному набору URL для четырёх языков. Канонический путь содержит читаемый slug и ID. Путь с ID или старым slug перенаправляется на актуальный с 301. Locale в URL определяет язык и прогноз страницы. Главная сохраняет выбор языка по IP Cloudflare, ручной выбор и сохранённый город. Поиск учитывает названия и алиасы GeoNames, распространённые формулировки запросов о погоде и словарь частых русских форм. Для недостающих переводов используются названия из исходной выгрузки. При поиске без совпадений используется Open-Meteo Geocoding.
+
+## Кэш и индексация
+
+- Первый запрос к доступному месту получает прогноз через сервер. SQLite хранит сжатые ответы, повторные запросы и языковые версии используют одну запись на координаты. Параллельные промахи объединяются. Кэш действует до двух часов от наблюдения и истекает при смене местного дня. При отсутствии валидного прогноза городская страница возвращает 503 с `Retry-After`.
+- SQLite учитывает частоту вызовов в скользящих окнах. Резервируется четыре единицы на запрос с учётом количества полей. Общие потолки составляют 200 единиц в минуту, 2 000 в час, 9 000 за сутки и 270 000 за 31 день. По половине выделено на обращения пользователей и на фоновый прогрев. HTTP 429 приостанавливает обращения с учётом `Retry-After`. При общем исходящем IP сторонние клиенты также расходуют квоту провайдера.
+- `MF_INDEX_LIMIT` задаёт начальную группу из 40 мест по умолчанию. Приоритет получают Мелитополь, столицы и крупные населённые пункты. Фоновая очередь обновляет прогнозы по очереди перед истечением кэша. Город за пределами группы доступен пользователю с прогнозом и `noindex`. При `MF_INDEX_LIMIT=0` городские страницы исключаются из индексации. Повышайте лимит после проверки покрытия, ошибок и остатка квоты на полном суточном цикле.
+- `robots.txt` объявляет `/sitemap.xml`. Карта содержит главную и отдельные XML-файлы по языку и диапазонам рангов, по 10 000 адресов на файл. В них попадают только прогнозы из выбранной группы с действующим кэшем. Временная недоступность прогноза исключает адрес из текущей карты. Каталог по странам связывает актуальные страницы обычными HTML-ссылками.
+- Бесплатный API доступен для некоммерческого использования. Полная база обеспечивает поиск и адреса всех действующих мест. Постоянное обновление и индексация миллионов прогнозов потребуют другой ёмкости API или собственного экземпляра Open-Meteo. См. [условия API](https://open-meteo.com/en/terms) и [расчёт вызовов](https://open-meteo.com/en/pricing).
+
+## Подключение на VPS
+
+В GitHub Actions настроен интеграционный тест. Авторазвёртывание должно публиковать весь проверенный коммит как отдельный релиз и перезапускать только сервис Meteofact. Файлы в `seo/deploy/` показывают конфигурацию systemd и Nginx для отдельного пользователя `meteofact` и локального порта 8787. Сверьте версии, порт, пути, свободное место и память с фактическим сервером. В проверенном окружении каталог занял около 600 МиБ, архивы — около 600 МиБ. Для повторного импорта нужно место и под новый каталог и временные индексы.
+
+Перед переключением сохраните текущий релиз, конфигурацию виртуального хоста и настройки действующего развёртывания Meteofact. Оставьте статический релиз доступным для восстановления. Проверьте Node.js, отдельно импортируйте каталог и запустите службу на loopback. Убедитесь, что `/healthz`, канонические URL, карты, четырёхъязычные прогнозы, TLS и клиентские сценарии работают. После `nginx -t` переключите только `meteofact.ru`. Для отката восстановите предыдущую конфигурацию сайта и выполните проверку и reload Nginx. Кэш, счётчики квот и GeoNames хранятся вне каталога релизов.
+
+Для Search Console, Яндекс Вебмастера и Bing Webmaster Tools подходит подтверждение через DNS. Для файлового подтверждения положите выданный платформой файл `google*.html`, `yandex_*.html` или `BingSiteAuth.xml` в читаемый сервисом каталог `$MF_DATA/verification/`. После проверки публичных ответов и подтверждения владения отправьте `https://meteofact.ru/sitemap.xml` в каждую панель.

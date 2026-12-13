@@ -1,63 +1,142 @@
 #!/usr/bin/env python3
-"""Import official GeoNames global exports into a local SQLite catalog."""
-import argparse, io, math, os, sqlite3, zipfile
+"""Build a read-only, atomically published catalog from the official GeoNames dumps."""
+
+import argparse
+import io
+import math
+import os
+import sqlite3
+import tempfile
+import unicodedata
+import zipfile
 from pathlib import Path
 
+
+LANGS = ("ru", "en", "de", "nl")
+
+
 def lines(path, member):
-    with zipfile.ZipFile(path) as z:
-        with z.open(member) as f:
-            yield from io.TextIOWrapper(f, encoding="utf-8")
+    with zipfile.ZipFile(path) as archive, archive.open(member) as stream:
+        yield from io.TextIOWrapper(stream, encoding="utf-8")
+
+
+def batches(db, sql, rows, size=10000):
+    batch = []
+    for row in rows:
+        batch.append(row)
+        if len(batch) == size:
+            db.executemany(sql, batch)
+            batch.clear()
+    db.executemany(sql, batch)
+    db.commit()
+
+
+def normalized(name):
+    text = unicodedata.normalize("NFKC", name).lower().replace("ё", "е")
+    return " ".join("".join(c if c.isalnum() else " " for c in text).split())
+
+
+def places(path):
+    for line in lines(path, "allCountries.txt"):
+        f = line.rstrip("\r\n").split("\t")
+        if len(f) != 19 or f[6] != "P" or not f[1]:
+            continue
+        lat, lon = float(f[4]), float(f[5])
+        if math.isfinite(lat) and math.isfinite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180:
+            yield int(f[0]), f[1], f[2], lat, lon, f[8], f[10], int(f[14] or "0"), f[7]
+
+
+def names(path):
+    for line in lines(path, "alternateNamesV2.txt"):
+        f = line.rstrip("\r\n").split("\t")
+        if len(f) < 8 or f[2] not in LANGS or not f[3] or f[6] == "1" or f[7] == "1" or (len(f) > 9 and f[9]):
+            continue
+        yield int(f[1]), f[2], f[3], 2 * (f[4] == "1") - (f[5] == "1")
+
+
+def build(db, args):
+    db.create_function("normalized", 1, normalized, deterministic=True)
+    db.executescript("""
+        PRAGMA journal_mode=OFF;
+        PRAGMA temp_store=FILE;
+        CREATE TABLE places(
+          id INTEGER PRIMARY KEY, name TEXT NOT NULL, ascii_name TEXT NOT NULL,
+          latitude REAL NOT NULL, longitude REAL NOT NULL, country TEXT NOT NULL, admin1 TEXT NOT NULL,
+          population INTEGER NOT NULL, feature TEXT NOT NULL, name_ru TEXT, name_en TEXT,
+          name_de TEXT, name_nl TEXT, rank INTEGER
+        );
+        CREATE TABLE regions(code TEXT PRIMARY KEY, name TEXT NOT NULL) WITHOUT ROWID;
+        CREATE TABLE aliases(
+          name TEXT, population INTEGER, id INTEGER,
+          PRIMARY KEY(name, population DESC, id)
+        ) WITHOUT ROWID;
+        CREATE TABLE preferred(id INTEGER, lang TEXT, name TEXT, priority INTEGER, PRIMARY KEY(id,lang));
+    """)
+    batches(db, """INSERT INTO places(id,name,ascii_name,latitude,longitude,country,admin1,population,feature)
+                    VALUES(?,?,?,?,?,?,?,?,?)""", places(args.places))
+    count = db.execute("SELECT COUNT(*) FROM places").fetchone()[0]
+    if not count:
+        raise RuntimeError("Empty GeoNames import")
+    if args.regions:
+        with open(args.regions, encoding="utf-8") as regions:
+            db.executemany("INSERT INTO regions VALUES(?,?)", (
+                (f[0], f[1]) for line in regions if (f := line.rstrip("\r\n").split("\t")) and len(f) >= 2
+            ))
+    for col in ("name", "ascii_name"):
+        db.execute(f"""INSERT OR IGNORE INTO aliases SELECT normalized({col}), population, id
+                       FROM places WHERE {col}<>'' AND feature NOT IN ('PPLH','PPLQ','PPLW') ORDER BY 1,2 DESC,3""")
+    # Keep alternate names as search aliases and select one current display name per locale.
+    db.execute("CREATE TEMP TABLE incoming(id INTEGER, lang TEXT, name TEXT, priority INTEGER)")
+    batches(db, "INSERT INTO incoming VALUES(?,?,?,?)", names(args.names))
+    db.executescript("""
+        INSERT OR IGNORE INTO aliases
+        SELECT normalized(i.name), p.population, p.id
+        FROM incoming i JOIN places p ON p.id=i.id
+        WHERE p.feature NOT IN ('PPLH','PPLQ','PPLW')
+        ORDER BY 1,2 DESC,3;
+        INSERT OR IGNORE INTO preferred
+        SELECT i.id,i.lang,i.name,i.priority FROM incoming i JOIN places p ON p.id=i.id
+        ORDER BY i.priority DESC, i.name;
+        DROP TABLE incoming;
+    """)
+    for lang in LANGS:
+        db.execute(f"""UPDATE places SET name_{lang}=(SELECT name FROM preferred WHERE id=places.id AND lang=?)
+                     WHERE EXISTS(SELECT 1 FROM preferred WHERE id=places.id AND lang=?)""", (lang, lang))
+    db.executescript("""
+        DROP TABLE preferred;
+        CREATE TEMP TABLE ranking(id INTEGER PRIMARY KEY, rank INTEGER NOT NULL);
+        INSERT INTO ranking
+        SELECT id, row_number() OVER (ORDER BY (id=701404) DESC, (feature='PPLC') DESC, population DESC,id)
+        FROM places WHERE feature NOT IN ('PPLH','PPLQ','PPLW');
+        UPDATE places SET rank=(SELECT rank FROM ranking WHERE ranking.id=places.id);
+        DROP TABLE ranking;
+        CREATE UNIQUE INDEX rollout ON places(rank);
+        PRAGMA user_version=1;
+    """)
+    if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+        raise RuntimeError("Integrity check failed")
+    return count
+
 
 def main():
-    ap=argparse.ArgumentParser()
-    for name in ("places","names","out"):
-        ap.add_argument("--"+name,required=True)
-    a=ap.parse_args()
-    out=Path(a.out).resolve()
-    out.parent.mkdir(parents=True,exist_ok=True)
-    tmp=out.with_name(out.name+".building")
-    if tmp.exists(): raise SystemExit("Existing temporary database: "+str(tmp))
-    db=sqlite3.connect(tmp)
-    try:
-        db.executescript("""PRAGMA synchronous=NORMAL;
-        CREATE TABLE places(id INTEGER PRIMARY KEY,name TEXT NOT NULL,ascii_name TEXT NOT NULL,
-        latitude REAL NOT NULL,longitude REAL NOT NULL,country TEXT,admin1 TEXT,
-        population INTEGER NOT NULL,feature TEXT,name_ru TEXT,name_en TEXT,name_de TEXT,name_nl TEXT);
-        CREATE TABLE names(id INTEGER,lang TEXT,name TEXT,priority INTEGER,PRIMARY KEY(id,lang));""")
-        insert="INSERT INTO places(id,name,ascii_name,latitude,longitude,country,admin1,population,feature) VALUES(?,?,?,?,?,?,?,?,?)"
-        batch=[];count=0
-        for line in lines(a.places,"allCountries.txt"):
-            f=line.rstrip("\r\n").split("\t")
-            if len(f)!=19 or f[6]!="P" or f[7] in {"PPLH","PPLQ","PPLW"}: continue
-            try:
-                lat,lon=float(f[4]),float(f[5])
-                if not (math.isfinite(lat) and math.isfinite(lon) and -90<=lat<=90 and -180<=lon<=180): continue
-                batch.append((int(f[0]),f[1],f[2],lat,lon,f[8],f[10],max(0,int(f[14] or "0")),f[7]))
-            except ValueError: continue
-            if len(batch)>=10000:
-                db.executemany(insert,batch);count+=len(batch);batch.clear();db.commit()
-        db.executemany(insert,batch);count+=len(batch);db.commit()
-        if not count: raise RuntimeError("Empty GeoNames import")
-        batch=[]
-        insert="""INSERT INTO names SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM places WHERE id=?)
-        ON CONFLICT(id,lang) DO UPDATE SET name=excluded.name,priority=excluded.priority
-        WHERE excluded.priority>names.priority"""
-        for line in lines(a.names,"alternateNamesV2.txt"):
-            f=line.rstrip("\r\n").split("\t")
-            if len(f)<8 or f[2] not in {"ru","en","de","nl"} or not f[3] or f[6]=="1" or f[7]=="1" or (len(f)>9 and f[9]): continue
-            try: ident=int(f[1])
-            except ValueError: continue
-            score=(2 if f[4]=="1" else 0)-(1 if f[5]=="1" else 0)
-            batch.append((ident,f[2],f[3],score,ident))
-            if len(batch)>=10000: db.executemany(insert,batch);batch.clear();db.commit()
-        db.executemany(insert,batch);db.commit()
-        for lang in ("ru","en","de","nl"):
-            db.execute("UPDATE places SET name_"+lang+"=(SELECT name FROM names WHERE names.id=places.id AND lang=?)",(lang,))
-        db.executescript("DROP TABLE names; CREATE INDEX pop ON places(population DESC,id); CREATE INDEX country ON places(country,population DESC,id);")
-        db.commit()
-        if db.execute("PRAGMA quick_check").fetchone()[0]!="ok": raise RuntimeError("Integrity check failed")
-        db.close();os.replace(tmp,out);print(f"Imported {count:,} populated places")
-    except BaseException:
-        db.close();tmp.unlink(missing_ok=True);raise
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("places", "names", "out"):
+        parser.add_argument("--"+name, required=True)
+    parser.add_argument("--regions", help="Official admin1CodesASCII.txt")
+    args = parser.parse_args()
+    out = Path(args.out).resolve()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".geonames-", dir=out.parent) as temp:
+        staging = Path(temp) / "places.sqlite"
+        db = sqlite3.connect(staging)
+        try:
+            count = build(db, args)
+        finally:
+            db.close()
+        os.chmod(staging, 0o640)
+        os.replace(staging, out)
+    print(f"Imported {count:,} populated places")
 
-if __name__=="__main__": main()
+
+if __name__ == "__main__":
+    main()

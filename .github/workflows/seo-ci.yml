@@ -1,0 +1,21 @@
+name: Meteofact city SEO
+on:
+  push:
+    branches: [seo-city-engine]
+  pull_request:
+    paths:
+      - 'seo/**'
+      - '.github/workflows/seo-ci.yml'
+      - 'app.js'
+      - 'index.html'
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node seo/test/integration.mjs

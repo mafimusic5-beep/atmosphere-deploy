@@ -1,0 +1,28 @@
+[Unit]
+Description=Meteofact city forecasts and SEO
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=meteofact
+Group=meteofact
+WorkingDirectory=/opt/meteofact/current
+Environment=PORT=8787
+Environment=MF_HOST=127.0.0.1
+Environment=MF_DATA=/var/lib/meteofact
+Environment=MF_INDEX_LIMIT=40
+EnvironmentFile=-/etc/meteofact/seo.env
+ExecStart=/usr/bin/node seo/server.mjs
+Restart=on-failure
+RestartSec=5
+StateDirectory=meteofact
+StateDirectoryMode=0750
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

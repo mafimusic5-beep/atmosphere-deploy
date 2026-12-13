@@ -1,34 +1,205 @@
-import {createServer} from 'node:http';
-import {readFileSync,readdirSync,mkdirSync,statSync} from 'node:fs';
-import {resolve,dirname} from 'node:path';
-import {fileURLToPath} from 'node:url';
-import {DatabaseSync} from 'node:sqlite';
-import {ORIGIN,parsePath,pathFor,fresh,renderPage,sitemapIndex,sitemap} from './core.mjs';
-const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'),data=resolve(process.env.MF_DATA||'/var/lib/meteofact'),dir=resolve(data,'forecasts');
-mkdirSync(dir,{recursive:true});
-const db=new DatabaseSync(resolve(data,'places.sqlite'),{readOnly:true}),get=db.prepare('SELECT * FROM places WHERE id=?');
-const template=readFileSync(resolve(root,'index.html'),'utf8'),home=template.replace('<head>','<head><script>window.mfSeoEnabled=true;</script>');
-const assets=new Map([['/app.js','application/javascript'],['/clock.js','application/javascript'],['/clock.css','text/css'],['/manifest.webmanifest','application/manifest+json'],['/icon-192.png','image/png'],['/icon-512.png','image/png']]);
-function cache(id){try{const f=resolve(dir,id+'.json');if(statSync(f).size>2e6)return null;return JSON.parse(readFileSync(f,'utf8'))}catch{return null}}
-let inventory=[],checked=0;
-function indexed(){const now=Date.now();if(now-checked<60000)return inventory;const rows=[];for(const f of readdirSync(dir,{withFileTypes:true})){if(!f.isFile()||!/^[1-9]\d{0,11}\.json$/.test(f.name))continue;const id=Number(f.name.slice(0,-5));if(fresh(cache(id),now)){const p=get.get(id);if(p)rows.push(p)}}inventory=rows.sort((a,b)=>a.id-b.id);checked=now;return inventory}
-const HT='text/html; charset=utf-8',TXT='text/plain; charset=utf-8',XML='application/xml; charset=utf-8';
-function send(req,res,status,type,body,headers={}){res.writeHead(status,{'Content-Type':type,'X-Content-Type-Options':'nosniff','Cache-Control':'no-cache',...headers});res.end(req.method==='HEAD'?undefined:body)}
-const labels={ru:'Город не найден',en:'City not found',de:'Ort nicht gefunden',nl:'Plaats niet gevonden'};
-const server=createServer((req,res)=>{try{
- if(!['GET','HEAD'].includes(req.method))return send(req,res,405,TXT,'Method not allowed',{Allow:'GET, HEAD'});
- const path=new URL(req.url,'http://localhost').pathname;
- if(path==='/')return send(req,res,200,HT,home);
- if(assets.has(path)){try{return send(req,res,200,assets.get(path),readFileSync(resolve(root,path.slice(1))),{'Cache-Control':'public,max-age=300'})}catch{return send(req,res,404,TXT,'Not found')}}
- if(path==='/robots.txt')return send(req,res,200,TXT,'User-agent: *\nAllow: /\nSitemap: '+ORIGIN+'/sitemap.xml\n');
- if(path==='/sitemap.xml')return send(req,res,200,XML,sitemapIndex(Math.ceil(indexed().length/10000)));
- const sm=path.match(/^\/sitemaps\/(ru|en|de|nl)-([1-9]\d{0,5})\.xml$/);
- if(sm){const rows=indexed(),i=Number(sm[2]);return i<=Math.ceil(rows.length/10000)?send(req,res,200,XML,sitemap(rows.slice((i-1)*10000,i*10000),sm[1])):send(req,res,404,TXT,'Not found')}
- const route=parsePath(path);
- if(route){const p=get.get(route.id);if(!p)return send(req,res,404,HT,'<!doctype html><html lang="'+route.lang+'"><meta charset="utf-8"><title>'+labels[route.lang]+'</title><h1>'+labels[route.lang]+'</h1><a href="/">Meteofact</a>',{'X-Robots-Tag':'noindex'});
- const canonical=pathFor(p,route.lang);if(path!==canonical)return send(req,res,301,TXT,'Moved',{Location:canonical});
- const c=cache(p.id);return send(req,res,200,HT,renderPage(template,p,route.lang,c),fresh(c)?{}:{'X-Robots-Tag':'noindex, follow'})}
- return send(req,res,404,TXT,'Not found',{'X-Robots-Tag':'noindex'})
- }catch(e){console.error(e.message);return send(req,res,503,TXT,'Temporarily unavailable',{'Retry-After':'60','X-Robots-Tag':'noindex'})}});
-server.requestTimeout=15000;
-server.listen(Number(process.env.PORT||8787),'127.0.0.1',()=>console.log('SEO preview: loopback only'));
+import { createServer } from 'node:http';
+import { mkdirSync, readFileSync, statSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
+import { setInterval } from 'node:timers';
+import {
+  LANGS, ORIGIN, E, parsePath, pathFor, nameFor, renderPage, sitemapIndex, sitemap,
+  searchTerms, countryName, directoryLabel, directoryLink,
+} from './core.mjs';
+import { openCache } from './forecast-cache.mjs';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const data = resolve(process.env.MF_DATA || '/var/lib/meteofact');
+const catalog = resolve(process.env.MF_CATALOG || resolve(data, 'places.sqlite'));
+const indexLimit = Number(process.env.MF_INDEX_LIMIT ?? 40);
+if (!Number.isSafeInteger(indexLimit) || indexLimit < 0 || indexLimit > 10_000_000) {
+  throw Error('MF_INDEX_LIMIT must be an integer between 0 and 10000000');
+}
+mkdirSync(data, { recursive: true });
+const db = new DatabaseSync(catalog, { readOnly: true });
+const join = 'places p LEFT JOIN regions r ON r.code=p.country||\'.\'||p.admin1';
+const byId = db.prepare(`SELECT p.*,r.name AS region FROM ${join} WHERE p.id=? AND p.rank IS NOT NULL`);
+const roll = db.prepare('SELECT * FROM places WHERE rank BETWEEN ? AND ? ORDER BY rank LIMIT 12');
+const exact = db.prepare('SELECT id FROM aliases WHERE name=? ORDER BY population DESC,id LIMIT 8');
+const prefix = db.prepare('SELECT DISTINCT id FROM (SELECT id FROM aliases WHERE name>? AND name<? ORDER BY name LIMIT 256) LIMIT 8');
+const cache = openCache(resolve(data, 'weather.sqlite'));
+const catalogStat = statSync(catalog);
+cache.useCatalog(catalogStat.mtimeMs);
+
+const template = readFileSync(resolve(root, 'index.html'), 'utf8');
+const home = template.replace('<head>', '<head><script>window.mfSeoEnabled=true;</script>')
+  .replace('<!-- MF_DIRECTORY -->', directoryLink('ru'));
+const assets = new Map([
+  ['app.js', 'application/javascript'], ['clock.js', 'application/javascript'], ['clock.css', 'text/css'],
+  ['manifest.webmanifest', 'application/manifest+json'], ['icon-192.png', 'image/png'], ['icon-512.png', 'image/png'],
+].map(([file, type]) => ['/' + file, { type, body: readFileSync(resolve(root, file)) }]));
+const HTML = 'text/html; charset=utf-8', TXT = 'text/plain; charset=utf-8', XML = 'application/xml; charset=utf-8';
+const JSON_TYPE = 'application/json; charset=utf-8';
+const noindex = { 'X-Robots-Tag': 'noindex, follow' };
+const retry = { 'Retry-After': '60', ...noindex };
+const idPattern = /^[1-9][0-9]{0,11}$/;
+
+function send(req, res, status, type, body, headers = {}) {
+  res.writeHead(status, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', ...headers });
+  res.end(req.method === 'HEAD' ? undefined : body);
+}
+function getPlaces(rows) {
+  return rows.map(({ id }) => byId.get(id)).filter(Boolean);
+}
+function search(query, lang) {
+  const terms = searchTerms(query);
+  const hits = new Set(terms.flatMap(term => exact.all(term).map(({ id }) => id)));
+  if (hits.size < 8) {
+    for (const term of terms) {
+      for (const { id } of prefix.all(term, term + '\u{10ffff}')) hits.add(id);
+    }
+  }
+  return getPlaces([...hits].slice(0, 8).map(id => ({ id }))).map(place => ({
+    id: place.id, name: nameFor(place, lang), admin1: place.region, country: countryName(place.country, lang),
+    latitude: place.latitude, longitude: place.longitude, href: pathFor(place, lang),
+  }));
+}
+function forecastPlace(query) {
+  if (query.has('id')) {
+    const id = query.get('id');
+    return idPattern.test(id) ? byId.get(Number(id)) : undefined;
+  }
+  const lat = query.get('latitude'), lon = query.get('longitude');
+  const decimal = /^-?\d{1,3}(?:\.\d{1,8})?$/;
+  return decimal.test(lat) && decimal.test(lon) && Math.abs(+lat) <= 90 && Math.abs(+lon) <= 180 ?
+    { latitude: +lat, longitude: +lon } : undefined;
+}
+function directory(path) {
+  const route = path.match(/^\/(ru|en|de|nl)\/places\/(?:([a-z]{2})\/(?:([1-9][0-9]{0,7})\/)?)?$/);
+  if (!route) return null;
+  const [, lang, code, page] = route;
+  const base = '/' + lang + '/places/', heading = directoryLabel[lang];
+  let title = heading, links;
+  if (code) {
+    const country = code.toUpperCase(), regionPath = base + code + '/';
+    title += ' · ' + countryName(country, lang);
+    const rows = cache.regional(country, Number(page ?? 0), indexLimit, 101);
+    if (!rows.length) return null;
+    const items = rows.slice(0, 100);
+    links = getPlaces(items).map(p => [pathFor(p, lang), [nameFor(p, lang), p.region].filter(Boolean).join(' · ')]);
+    if (rows.length === 101) {
+      const more = {ru:'Ещё города',en:'More cities',de:'Weitere Orte',nl:'Meer plaatsen'};
+      links.push([regionPath + items.at(-1).rank + '/', more[lang]]);
+    }
+  } else {
+    links = cache.countries(indexLimit).map(({ country }) => [base + country.toLowerCase() + '/', countryName(country, lang)]);
+    if (!links.length) return null;
+  }
+  const anchor = ([href, label]) => '<a href="' + E(href) + '">' + E(label) + '</a>';
+  const list = links.map(item => '<li>' + anchor(item) + '</li>').join('');
+  return '<!doctype html><html lang="' + lang + '"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<title>' + E(title) + ' | Meteofact</title><style>body{font:1rem/1.65 system-ui;color:#172432;margin:2rem auto;max-width:48rem;padding:0 1rem}a{color:#165e97}h1{line-height:1.2}</style>' +
+    '<main><nav>' + anchor(['/', 'Meteofact']) + (code ? ' · ' + anchor([base, heading]) : '') + '</nav><h1>' + E(title) +
+    '</h1><ul>' + list + '</ul></main></html>';
+}
+
+const server = createServer(async (req, res) => {
+  try {
+    if (!['GET', 'HEAD'].includes(req.method)) return send(req, res, 405, TXT, 'Method not allowed', { Allow:'GET, HEAD' });
+    const url = new URL(req.url, ORIGIN), path = url.pathname;
+    if (path === '/') return send(req, res, 200, HTML, home);
+    if (path === '/healthz') return send(req, res, 200, TXT, 'ok\n', noindex);
+    const asset = assets.get(path);
+    if (asset) return send(req, res, 200, asset.type, asset.body, { 'Cache-Control':'public,max-age=300' });
+    if (path === '/robots.txt') return send(req, res, 200, TXT, 'User-agent: *\nAllow: /\nSitemap: ' + ORIGIN + '/sitemap.xml\n');
+    if (path === '/sitemap.xml') return send(req, res, 200, XML, sitemapIndex(cache.shards(indexLimit)));
+    if (path === '/sitemaps/home.xml') return send(req, res, 200, XML, sitemap([]));
+    const map = path.match(/^\/sitemaps\/(ru|en|de|nl)-([1-9]\d{0,3})\.xml$/);
+    if (map) {
+      const rows = getPlaces(cache.shard(Number(map[2]), indexLimit));
+      return rows.length ? send(req, res, 200, XML, sitemap(rows, map[1])) : send(req, res, 404, TXT, 'Not found', noindex);
+    }
+    const proof = path.match(/^\/(google[a-f0-9]{8,64}\.html|yandex_[a-f0-9]{8,64}\.html|BingSiteAuth\.xml)$/);
+    if (proof) {
+      try {
+        const file = resolve(data, 'verification', proof[1]);
+        if (statSync(file).size <= 16384) {
+          return send(req, res, 200, path.endsWith('.xml') ? XML : HTML, readFileSync(file), noindex);
+        }
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+    }
+    if (path === '/api/places') {
+      const lang = url.searchParams.get('lang'), q = url.searchParams.get('q')?.trim() ?? '';
+      if (!LANGS.includes(lang) || q.length > 120 || q.length < 2) return send(req, res, 400, JSON_TYPE, '{}', noindex);
+      let results = search(q, lang);
+      if (!results.length && q.length >= 3 && searchTerms(q).length) {
+        results = (await cache.geocode(searchTerms(q)[0], lang))
+          .filter(p => Number.isSafeInteger(p.id) && typeof p.name === 'string' &&
+            Number.isFinite(p.latitude) && Number.isFinite(p.longitude))
+          .map(p => {
+            const place = byId.get(p.id);
+            return { id:p.id, name:p.name, latitude:p.latitude, longitude:p.longitude,
+              country:p.country, admin1:p.admin1, href:place ? pathFor(place, lang) : null };
+          });
+      }
+      return send(req, res, 200, JSON_TYPE, JSON.stringify({ results }), noindex);
+    }
+    if (path === '/api/forecast') {
+      const place = forecastPlace(url.searchParams);
+      if (!place) return send(req, res, 404, JSON_TYPE, '{}', noindex);
+      const forecast = await cache.get(place);
+      return forecast ? send(req, res, 200, JSON_TYPE, JSON.stringify(forecast), noindex) :
+        send(req, res, 503, JSON_TYPE, '{}', retry);
+    }
+    const route = parsePath(path);
+    if (route) {
+      const place = byId.get(route.id);
+      if (!place) return send(req, res, 404, TXT, 'Not found', noindex);
+      const canonical = pathFor(place, route.lang);
+      if (path !== canonical) return send(req, res, 301, TXT, 'Moved', { Location:canonical + url.search });
+      const forecast = await cache.get(place);
+      const indexable = forecast?.expires > Date.now() && place.rank <= indexLimit;
+      const body = renderPage(template, place, route.lang, forecast, indexable);
+      return send(req, res, forecast ? 200 : 503, HTML, body, indexable ? {} : forecast ? noindex : retry);
+    }
+    const region = directory(path);
+    if (region) return send(req, res, 200, HTML, region, noindex);
+    return send(req, res, 404, TXT, 'Not found', noindex);
+  } catch (error) {
+    console.error(error);
+    if (!res.headersSent) send(req, res, 503, TXT, 'Temporarily unavailable', retry);
+  }
+});
+server.requestTimeout = 15000;
+const host = process.env.MF_HOST || '127.0.0.1';
+const port = Number(process.env.PORT ?? 8787);
+server.listen(port, host, () => console.log('Meteofact listening on %s:%d', host, server.address().port));
+
+let warming = false;
+async function warm() {
+  if (warming) return;
+  warming = true;
+  try {
+    const cursor = cache.cursor();
+    let rows = roll.all(cursor + 1, indexLimit);
+    if (!rows.length) rows = roll.all(1, indexLimit);
+    for (let i = 0; i < rows.length; i += 4) {
+      await Promise.all(rows.slice(i, i + 4).map(place => cache.get(place, true)));
+    }
+    if (rows.length) cache.saveCursor(rows.at(-1).rank);
+  } catch (error) {
+    console.error('Forecast refresh:', error);
+  } finally {
+    warming = false;
+  }
+}
+setInterval(() => {
+  try {
+    cache.purge();
+  } catch (error) {
+    console.error('Cache cleanup:', error);
+  }
+}, 60000).unref();
+if (indexLimit && process.env.MF_BACKGROUND !== '0') {
+  setInterval(warm, 60000).unref();
+  void warm();
+}

@@ -1,49 +1,161 @@
-const LANGS=['ru','en','de','nl'],ORIGIN='https://meteofact.ru',MAX_AGE=12*3600000;
-const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const json=s=>JSON.stringify(s).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
-const slug=s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,100).replace(/-+$/,'')||'city';
-const pathFor=(p,l)=>'/'+l+'/weather/'+slug(p.ascii_name||p.name)+'-'+p.id+'/';
-const parsePath=s=>{const m=s.match(/^\/(ru|en|de|nl)\/weather\/(?:[a-z0-9-]+-)?([1-9][0-9]{0,11})\/?$/);return m?{lang:m[1],id:Number(m[2])}:null};
-const nameFor=(p,l)=>p['name_'+l]||p.name||p.ascii_name;
-const locative={'Мелитополь':'Мелитополе','Москва':'Москве','Санкт-Петербург':'Санкт-Петербурге','Берлин':'Берлине','Лондон':'Лондоне','Амстердам':'Амстердаме','Париж':'Париже','Киев':'Киеве','Минск':'Минске'};
-function metadata(p,l){
- const n=nameFor(p,l),ru=Object.hasOwn(locative,n)?'Погода в '+locative[n]:'Погода: '+n;
- return {title:{ru:ru+' — сегодня, завтра и на 14 дней',en:'Weather in '+n+' — today, tomorrow and 14 days',de:'Wetter in '+n+' — heute, morgen und 14 Tage',nl:'Weer in '+n+' — vandaag, morgen en 14 dagen'}[l]+' | Meteofact',
- description:{ru:'Погода: '+n+'. Почасовой прогноз и прогноз на 14 дней, температура, осадки, ветер.',en:'Weather for '+n+'. Hourly and 14-day forecast, temperature, precipitation and wind.',de:'Wetter für '+n+'. Stunden- und 14-Tage-Prognose, Temperatur, Niederschlag und Wind.',nl:'Weer voor '+n+'. Uurlijkse en 14-daagse verwachting, temperatuur, neerslag en wind.'}[l],
- canonical:ORIGIN+pathFor(p,l),alternates:Object.fromEntries(LANGS.map(x=>[x,ORIGIN+pathFor(p,x)]))};
+const LANGS = ['ru', 'en', 'de', 'nl'];
+const ORIGIN = 'https://meteofact.ru';
+const MAX_AGE = 2 * 3600000;
+const DAY = 24 * 3600000;
+const E = value => String(value ?? '').replace(/[&<>"']/g, c => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+})[c]);
+const json = value => JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+const slug = name => String(name || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100).replace(/-+$/, '') || 'city';
+const pathFor = (place, lang) => '/' + lang + '/weather/' + slug(place.ascii_name || place.name) + '-' + place.id + '/';
+const parsePath = path => {
+  const match = path.match(/^\/(ru|en|de|nl)\/weather\/(?:[a-z0-9-]{1,100}-)?([1-9][0-9]{0,11})\/?$/);
+  return match && { lang: match[1], id: Number(match[2]) };
+};
+const nameFor = (p, l) => p['name_' + l] || (l === 'ru' ? p.name : p.ascii_name) || p.name;
+const normalizeName = s => s.normalize('NFKC').toLowerCase().replace(/ё/g, 'е')
+  .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const locative = new Map(Object.entries({
+  Мелитополь: 'Мелитополе', Москва: 'Москве', 'Санкт-Петербург': 'Санкт-Петербурге',
+  Берлин: 'Берлине', Лондон: 'Лондоне', Амстердам: 'Амстердаме', Париж: 'Париже',
+  Киев: 'Киеве', Минск: 'Минске',
+}));
+const nominative = new Map([...locative].map(([name, inflected]) => [normalizeName(inflected), normalizeName(name)]));
+function searchTerms(input) {
+  const full = normalizeName(input);
+  const city = full.replace(/^(?:погода(?: в| во)?|прогноз погоды(?: в| во)?|weather(?: in| for)?|wetter(?: in| für)?|weer(?: in| voor)?) /u, '')
+    .replace(/ (?:weather(?: forecast)?|wetter|weer|погода)$/u, '');
+  return [...new Set([nominative.get(city), city, full].filter(s => s?.length >= 2))];
+}
+const regions = Object.fromEntries(LANGS.map(lang => [lang, new Intl.DisplayNames(lang, { type: 'region' })]));
+const countryName = (country, lang) => /^[A-Z]{2}$/.test(country) ? regions[lang].of(country) : '';
+const directoryLabel = {
+  ru: 'Прогнозы по странам', en: 'Forecasts by country', de: 'Wetter nach Land', nl: 'Weer per land',
+};
+function metadata(p, l) {
+  const n = nameFor(p, l);
+  const where = [p.region, countryName(p.country, l)].filter(Boolean).join(', ');
+  const heading = {
+    ru: locative.has(n) ? 'Погода в ' + locative.get(n) : 'Погода: ' + n,
+    en: 'Weather in ' + n, de: 'Wetter in ' + n, nl: 'Weer in ' + n,
+  }[l];
+  const period = {
+    ru: 'сегодня, завтра и на 14 дней', en: 'today, tomorrow and 14 days',
+    de: 'heute, morgen und 14 Tage', nl: 'vandaag, morgen en 14 dagen',
+  }[l];
+  const description = {
+    ru: 'Почасовой прогноз и прогноз на 14 дней: температура, осадки и ветер.',
+    en: 'Hourly and 14-day forecast for temperature, precipitation and wind.',
+    de: 'Stunden- und 14-Tage-Prognose für Temperatur, Niederschlag und Wind.',
+    nl: 'Uurlijkse en 14-daagse verwachting voor temperatuur, neerslag en wind.',
+  }[l];
+  return {
+    heading, where, title: heading + (where ? ' (' + where + ')' : '') + ' — ' + period + ' | Meteofact',
+    description: n + (where ? ' (' + where + ')' : '') + '. ' + description,
+    canonical: ORIGIN + pathFor(p, l),
+    alternates: Object.fromEntries(LANGS.map(lang => [lang, ORIGIN + pathFor(p, lang)])),
+  };
 }
 const current=['temperature_2m','apparent_temperature','weather_code','is_day','wind_speed_10m','relative_humidity_2m','pressure_msl','wind_direction_10m'];
 const hourly=['temperature_2m','weather_code','is_day','apparent_temperature','pressure_msl','relative_humidity_2m','wind_speed_10m','wind_direction_10m','precipitation_probability'];
 const daily=['weather_code','temperature_2m_min','temperature_2m_max','sunrise','sunset','precipitation_probability_max'];
-function validForecast(d){if(!d||typeof d.timezone!=='string'||typeof d.current?.time!=='string'||!Number.isFinite(d.current.temperature_2m)||!current.every(k=>Object.hasOwn(d.current,k)))return false;return [['hourly',hourly,24],['daily',daily,14]].every(([k,fields,min])=>Array.isArray(d[k]?.time)&&d[k].time.length>=min&&d[k].time.every(x=>typeof x==='string')&&fields.every(f=>Array.isArray(d[k][f])&&d[k][f].length===d[k].time.length))&&d.daily.temperature_2m_min.every(Number.isFinite)&&d.daily.temperature_2m_max.every(Number.isFinite)}
-const fresh=(c,now=Date.now())=>!!c&&Number.isFinite(c.at)&&c.at<=now&&now-c.at<MAX_AGE&&validForecast(c.data);
+function validForecast(d) {
+  if (!d || typeof d.timezone !== 'string' || !Number.isInteger(d.utc_offset_seconds) ||
+      Math.abs(d.utc_offset_seconds) > 14 * 3600 || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(d.current?.time) ||
+      !Number.isFinite(d.current.temperature_2m) || !current.every(k => Object.hasOwn(d.current, k))) return false;
+  return [['hourly', hourly, 24], ['daily', daily, 14]].every(([section, fields, min]) => {
+    const values = d[section], time = values?.time;
+    const format = section === 'daily' ? /^\d{4}-\d{2}-\d{2}$/ : /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+    return Array.isArray(time) && time.length >= min && time.every(x => format.test(x) && Number.isFinite(Date.parse(x + (section === 'daily' ? '' : 'Z')))) &&
+      fields.every(field => Array.isArray(values[field]) && values[field].length === time.length);
+  }) && d.daily.temperature_2m_min.every(Number.isFinite) && d.daily.temperature_2m_max.every(Number.isFinite) &&
+    d.daily.time[0] === d.current.time.slice(0, 10) && d.hourly.time.some(time => time.startsWith(d.current.time.slice(0, 13)));
+}
+function forecastExpiry(data, at) {
+  const offset = data.utc_offset_seconds * 1000;
+  const observation = Date.parse(data.current.time + 'Z') - offset;
+  if (!Number.isFinite(observation) || observation > at + 15 * 60_000 || at - observation >= MAX_AGE) return 0;
+  const midnight = Date.parse(data.daily.time[0] + 'T00:00:00Z') - offset;
+  return Math.min(at + MAX_AGE, observation + MAX_AGE, midnight + DAY);
+}
 function forecastURL(p){const u=new URL('https://api.open-meteo.com/v1/forecast');for(const [k,v] of Object.entries({latitude:p.latitude,longitude:p.longitude,current:current.join(','),hourly:hourly.join(','),daily:daily.join(','),forecast_days:14,timezone:'auto',wind_speed_unit:'ms'}))u.searchParams.set(k,String(v));return u}
 function localize(h,dict,l){const i=LANGS.indexOf(l)-1;if(i<0)return h;const tr=s=>{const k=s.trim();return Object.hasOwn(dict,k)&&dict[k]?.[i]?s.replace(k,()=>E(dict[k][i])):s};return h.split(/(<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>)/gi).map((p,i)=>i%2?p:p.replace(/>([^<>]+)(?=<)/g,(_,s)=>'>'+tr(s)).replace(/\b(aria-label|title|placeholder)="([^"]*)"/g,(_,k,v)=>k+'="'+tr(v)+'"')).join('')}
-function renderPage(template,p,l,c,now=Date.now()){
- const m=metadata(p,l),ready=fresh(c,now),n=nameFor(p,l),dict=JSON.parse(template.match(/window\.mfDict=(\{[^\n]*\});/)[1]);
- let h=localize(template,dict,l);const patch=(re,v)=>{if(!re.test(h))throw Error('Template mismatch: '+re);h=h.replace(re,()=>v)};
- patch(/<html lang="[^"]+">/,'<html lang="'+l+'">');
- patch(/<title>[\s\S]*?<\/title>/,'<title>'+E(m.title)+'</title>');
- patch(/<meta name="description" content="[^"]*">/,'<meta name="description" content="'+E(m.description)+'">');
- patch(/<link rel="canonical" href="[^"]*">/,'<link rel="canonical" href="'+E(m.canonical)+'">'+LANGS.map(x=>'<link rel="alternate" hreflang="'+x+'" href="'+E(m.alternates[x])+'">').join('')+'<link rel="alternate" hreflang="x-default" href="'+E(m.alternates.en)+'">');
- for(const [k,v] of Object.entries({url:m.canonical,title:m.title,description:m.description}))patch(new RegExp('<meta property="og:'+k+'" content="[^"]*">'),'<meta property="og:'+k+'" content="'+E(v)+'">');
- const boot={lang:l,title:m.title,links:Object.fromEntries(LANGS.map(x=>[x,pathFor(p,x)])),place:{id:p.id,name:n,latitude:p.latitude,longitude:p.longitude},forecast:ready?c.data:null,at:ready?c.at:0};
- patch(/<head>/,'<head><script>window.mfSeoEnabled=true;window.mfPage='+json(boot)+';</script>'+(ready?'':'<meta name="robots" content="noindex,follow">'));
- patch(/<button class="city-title" id="city"><\/button>/,'<button class="city-title" id="city">'+E(n)+'</button>');
- if(ready){
-  const d=c.data,t=x=>Number.isFinite(x)?Math.round(x)+'°':'—',labels={ru:['Ощущается','Обновлено'],en:['Feels like','Updated'],de:['Gefühlt','Aktualisiert'],nl:['Gevoelstemperatuur','Bijgewerkt']}[l];
-  let stamp;try{stamp=new Intl.DateTimeFormat(l,{timeZone:d.timezone,dateStyle:'short',timeStyle:'short'}).format(c.at)}catch{stamp=new Date(c.at).toISOString()}
-  patch(/<div class="timestamp" id="timestamp" aria-live="polite">[^<]*<\/div>/,'<div class="timestamp" id="timestamp" aria-live="polite">'+E(labels[1]+' '+stamp)+'</div>');
-  patch(/<div id="skeleton" class="skeleton">[^<]*<\/div>/,'<div id="skeleton" class="skeleton" hidden></div>');
-  patch(/<div class="weather-body" id="weatherBody" hidden>/,'<div class="weather-body" id="weatherBody">');
-  patch(/<div class="primary-weather" id="current"><\/div>/,'<div class="primary-weather" id="current"><div class="temperature">'+t(d.current.temperature_2m)+'</div><div><div class="feels">'+E(labels[0])+' '+t(d.current.apparent_temperature)+'</div><div class="today-range">'+t(d.daily.temperature_2m_min[0])+' / '+t(d.daily.temperature_2m_max[0])+'</div></div></div>');
-  patch(/<div class="day-list" id="days"><\/div>/,'<div class="day-list" id="days">'+d.daily.time.slice(0,4).map((v,i)=>'<div class="day-row" style="grid-template-columns:1fr auto auto"><span>'+E(v)+'</span><span class="low">'+t(d.daily.temperature_2m_min[i])+'</span><span class="high">'+t(d.daily.temperature_2m_max[i])+'</span></div>').join('')+'</div>');
-  const start=Math.max(0,d.hourly.time.findIndex(x=>x>=d.current.time.slice(0,13)+':00'));
-  patch(/<div class="hour-strip" id="hours"><\/div>/,'<div class="hour-strip" id="hours">'+d.hourly.time.slice(start,start+24).map((v,i)=>'<div class="hour"><div class="hour-time">'+E(v.slice(11,16))+'</div><div class="hour-value">'+t(d.hourly.temperature_2m[start+i])+'</div><div class="hour-secondary">'+(Number.isFinite(d.hourly.precipitation_probability[start+i])?Math.round(d.hourly.precipitation_probability[start+i])+'%':'—')+'</div></div>').join('')+'</div>');
- }
- return h;
+function renderPage(template, p, l, c, indexable) {
+  const m = metadata(p, l), n = nameFor(p, l);
+  const dict = JSON.parse(template.match(/window\.mfDict=(\{[^\n]*\});/)[1]);
+  let h = localize(template, dict, l);
+  const patch = (re, value) => {
+    if (!re.test(h)) throw Error('Template mismatch: ' + re);
+    h = h.replace(re, () => value);
+  };
+  patch(/<html lang="[^"]+">/, '<html lang="' + l + '">');
+  patch(/<title>[\s\S]*?<\/title>/, '<title>' + E(m.title) + '</title>');
+  patch(/<meta name="description" content="[^"]*">/, '<meta name="description" content="' + E(m.description) + '">');
+  patch(/<link rel="canonical" href="[^"]*">/, '<link rel="canonical" href="' + E(m.canonical) + '">');
+  const alternatives = LANGS.map(lang => '<link rel="alternate" hreflang="' + lang + '" href="' + E(m.alternates[lang]) + '">')
+    .join('') + '<link rel="alternate" hreflang="x-default" href="' + E(m.alternates.en) + '">';
+  for (const [k,v] of Object.entries({url:m.canonical,title:m.title,description:m.description})) {
+    patch(new RegExp('<meta property="og:'+k+'" content="[^"]*">'), '<meta property="og:'+k+'" content="'+E(v)+'">');
+  }
+  const boot = {
+    lang: l, title: m.title, heading: m.heading, links: Object.fromEntries(LANGS.map(lang => [lang, pathFor(p, lang)])),
+    place: { id: p.id, name: n, latitude: p.latitude, longitude: p.longitude },
+    forecast: c?.data, at: c?.at, expires: c?.expires,
+  };
+  patch(/<head>/, '<head><script>window.mfSeoEnabled=true;window.mfPage=' + json(boot) + ';</script>' +
+    (indexable ? alternatives : '<meta name="robots" content="noindex,follow">'));
+  patch(/<h1><button class="city-title" id="city"><\/button><\/h1>/,
+    '<h1 class="mf-city-heading"><button class="city-title" id="city">' + E(m.heading) + '</button></h1>');
+  patch(/<!-- MF_DIRECTORY -->/, directoryLink(l));
+  if (!c) {
+    const unavailable = {ru:'Прогноз недоступен',en:'Forecast unavailable',de:'Vorhersage nicht verfügbar',nl:'Verwachting niet beschikbaar'};
+    patch(/<div id="skeleton" class="skeleton">[^<]*<\/div>/,
+      '<div id="skeleton" class="skeleton">' + E(unavailable[l]) + '</div>');
+    return h;
+  }
+  const d = c.data, t = x => Number.isFinite(x) ? Math.round(x) + '°' : '—';
+  const labels = {
+    ru: ['Ощущается', 'Обновлено'], en: ['Feels like', 'Updated'], de: ['Gefühlt', 'Aktualisiert'], nl: ['Gevoelstemperatuur', 'Bijgewerkt'],
+  }[l];
+  const date = new Intl.DateTimeFormat(l, { timeZone: 'UTC', weekday:'short', day:'numeric', month:'short' });
+  const stamp = new Date(c.at + d.utc_offset_seconds * 1000).toLocaleString(l, {
+    timeZone:'UTC', dateStyle:'short', timeStyle:'short',
+  });
+  patch(/<div class="timestamp" id="timestamp" aria-live="polite">[^<]*<\/div>/,
+    '<div class="timestamp" id="timestamp" aria-live="polite">' + E(labels[1] + ' ' + stamp) + '</div>');
+  patch(/<div id="skeleton" class="skeleton">[^<]*<\/div>/, '<div id="skeleton" class="skeleton" hidden></div>');
+  patch(/<div class="weather-body" id="weatherBody" hidden>/, '<div class="weather-body" id="weatherBody">');
+  patch(/<div class="primary-weather" id="current"><\/div>/,
+    '<div class="primary-weather" id="current"><div class="temperature">' + t(d.current.temperature_2m) +
+    '</div><div class="feels">' + E(labels[0]) + ' ' + t(d.current.apparent_temperature) + '</div></div>');
+  patch(/<div class="day-list" id="days"><\/div>/,
+    '<div class="day-list" id="days">' + d.daily.time.slice(0,14).map((value, i) =>
+      '<div class="day-row mf-day"><time datetime="' + E(value) + '">' + E(date.format(new Date(value + 'T12:00Z'))) +
+      '</time><span class="low">' + t(d.daily.temperature_2m_min[i]) + '</span><span class="high">' +
+      t(d.daily.temperature_2m_max[i]) + '</span><span class="rain">' + percent(d.daily.precipitation_probability_max[i]) +
+      '</span></div>').join('') + '</div>');
+  const hour = new Date(c.at + d.utc_offset_seconds * 1000).toISOString().slice(0, 13);
+  const start = Math.max(0, d.hourly.time.findIndex(value => value >= hour + ':00'));
+  patch(/<div class="hour-strip" id="hours"><\/div>/, '<div class="hour-strip" id="hours">' +
+    d.hourly.time.slice(start, start + 24).map((value, i) =>
+      '<div class="hour"><time class="hour-time" datetime="' + E(value) + '">' + E(value.slice(11,16)) +
+      '</time><div class="hour-value">' + t(d.hourly.temperature_2m[start + i]) + '</div><div class="hour-secondary">' +
+      percent(d.hourly.precipitation_probability[start + i]) + '</div></div>').join('') + '</div>');
+  return h;
 }
-const xml='<?xml version="1.0" encoding="UTF-8"?>';
-const sitemapIndex=count=>xml+'<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+LANGS.flatMap(l=>Array.from({length:count},(_,i)=>'<sitemap><loc>'+ORIGIN+'/sitemaps/'+l+'-'+(i+1)+'.xml</loc></sitemap>')).join('')+'</sitemapindex>';
-function sitemap(rows,l){if(rows.length>10000)throw Error('Sitemap limit');return xml+'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+rows.map(p=>'<url><loc>'+E(ORIGIN+pathFor(p,l))+'</loc></url>').join('')+'</urlset>'}
-export {LANGS,ORIGIN,E,slug,pathFor,parsePath,nameFor,metadata,validForecast,fresh,forecastURL,renderPage,sitemapIndex,sitemap};
+const percent = value => Number.isFinite(value) ? Math.round(value) + '%' : '—';
+const directoryLink = l => '<a class="footer-credit" id="mfCatalog" href="/' + l + '/places/">' + E(directoryLabel[l]) +
+  '</a><a class="footer-credit" href="https://www.geonames.org/">GeoNames</a>' +
+  '<a class="footer-credit" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>';
+const xml = '<?xml version="1.0" encoding="UTF-8"?>';
+const sitemapIndex = shards => xml + '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
+  ['home', ...LANGS.flatMap(l => shards.map(i => l + '-' + i))].map(shard => '<sitemap><loc>' + ORIGIN + '/sitemaps/' +
+    shard + '.xml</loc></sitemap>').join('') + '</sitemapindex>';
+function sitemap(rows, l) {
+  const paths = l ? rows.map(p => pathFor(p, l)) : ['/'];
+  return xml + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
+    paths.map(path => '<url><loc>' + E(ORIGIN + path) + '</loc></url>').join('') + '</urlset>';
+}
+export { LANGS, ORIGIN, E, pathFor, parsePath, nameFor, metadata, validForecast, forecastExpiry, forecastURL,
+  renderPage, sitemapIndex, sitemap, searchTerms, countryName, directoryLabel, directoryLink };
