@@ -3,13 +3,14 @@
 const element = id => document.getElementById('widget-' + id);
 const config = JSON.parse(element('config').textContent);
 const city = element('city'), theme = element('theme'), size = element('size'), language = element('language');
+const unit = element('unit'), shape = element('shape');
 const frame = element('preview'), code = element('code'), results = element('results');
 const searchStatus = element('search-status'), copyStatus = element('copy-status');
 let selected = {id:config.id, name:config.label}, timer, request;
 const escapeHTML = value => value.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 
 function update() {
-  const url = '/embed/weather/' + selected.id + '/' + language.value + '/' + theme.value + '/' + size.value + '/';
+  const url = '/embed/weather/' + selected.id + '/' + language.value + '/' + theme.value + '/' + size.value + '/' + (unit.value==='c' && shape.value==='round' ? '' : unit.value + '/' + shape.value + '/');
   const {width,height} = config.sizes[size.value];
   const title = 'Meteofact · ' + selected.name;
   frame.width = width;
@@ -74,7 +75,7 @@ city.addEventListener('keydown', event => {
     results.querySelector('button')?.focus();
   }
 });
-for (const control of [size,theme,language]) control.addEventListener('change',update);
+for (const control of [size,theme,language,unit,shape]) control.addEventListener('change',update);
 element('copy').addEventListener('click',async () => {
   try {
     await navigator.clipboard.writeText(code.value);

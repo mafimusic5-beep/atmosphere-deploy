@@ -11,7 +11,7 @@ import {
 } from './core.mjs';
 import { openCache } from './forecast-cache.mjs';
 import { disambiguate, qualifiedPlaces } from './localities.mjs';
-import { builderPage, builderPath, framePage, parseFrame, widgetLink } from './widget.mjs';
+import { builderPage, builderPath, framePage, parseFrame, widgetLink, widgetPromo } from './widget.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const data = resolve(process.env.MF_DATA || '/var/lib/meteofact');
@@ -52,7 +52,7 @@ const template = readFileSync(resolve(root, 'index.html'), 'utf8')
 const templates = prepareTemplates(template);
 const home = brandHome(template)
   .replace('<!-- MF_DIRECTORY -->', directoryLink('ru'))
-  .replace('<!-- MF_WIDGET -->',widgetLink('ru'));
+  .replace('<!-- MF_WIDGET -->',widgetLink('ru')).replace('<!-- MF_WIDGET_PROMO -->',widgetPromo('ru'));
 let release = '';
 try {
   release = readFileSync(resolve(root, '.mf-release'), 'utf8').trim();
@@ -274,7 +274,7 @@ const server = createServer(async (req, res) => {
       const related = fresh && eligible && /^[A-Z]{2}$/.test(place.country) ?
         getPlaces(cache.regional(place.country, 0, indexLimit, 7)).filter(item => item.id !== place.id).slice(0,6) : [];
       const body = renderPage(templates, place, route.lang, fresh, eligible, related)
-        .replace('<!-- MF_WIDGET -->',widgetLink(route.lang,place.id));
+        .replace('<!-- MF_WIDGET -->',widgetLink(route.lang,place.id)).replace('<!-- MF_WIDGET_PROMO -->',widgetPromo(route.lang,place.id));
       const headers = eligible ? {} : {...noindex};
       if (!fresh) headers['Retry-After'] = '60';
       return send(req, res, fresh ? 200 : 503, HTML, body, headers);

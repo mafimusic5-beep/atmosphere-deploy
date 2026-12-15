@@ -1,7 +1,7 @@
 import { E, LANGS, INDEX_LANGS, ORIGIN, nameFor, countryName, pathFor } from './core.mjs';
 
 export const widgetSizes = {
-  compact:{ width:300, height:172 }, standard:{ width:420, height:212 }, wide:{ width:620, height:212 },
+  compact:{ width:300, height:172 }, standard:{ width:420, height:212 }, wide:{ width:620, height:212 }, extended:{ width:420, height:330 },
 };
 const copy = {
   es:{
@@ -69,15 +69,18 @@ const copy = {
     today:'Vandaag', tomorrow:'Morgen', wind:'Wind', speed:'m/s', unavailable:'Verwachting tijdelijk niet beschikbaar. Vernieuw de pagina later.',
   },
 };
+const studio = {"ru":["Виджеты погоды для сайта","Создайте свой виджет","Настроить","Авто","Голубая","Прозрачная","Расширенный","Температура","Углы","Скруглённые","Прямые","Подробный прогноз","Скопируйте HTML и вставьте в HTML-блок своего сайта."],"en":["Weather widgets for your website","Customize your widget","Create","Automatic","Blue","Transparent","Extended","Temperature","Corners","Rounded","Square","Full forecast","Copy the HTML and paste it into your website's HTML block."],"de":["Wetter-Widgets für Ihre Website","Widget anpassen","Erstellen","Automatisch","Blau","Transparent","Erweitert","Temperatur","Ecken","Abgerundet","Eckig","Vorhersage","HTML kopieren und in einen HTML-Block einfügen."],"nl":["Weerwidgets voor je website","Pas je widget aan","Maken","Automatisch","Blauw","Transparant","Uitgebreid","Temperatuur","Hoeken","Afgerond","Recht","Volledige verwachting","Kopieer de HTML naar een HTML-blok op je site."],"uk":["Віджети погоди для сайту","Налаштуйте свій віджет","Створити","Авто","Блакитна","Прозора","Розширений","Температура","Кути","Заокруглені","Прямі","Детальний прогноз","Скопіюйте HTML і вставте в HTML-блок сайту."],"es":["Widgets del tiempo para tu web","Personaliza tu widget","Crear","Automático","Azul","Transparente","Ampliado","Temperatura","Esquinas","Redondeadas","Rectas","Pronóstico completo","Copia el HTML y pégalo en un bloque HTML de tu web."],"fr":["Widgets météo pour votre site","Personnalisez votre widget","Créer","Automatique","Bleu","Transparent","Étendu","Température","Coins","Arrondis","Carrés","Prévisions complètes","Copiez le HTML dans un bloc HTML de votre site."],"pt":["Widgets meteorológicos para o seu site","Personalize o widget","Criar","Automático","Azul","Transparente","Expandido","Temperatura","Cantos","Arredondados","Retos","Previsão completa","Copie o HTML para um bloco HTML do seu site."]};
+const brandMark = '<svg aria-hidden="true" viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 19c4-8 7-10 10-10s6 2 10 10M4 24h20M14 3v2"/></svg>';
 export const languageNames = { ru:'Русский', en:'English', de:'Deutsch', nl:'Nederlands', uk:'Українська',es:'Español',fr:'Français',pt:'Português' };
 export const builderPath = lang => '/' + lang + '/widget/';
 export const framePath = (id,lang,theme,size) => '/embed/weather/' + id + '/' + lang + '/' + theme + '/' + size + '/';
 export function parseFrame(path) {
-  const match = path.match(/^\/embed\/weather\/([1-9][0-9]{0,11})\/(ru|en|de|nl|uk|es|fr|pt)\/(light|dark)\/(compact|standard|wide)\/$/);
-  return match && { id:Number(match[1]), lang:match[2], theme:match[3], size:match[4] };
+  const match = path.match(/^\/embed\/weather\/([1-9][0-9]{0,11})\/(ru|en|de|nl|uk|es|fr|pt)\/(light|dark|auto|blue|transparent)\/(compact|standard|wide|extended)\/(?:([cf])\/(round|square)\/)?$/);
+  return match && { id:Number(match[1]), lang:match[2], theme:match[3], size:match[4], unit:match[5] || 'c', shape:match[6] || 'round' };
 }
 export const widgetLink = (lang,id = '') => '<a class="footer-credit" id="mfWidget" href="' + builderPath(lang) +
   (id ? '?city=' + id : '') + '">' + E(({ru:'Виджет погоды',en:'Weather widget',de:'Wetter-Widget',nl:'Weerwidget',uk:'Віджет погоди',es:'Widget del tiempo',fr:'Widget météo',pt:'Widget meteorológico'})[lang]) + '</a>';
+export function widgetPromo(lang,id='') {const x=studio[lang];return '<a class="mf-widget-promo" id="mfWidgetPromo" href="'+builderPath(lang)+(id?'?city='+id:'')+'" data-labels="'+E(JSON.stringify(studio))+'">'+brandMark+'<span><strong>'+E(x[0])+'</strong><small>'+E(x[1])+'</small></span><span class="mf-widget-action">'+E(x[2])+' →</span></a>';}
 const scriptData = value => JSON.stringify(value).replace(/</g,'\\u003c');
 
 function embedCode(url, size, title) {
@@ -102,11 +105,12 @@ h2{font-size:1.1rem;margin:20px 0 10px}.preview{padding:12px;background:#e9eff5;
 textarea{display:block;font-size:.86rem;resize:vertical}
 button{background:#165b90;color:white;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:650}.copy{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px}
 .status{font-size:.88rem;color:#475f72}.status:empty{display:none}.credit{font-size:.82rem;color:#566c80;margin-top:20px}
-@media(max-width:480px){.settings{grid-template-columns:1fr}.preview{padding:8px}}
+main{max-width:1060px}.brand{display:inline-flex;align-items:center;gap:7px;color:#245d90;font-size:1.15rem;letter-spacing:-.04em}.languages{flex-wrap:wrap;gap:8px 12px}.studio-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:22px;align-items:start}.settings{grid-template-columns:repeat(2,minmax(0,1fr));border-radius:18px;padding:20px;box-shadow:0 10px 28px #203b5510}.preview{display:grid;place-items:center;min-height:250px;padding:12px;background:linear-gradient(145deg,#e8f1fa,#f3f6fa);border:1px solid #dce5ef;border-radius:20px}.studio-result h2:first-child{margin-top:0}.copy button{width:100%;border-radius:11px;background:#2365a3}textarea{background:#f9fbfd}.description{margin-bottom:24px}.install{padding:14px;background:white;border-radius:12px;margin:20px 0;border:1px solid var(--line)}
+@media(max-width:740px){.studio-layout{grid-template-columns:1fr;gap:16px}.settings{padding:14px}.preview{padding:8px}}@media(max-width:350px){.settings{grid-template-columns:1fr}}
 `;
 
 export function builderPage(lang, place, asset) {
-  const t = copy[lang], title = t.title + ' | Meteofact';
+  const t = copy[lang], x = studio[lang], title = t.title + ' | Meteofact';
   const paths = INDEX_LANGS.includes(lang) ? INDEX_LANGS.map(l => '<link rel="alternate" hreflang="' + l + '" href="' + ORIGIN + builderPath(l) + '">').join('') + '<link rel="alternate" hreflang="x-default" href="' + ORIGIN + builderPath('en') + '">' : '<meta name="robots" content="noindex,follow">';
   const languages = LANGS.map(l => '<a href="' + builderPath(l) + (place.id === 701404 ? '' : '?city=' + place.id) +
     '" lang="' + l + '"' + (l === lang ? ' aria-current="page"' : '') + '>' + languageNames[l] + '</a>').join('');
@@ -114,20 +118,23 @@ export function builderPage(lang, place, asset) {
   const src = framePath(place.id,lang,'light','standard'), frameTitle = 'Meteofact · ' + nameFor(place,lang);
   return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<title>' + E(title) + '</title><meta name="description" content="' + E(t.description) + '"><link rel="canonical" href="' +
-    ORIGIN + builderPath(lang) + '">' + paths + '<style>' + builderCSS + '</style></head><body><main><nav><a class="brand" href="/">Meteofact</a><div class="languages">' + languages +
+    ORIGIN + builderPath(lang) + '">' + paths + '<style>' + builderCSS + '</style></head><body><main><nav><a class="brand" href="/">' + brandMark + 'meteofact.ru</a><div class="languages">' + languages +
     '</div></nav><h1>' + E(t.title) + '</h1><p class="description">' + E(t.description) + '</p>' +
-    '<section class="settings"><div class="city"><label class="field" for="widget-city">' + E(t.city) +
+    '<div class="studio-layout"><section class="settings"><div class="city"><label class="field" for="widget-city">' + E(t.city) +
     '<input id="widget-city" type="search" autocomplete="off" maxlength="120" placeholder="' + E(t.search) + '" value="' + E(cityName) +
     '"></label><p id="widget-search-status" class="status" role="status"></p><ul id="widget-results" class="results" hidden></ul></div>' +
     '<label class="field">' + E(t.language) + '<select id="widget-language">' + LANGS.map(l => option(l,languageNames[l],l === lang)).join('') +
     '</select></label><label class="field">' + E(t.size) + '<select id="widget-size">' +
-    Object.keys(widgetSizes).map(size => option(size,t[size],size === 'standard')).join('') +
+    Object.keys(widgetSizes).map(size => option(size,t[size] || x[6],size === 'standard')).join('') +
     '</select></label><label class="field">' + E(t.theme) + '<select id="widget-theme">' +
-    option('light',t.light) + option('dark',t.dark) + '</select></label></section><h2>' + E(t.preview) +
+    option('light',t.light) + option('dark',t.dark) + option('auto',x[3]) + option('blue',x[4]) + option('transparent',x[5]) +
+    '</select></label><label class="field">' + E(x[7]) + '<select id="widget-unit">' + option('c','°C') + option('f','°F') +
+    '</select></label><label class="field">' + E(x[8]) + '<select id="widget-shape">' + option('round',x[9]) + option('square',x[10]) +
+    '</select></label></section><section class="studio-result"><h2>' + E(t.preview) +
     '</h2><div class="preview">' + embedCode(src,widgetSizes.standard,frameTitle).replace('<iframe ', '<iframe id="widget-preview" ') +
     '</div><h2><label for="widget-code">' + E(t.html) + '</label></h2><textarea id="widget-code" readonly rows="4">' +
     E(embedCode(ORIGIN + src,widgetSizes.standard,frameTitle)) + '</textarea><div class="copy"><button type="button" id="widget-copy">' +
-    E(t.copy) + '</button><span class="status" id="widget-copy-status" role="status"></span></div><p class="credit">' +
+    E(t.copy) + '</button><span class="status" id="widget-copy-status" role="status"></span></div></section></div><p class="install">' + E(x[12]) + '</p><p class="credit">' +
     E(t.terms) + ' <a href="https://open-meteo.com/en/terms">Open-Meteo</a> · <a href="https://www.geonames.org/">GeoNames</a> · ' +
     '<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p></main>' +
     '<script type="application/json" id="widget-config">' + scriptData({
@@ -147,10 +154,23 @@ h1{font-size:1.06rem;margin:0;overflow:hidden;text-overflow:ellipsis;white-space
 .links{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap;margin:6px 0 0}
 a{color:var(--link)}.compact .wind,.compact .place,.compact .forecast>div:nth-child(3){display:none}.compact .forecast{grid-template-columns:1fr 1fr}
 .wide .forecast{gap:12px}.unavailable{font-size:.9rem;margin:8px 0}
+:root{--bg:#fff;--line:#d8e5f1;--link:#2268a5}.card{border-radius:14px;padding:9px 12px}.blue{--bg:#e8f3ff;--line:#b8d5ef}.transparent{--bg:transparent}.square .card{border-radius:0}
+@media(prefers-color-scheme:dark){:root.auto{color-scheme:dark;color:#edf4f9;--bg:#172837;--muted:#b9ccda;--line:#3b5365;--link:#a9ddff}}
+.now{display:flex;align-items:center;gap:6px;min-height:38px;letter-spacing:-.04em}.now small{letter-spacing:0;line-height:1.15}.weather-icon{width:36px;height:36px;flex-shrink:0}.forecast .weather-icon{width:21px;height:21px;display:block;margin:2px 0}.forecast b{font-weight:600}.links{align-items:center;margin-top:5px;font-size:.72rem}.links a:first-child{display:inline-flex;align-items:center;gap:3px;text-decoration:none;font-weight:650}.links a:first-child svg{width:14px;height:14px}.links a:last-child{text-decoration:none}.full-label{font-weight:400}.compact .full-label{display:none}.extended .forecast{grid-template-columns:1fr;gap:0}.extended .forecast>div{display:grid;grid-template-columns:minmax(0,1fr) 25px auto;align-items:center;gap:6px;border-bottom:1px solid var(--line);min-height:31px}.extended .forecast>div:last-child{border-bottom:0}.extended .now{font-size:2.6rem;min-height:48px}.extended .now .weather-icon{width:48px;height:48px}
+@media(max-width:260px){.full-label{display:none}.card{padding:8px}.now{font-size:1.65rem}.links{font-size:.68rem}}
 `;
 const dateFormats = Object.fromEntries(LANGS.map(lang=>[lang,new Intl.DateTimeFormat(lang,{ timeZone:'UTC', weekday:'short' })]));
 const windFormats = Object.fromEntries(LANGS.map(lang=>[lang,new Intl.NumberFormat(lang,{maximumFractionDigits:1})]));
-const temp = value => Number.isFinite(value) ? Math.round(value) + '°' : '—';
+const temp = (value,unit='c') => Number.isFinite(value) ? Math.round(unit==='f' ? value*9/5+32 : value) + '°' : '—';
+function weatherIcon(code) {
+  const snow=(code>=71&&code<=77)||code===85||code===86;
+  const rain=(code>=51&&code<=67)||(code>=80&&code<=82)||code>=95;
+  const fog=code===45||code===48;
+  const sun='<circle cx="23" cy="12" r="8" fill="#ffca55" stroke="#e9a43c" stroke-width="1"/>';
+  const cloud='<path d="M9 29a7 7 0 1 1 1-14 10 10 0 0 1 19 3 6 6 0 1 1 0 12Z" fill="#b9d5ec" stroke="#8baecb" stroke-width="1.2"/>';
+  const marks=snow?'<g fill="#579fd5"><circle cx="12" cy="34" r="1.8"/><circle cx="21" cy="36" r="1.8"/><circle cx="29" cy="34" r="1.8"/></g>':rain?'<path d="m13 32-2 5m10-5-2 5m10-5-2 5" stroke="#438ed2" stroke-width="2" stroke-linecap="round"/>':fog?'<path d="M9 32h22M13 36h17" stroke="#91a9be" stroke-width="1.8" stroke-linecap="round"/>':'';
+  return '<svg class="weather-icon" viewBox="0 0 40 40" aria-hidden="true" fill="none">' + (code===0?'<circle cx="20" cy="20" r="11" fill="#ffce55" stroke="#e9a43c" stroke-width="1.2"/><path d="M20 3v4m0 26v4M3 20h4m26 0h4M8 8l3 3m18 18 3 3M8 32l3-3m18-18 3-3" stroke="#eab14d" stroke-width="2" stroke-linecap="round"/>':(code===1||code===2?sun:'')+cloud+marks) + '</svg>';
+}
 const conditions = {
   es:['Despejado','Nuboso','Niebla','Llovizna','Lluvia','Nieve','Tormentas'],
   fr:['Dégagé','Nuageux','Brouillard','Bruine','Pluie','Neige','Orages'],
@@ -167,24 +187,24 @@ function condition(code, lang) {
     (code >= 71 && code <= 77) || (code >= 85 && code <= 86) ? 5 : code < 95 ? 4 : 6;
   return conditions[lang][index];
 }
-export function framePage(place,{lang,theme,size},forecast) {
+export function framePage(place,{lang,theme,size,unit='c',shape='round'},forecast) {
   const t = copy[lang], city = nameFor(place,lang);
   const context = [place.region,countryName(place.country,lang)].filter(Boolean).join(' · ');
   let details = '<p class="unavailable">' + E(t.unavailable) + '</p>';
   if (forecast) {
     const { current,daily } = forecast.data;
     const wind = Number.isFinite(current.wind_speed_10m) ? windFormats[lang].format(current.wind_speed_10m) + ' ' + t.speed : '—';
-    const days = daily.time.slice(0,size === 'compact' ? 2 : 3).map((day,i) => '<div><span>' + E([t.today,t.tomorrow][i] ??
-      dateFormats[lang].format(new Date(day + 'T12:00Z'))) + '</span><b>' + temp(daily.temperature_2m_min[i]) + ' / ' +
-      temp(daily.temperature_2m_max[i]) + '</b></div>');
-    details = '<p class="now">' + temp(current.temperature_2m) + ' <small>' +
+    const days = daily.time.slice(0,size === 'compact' ? 2 : size === 'extended' ? 5 : 3).map((day,i) => '<div><span>' + E([t.today,t.tomorrow][i] ??
+      dateFormats[lang].format(new Date(day + 'T12:00Z'))) + '</span>' + weatherIcon(daily.weather_code?.[i]) + '<b>' + temp(daily.temperature_2m_min[i],unit) + ' / ' +
+      temp(daily.temperature_2m_max[i],unit) + '</b></div>');
+    details = '<p class="now">' + temp(current.temperature_2m,unit) + weatherIcon(current.weather_code) + ' <small>' +
       E(condition(current.weather_code,lang)) + '</small></p><div class="wind">' + E(t.wind + ' ' + wind) +
       '</div><div class="forecast">' + days.join('') + '</div>';
   }
-  return '<!doctype html><html lang="' + lang + '" class="' + theme + ' ' + size + '"><head><meta charset="utf-8">' +
+  return '<!doctype html><html lang="' + lang + '" class="' + theme + ' ' + size + (shape==='square'?' square':'') + '"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,follow"><title>Meteofact · ' +
     E(city) + '</title><style>' + frameCSS + '</style></head><body><main class="card"><h1>' + E(city) +
     '</h1><div class="place">' + E(context) + '</div>' + details + '<p class="links"><a href="' + E(ORIGIN + pathFor(place,lang)) +
-    '" target="_blank" rel="nofollow noopener noreferrer">Meteofact</a><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>' +
+    '" target="_blank" rel="nofollow noopener noreferrer">' + brandMark + 'Meteofact <span class="full-label">· ' + E(studio[lang][11]) + '</span></a><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>' +
     '</p></main></body></html>';
 }
