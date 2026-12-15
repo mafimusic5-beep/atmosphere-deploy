@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createContext, runInContext } from 'node:vm';
 import { DatabaseSync } from 'node:sqlite';
 import { searchTerms } from '../core.mjs';
 import { nextCohort } from '../quota.mjs';
@@ -72,6 +73,35 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   await start();
   assert.equal((await get('/healthz')).status, 200);
   const shell = await (await get('/')).text();
+  // Run the actual inline locale implementation with simulated Cloudflare countries.
+  const languageScript = shell.slice(shell.indexOf('const mfSupportedLanguages='),shell.indexOf('window.mfReady='));
+  assert.ok(languageScript.includes('async function mfDetectLanguage()'));
+  const storage = entries => {
+    const data = new Map(Object.entries(entries));
+    return {getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+  };
+  async function checkLanguage(country, browser, manual, expected) {
+    const localStorage=storage({'meteofact.autoLanguage.v2':'ru',...(manual?{'meteofact.language':manual}:{})});
+    const sessionStorage=storage({'meteofact.country':'RU'});
+    let calls=0;
+    const context=createContext({window:{localStorage,sessionStorage},location:{hash:''},navigator:{languages:[browser]},
+      AbortController,setTimeout,clearTimeout,fetch:async(url,options)=>{
+        calls++;assert.equal(url,'/cdn-cgi/trace');assert.equal(options.cache,'no-store');
+        return {ok:!!country,text:async()=> 'loc='+country+'\n'};
+      }});
+    runInContext(languageScript,context);
+    assert.equal(await runInContext('mfDetectLanguage()',context),expected);
+    assert.equal(calls,manual?0:1);
+    if(!manual)assert.equal(localStorage.getItem('meteofact.autoLanguage.v2'),null);
+  }
+  for(const [country,browser,manual,expected] of [
+    ['RU','en-US','','ru'],['BY','en-US','','ru'],['KZ','en-US','','ru'],['KG','en-US','','ru'],
+    ['US','ru-RU','','en'],['NL','ru-RU','','en'],['DE','de-DE','','en'],['FR','ru-RU','','en'],
+    ['RU','ru-RU','en','en'],['US','en-US','ru','ru'],['NL','en-US','nl','nl'],
+    ['','ru-RU','','ru'],['XX','en-US','','en']
+  ]) await checkLanguage(country,browser,manual,expected);
+  assert.doesNotMatch(shell,/<h2[^>]*>Подробнее о погоде<\/h2>/);
+  assert.match(shell,/id="metricTitle"/);
   const website = JSON.parse(shell.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
   assert.equal(website['@type'],'WebSite');
   assert.equal(website.name,'Meteofact');
