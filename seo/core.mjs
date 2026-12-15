@@ -1,4 +1,4 @@
-const LANGS = ['ru', 'en', 'de', 'nl'];
+const LANGS = ['ru', 'en', 'de', 'nl', 'uk'];
 const ORIGIN = 'https://meteofact.ru';
 const MAX_AGE = 2 * 3600000;
 const DAY = 24 * 3600000;
@@ -10,10 +10,20 @@ const slug = name => String(name || '').normalize('NFKD').replace(/[\u0300-\u036
   .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100).replace(/-+$/, '') || 'city';
 const pathFor = (place, lang) => '/' + lang + '/weather/' + slug(place.ascii_name || place.name) + '-' + place.id + '/';
 const parsePath = path => {
-  const match = path.match(/^\/(ru|en|de|nl)\/weather\/(?:[a-z0-9-]{1,100}-)?([1-9][0-9]{0,11})\/?$/);
+  const match = path.match(/^\/(ru|en|de|nl|uk)\/weather\/(?:[a-z0-9-]{1,100}-)?([1-9][0-9]{0,11})\/?$/);
   return match && { lang: match[1], id: Number(match[2]) };
 };
-const nameFor = (p, l) => p['name_' + l] || (l === 'ru' ? p.name : p.ascii_name) || p.name;
+const ukrainianNames = new Map(Object.entries({
+  703448:'Київ', 706483:'Харків', 698740:'Одеса', 702550:'Львів', 709930:'Дніпро',
+  687700:'Запоріжжя', 701404:'Мелітополь', 700569:'Миколаїв', 706369:'Херсон',
+  690548:'Вінниця', 696643:'Полтава', 692194:'Суми', 710791:'Чернігів',
+  691650:'Тернопіль', 702569:'Луцьк', 695594:'Рівне', 702658:'Луганськ',
+  709717:'Донецьк', 710735:'Черкаси', 686967:'Житомир', 706448:'Хмельницький',
+  710719:'Чернівці', 707471:'Івано-Франківськ', 690688:'Ужгород',
+  3117735:'Мадрид', 2950159:'Берлін', 2643743:'Лондон', 2988507:'Париж',
+  2759794:'Амстердам', 524901:'Москва', 498817:'Санкт-Петербург',
+}).map(([id,name])=>[Number(id),name]));
+const nameFor = (p, l) => p['name_' + l] || (l === 'uk' ? ukrainianNames.get(p.id) : '') || (l === 'ru' ? p.name : p.ascii_name) || p.name;
 const normalizeName = s => s.normalize('NFKC').toLowerCase().replace(/ё/g, 'е')
   .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const locative = new Map(Object.entries({
@@ -22,34 +32,36 @@ const locative = new Map(Object.entries({
   Киев: 'Киеве', Минск: 'Минске', Псков:'Пскове', Рыбинск:'Рыбинске', 'Великий Новгород':'Великом Новгороде',
 }));
 const nominative = new Map([...locative].map(([name, inflected]) => [normalizeName(inflected), normalizeName(name)]));
-const intentSuffix = / (?:сегодня|завтра|почасово|по часам|на (?:(?:эту|следующую) неделю|неделю|7 дней|14 дней|2 недели)|today|tomorrow|hourly|now|(?:this|next) week|(?:(?:for the |the )?next )?(?:7|14)(?: days| day forecast)|heute und morgen|heute|morgen|nächste woche|stündlich|(?:7|14) tage|vandaag|per uur|(?:de )?komende week|volgende week|(?:7|14) dagen|weather forecast|weather|wetter|weer|погода)$/u;
+const ukrainianSearch = new Map([...ukrainianNames].map(([id,name])=>[normalizeName(name),id]));
+const intentSuffix = / (?:сьогодні|за годинами|погодинно|на тиждень|на 7 днів|на 14 днів|сегодня|завтра|почасово|по часам|на (?:(?:эту|следующую) неделю|неделю|7 дней|14 дней|2 недели)|today|tomorrow|hourly|now|(?:this|next) week|(?:(?:for the |the )?next )?(?:7|14)(?: days| day forecast)|heute und morgen|heute|morgen|nächste woche|stündlich|(?:7|14) tage|vandaag|per uur|(?:de )?komende week|volgende week|(?:7|14) dagen|weather forecast|weather|wetter|weer|погода)$/u;
 function searchTerms(input) {
   const full = normalizeName(input);
-  let city = full.replace(/^(?:(?:почасовая )?погода|прогноз погоды|температура)(?: в| во)? |^(?:(?:hourly )?weather(?: forecast)?(?: in| for)?|wetter(?: in| für)?|(?:het )?weer(?: in| voor)?) /u, '');
+  let city = full.replace(/^(?:(?:почасовая |погодинна )?погода|прогноз погоды|прогноз погоди|температура)(?: в| во| у)? |^(?:(?:hourly )?weather(?: forecast)?(?: in| for)?|wetter(?: in| für)?|(?:het )?weer(?: in| voor)?) /u, '');
   while (intentSuffix.test(city)) city = city.replace(intentSuffix, '');
   return [...new Set([nominative.get(city), city, full].filter(s => s?.length >= 2))];
 }
 const regions = Object.fromEntries(LANGS.map(lang => [lang, new Intl.DisplayNames(lang, { type: 'region' })]));
 const countryName = (country, lang) => /^[A-Z]{2}$/.test(country) ? regions[lang].of(country) : '';
 const directoryLabel = {
-  ru: 'Прогнозы по странам', en: 'Forecasts by country', de: 'Wetter nach Land', nl: 'Weer per land',
+  ru: 'Прогнозы по странам', en: 'Forecasts by country', de: 'Wetter nach Land', nl: 'Weer per land', uk: 'Прогнози за країнами',
 };
 function metadata(p, l) {
   const n = nameFor(p, l);
   const where = [p.region, countryName(p.country, l)].filter(Boolean).join(', ');
   const heading = {
     ru: locative.has(n) ? 'Погода в ' + locative.get(n) : 'Погода: ' + n,
-    en: 'Weather in ' + n, de: 'Wetter in ' + n, nl: 'Weer in ' + n,
+    en: 'Weather in ' + n, de: 'Wetter in ' + n, nl: 'Weer in ' + n, uk: 'Погода: ' + n,
   }[l];
   const period = {
     ru: 'сегодня, завтра и на 14 дней', en: 'today, tomorrow and 14 days',
-    de: 'heute, morgen und 14 Tage', nl: 'vandaag, morgen en 14 dagen',
+    de: 'heute, morgen und 14 Tage', nl: 'vandaag, morgen en 14 dagen', uk: 'сьогодні, завтра та на 14 днів',
   }[l];
   const description = {
     ru: 'Погода по часам, на неделю и 14 дней. Температура, вероятность осадков, ветер и влажность.',
     en: 'Hourly, weekly and 14-day weather with temperatures, chance of rain, wind and humidity.',
     de: 'Wetter pro Stunde, für 7 und 14 Tage. Temperatur, Regenwahrscheinlichkeit, Wind und Luftfeuchtigkeit.',
     nl: 'Weer per uur, voor een week en 14 dagen. Temperatuur, neerslagkans, wind en luchtvochtigheid.',
+    uk: 'Погода за годинами, на тиждень і 14 днів. Температура, ймовірність опадів, вітер і вологість.',
   }[l];
   return {
     heading, where, title: heading + (where ? ' (' + where + ')' : '') + ' — ' + period + ' | Meteofact',
@@ -94,6 +106,7 @@ const pageLabels = {
   en: ['Feels like', 'Updated', 'Today', 'Tomorrow', 'Humidity', 'Wind', 'm/s', '14-day forecast', 'Other cities in this country'],
   de: ['Gefühlt', 'Aktualisiert', 'Heute', 'Morgen', 'Luftfeuchtigkeit', 'Wind', 'm/s', '14-Tage-Prognose', 'Weitere Orte im Land'],
   nl: ['Gevoelstemperatuur', 'Bijgewerkt', 'Vandaag', 'Morgen', 'Luchtvochtigheid', 'Wind', 'm/s', '14-daagse verwachting', 'Andere plaatsen in dit land'],
+  uk: ['Відчувається', 'Оновлено', 'Сьогодні', 'Завтра', 'Вологість', 'Вітер', 'м/с', 'Прогноз на 14 днів', 'Інші міста країни'],
 };
 function brandHome(template) {
   const identity = {
@@ -123,7 +136,7 @@ function renderPage(templates, p, l, c, eligible, related = []) {
   patch(/<link rel="canonical" href="[^"]*">/, '<link rel="canonical" href="' + E(m.canonical) + '">');
   const alternatives = LANGS.map(lang => '<link rel="alternate" hreflang="' + lang + '" href="' + E(m.alternates[lang]) + '">')
     .join('') + '<link rel="alternate" hreflang="x-default" href="' + E(m.alternates.en) + '">';
-  for (const [k,v] of Object.entries({url:m.canonical,title:m.title,description:m.description,locale:{ru:'ru_RU',en:'en_GB',de:'de_DE',nl:'nl_NL'}[l]})) {
+  for (const [k,v] of Object.entries({url:m.canonical,title:m.title,description:m.description,locale:{ru:'ru_RU',en:'en_GB',de:'de_DE',nl:'nl_NL',uk:'uk_UA'}[l]})) {
     patch(new RegExp('<meta property="og:'+k+'" content="[^"]*">'), '<meta property="og:'+k+'" content="'+E(v)+'">');
   }
   const boot = {
@@ -144,7 +157,7 @@ function renderPage(templates, p, l, c, eligible, related = []) {
       links + '<li><a href="/' + l + '/places/' + p.country.toLowerCase() + '/">' + E(country) + '</a></li></ul></details>');
   }
   if (!c) {
-    const unavailable = {ru:'Прогноз недоступен',en:'Forecast unavailable',de:'Vorhersage nicht verfügbar',nl:'Verwachting niet beschikbaar'};
+    const unavailable = {ru:'Прогноз недоступен',en:'Forecast unavailable',de:'Vorhersage nicht verfügbar',nl:'Verwachting niet beschikbaar',uk:'Прогноз недоступний'};
     patch(/<div id="skeleton" class="skeleton">[^<]*<\/div>/,
       '<div id="skeleton" class="skeleton">' + E(unavailable[l]) + '</div>');
     return h;
@@ -201,4 +214,4 @@ function sitemap(rows, l, extra = []) {
     paths.map(path => '<url><loc>' + E(ORIGIN + path) + '</loc></url>').join('') + '</urlset>';
 }
 export { LANGS, ORIGIN, E, pathFor, parsePath, nameFor, metadata, validForecast, forecastExpiry, forecastDayEnd, forecastURL, forecastUnits,
-  brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, searchTerms, countryName, directoryLabel, directoryLink };
+  brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, searchTerms, ukrainianSearch, countryName, directoryLabel, directoryLink };

@@ -113,10 +113,10 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.equal(assigned,'/'+expected+'/weather/701404/');
   }
   for(const [country,browser,hash,expected,temporary] of [
-    ['RU','en-US','','ru'],['BY','en-US','','ru'],['KZ','en-US','','ru'],['KG','en-US','','ru'],['UA','en-US','','ru'],
+    ['RU','en-US','','ru'],['BY','en-US','','ru'],['KZ','en-US','','ru'],['KG','en-US','','ru'],['UA','en-US','','uk'],['UA','ru-RU','','uk'],
     ['US','ru-RU','','en'],['NL','ru-RU','','en'],['DE','de-DE','','en'],['FR','ru-RU','','en'],
     ['US','ru-RU','#mf-lang=ru','en'],['RU','en-US','#mf-once-lang=nl','ru','nl'],
-    ['','ru-RU','','ru'],['XX','en-US','','en']
+    ['','ru-RU','','ru'],['','uk-UA','','uk'],['XX','en-US','','en']
   ]) await checkLanguage(country,browser,hash,expected,temporary);
   assert.match(shell,/Язык и страна для его выбора не сохраняются в локальном или сеансовом хранилище/);
   assert.doesNotMatch(shell,/<h2[^>]*>Подробнее о погоде<\/h2>/);
@@ -159,7 +159,7 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.equal(results[0].id, 701404, q);
     assert.ok(results.some(p => p.id===3), 'same-name locality should appear separately');
   }
-  await Promise.all(['ru','en','de','nl'].map(async lang => {
+  await Promise.all(['ru','en','de','nl','uk'].map(async lang => {
     const path = '/' + lang + '/weather/melitopol-701404/';
     const response = await get(path);
     assert.equal(response.status, 200);
@@ -167,22 +167,28 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     const html = await response.text();
     assert.match(html, new RegExp('<html lang="' + lang + '">'));
     assert.ok(html.includes('<link rel="canonical" href="https://meteofact.ru' + path + '">'));
-    assert.equal((html.match(/hreflang=/g) || []).length, 5);
+    assert.equal((html.match(/hreflang=/g) || []).length, 6);
     assert.equal((html.match(/class="day-row mf-day"/g) || []).length, 14);
     assert.equal((html.match(/class="hour-time"/g) || []).length, 24);
     assert.match(html, /class="temperature">20°/);
     assert.match(html, /class="metric-val">20%/);
+    if (lang==='uk') {
+      assert.match(html, /<html lang="uk">/);
+      assert.match(html, /Погода: Мелітополь/);
+      assert.match(html, /Політика конфіденційності/);
+      assert.match(html, /Відчувається/);
+    }
     if (lang==='ru') assert.match(html, /<h1[^>]*><button[^>]*>Погода в Мелитополе<\/button><\/h1>/);
   }));
   assert.match(await (await get('/')).text(), /<details class="mf-related" id="mfPopular">/);
-  assert.equal(countCalls(), 1, 'four concurrent language pages share one Open-Meteo request');
+  assert.equal(countCalls(), 1, 'five concurrent language pages share one Open-Meteo request');
   assert.match(shell, /href="\/ru\/widget\/"/);
   assert.match(await (await get('/sitemaps/home.xml')).text(), /https:\/\/meteofact.ru\/en\/widget\//);
-  for (const lang of ['ru','en','de','nl']) {
+  for (const lang of ['ru','en','de','nl','uk']) {
     const builder = await get('/' + lang + '/widget/?city=701404');
     assert.equal(builder.status,200);
     const html = await builder.text();
-    assert.equal((html.match(/hreflang=/g) || []).length,5);
+    assert.equal((html.match(/hreflang=/g) || []).length,6);
     assert.match(html, /id="widget-code"/);
     const frame = await get('/embed/weather/701404/' + lang + '/dark/compact/');
     assert.equal(frame.status,200);
@@ -222,6 +228,11 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   assert.equal((await get('/en/weather/melitopol-701404/', {method:'HEAD'})).status, 200);
   assert.match(await (await get('/sitemap.xml')).text(), /sitemaps\/ru-1.xml/);
   assert.match(await (await get('/sitemaps/ru-1.xml')).text(), /melitopol-701404/);
+  assert.match(await (await get('/sitemaps/uk-1.xml')).text(), /melitopol-701404/);
+  assert.equal((await get('/uk/places/')).status,200);
+  const ukrainianResult = (await (await get('/api/places?' + new URLSearchParams({q:'погода Мелітополь на тиждень',lang:'uk'}))).json()).results[0];
+  assert.equal(ukrainianResult.id,701404);
+  assert.equal(ukrainianResult.name,'Мелітополь');
   assert.doesNotMatch(await (await get('/sitemaps/en-1.xml')).text(), /melitopol-3\//);
   assert.match(await (await get('/en/places/ua/')).text(), /melitopol-701404/);
 

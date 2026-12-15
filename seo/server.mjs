@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { setInterval } from 'node:timers';
 import {
-  LANGS, ORIGIN, E, parsePath, pathFor, nameFor, brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap,
+  LANGS, ORIGIN, E, parsePath, pathFor, nameFor, ukrainianSearch, brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap,
   searchTerms, countryName, directoryLabel, directoryLink,
 } from './core.mjs';
 import { openCache } from './forecast-cache.mjs';
@@ -112,7 +112,7 @@ function homePage() {
 function search(query, lang) {
   const terms = searchTerms(query);
   const hits = new Set(terms
-    .flatMap(term => [qualifiedPlaces.get(term),...exact.all(term).map(({id})=>id)])
+    .flatMap(term => [qualifiedPlaces.get(term),ukrainianSearch.get(term),...exact.all(term).map(({id})=>id)])
     .filter(Boolean));
   if (hits.size < 8) {
     for (const term of terms) {
@@ -135,7 +135,7 @@ function forecastPlace(query) {
     { latitude: +lat, longitude: +lon } : undefined;
 }
 function directory(path) {
-  const route = path.match(/^\/(ru|en|de|nl)\/places\/(?:([a-z]{2})\/(?:([1-9][0-9]{0,7})\/)?)?$/);
+  const route = path.match(/^\/(ru|en|de|nl|uk)\/places\/(?:([a-z]{2})\/(?:([1-9][0-9]{0,7})\/)?)?$/);
   if (!route) return null;
   const [, lang, code, page] = route;
   const base = '/' + lang + '/places/', heading = directoryLabel[lang];
@@ -148,7 +148,7 @@ function directory(path) {
     const items = rows.slice(0, 100);
     links = getPlaces(items).map(p => [pathFor(p, lang), [nameFor(p, lang), p.region].filter(Boolean).join(' · ')]);
     if (rows.length === 101) {
-      const more = {ru:'Ещё города',en:'More cities',de:'Weitere Orte',nl:'Meer plaatsen'};
+      const more = {ru:'Ещё города',en:'More cities',de:'Weitere Orte',nl:'Meer plaatsen',uk:'Ще міста'};
       links.push([regionPath + items.at(-1).rank + '/', more[lang]]);
     }
   } else {
@@ -173,7 +173,7 @@ const server = createServer(async (req, res) => {
     }
     if (path === '/') return send(req, res, 200, HTML, homePage());
     if (path === '/index.html') return send(req,res,301,TXT,'Moved',{Location:'/' + url.search});
-    if (/^\/(?:ru|en|de|nl)\/widget$/.test(path) || path === '/widget') {
+    if (/^\/(?:ru|en|de|nl|uk)\/widget$/.test(path) || path === '/widget') {
       return send(req,res,301,TXT,'Moved',{Location:path + '/' + url.search});
     }
     if (path === '/healthz') return send(req, res, 200, TXT, 'ok\n', { ...noindex, ...healthHeaders });
@@ -191,13 +191,13 @@ const server = createServer(async (req, res) => {
     if (path === '/robots.txt') return send(req, res, 200, TXT, 'User-agent: *\nAllow: /\nSitemap: ' + ORIGIN + '/sitemap.xml\n');
     if (path === '/sitemap.xml') return send(req, res, 200, XML, sitemapIndex(cache.shards(indexLimit)));
     if (path === '/sitemaps/home.xml') return send(req, res, 200, XML, sitemap([],undefined,LANGS.map(builderPath)));
-    const map = path.match(/^\/sitemaps\/(ru|en|de|nl)-([1-9]\d{0,3})\.xml$/);
+    const map = path.match(/^\/sitemaps\/(ru|en|de|nl|uk)-([1-9]\d{0,3})\.xml$/);
     if (map) {
       const rows = getPlaces(cache.shard(Number(map[2]), indexLimit));
       return rows.length ? send(req, res, 200, XML, sitemap(rows, map[1])) : send(req, res, 404, TXT, 'Not found', noindex);
     }
     if (path === '/widget/') return send(req,res,302,TXT,'Found',{Location:builderPath('en')});
-    const builder = path.match(/^\/(ru|en|de|nl)\/widget\/$/);
+    const builder = path.match(/^\/(ru|en|de|nl|uk)\/widget\/$/);
     if (builder) {
       const id = url.searchParams.get('city');
       const place = (idPattern.test(id) ? getPlace(Number(id)) : null) || getPlace(701404);

@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree as ET
 
-LANGS = {"ru", "en", "de", "nl", "x-default"}
+LANGS = {"ru", "en", "de", "nl", "uk", "x-default"}
 NS = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
 
 

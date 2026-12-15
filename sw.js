@@ -2,6 +2,7 @@
 
 // Keep forecasts network-only. When offline, show a neutral retry page.
 const offline = {
+  uk: ['Немає підключення', 'Підключіться до інтернету, щоб отримати актуальний прогноз.', 'Повторити'],
   ru: ['Нет подключения', 'Подключитесь к интернету, чтобы получить актуальный прогноз.', 'Повторить'],
   en: ['You’re offline', 'Connect to the internet to get the latest forecast.', 'Retry'],
   de: ['Keine Verbindung', 'Stellen Sie eine Internetverbindung her, um die aktuelle Vorhersage abzurufen.', 'Erneut versuchen'],
@@ -10,7 +11,7 @@ const offline = {
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.mode !== 'navigate' || url.origin !== self.location.origin ||
-      !/^\/(?:$|(?:ru|en|de|nl)\/weather\/[a-z0-9-]+\/$)/.test(url.pathname)) return;
+      !/^\/(?:$|(?:ru|en|de|nl|uk)\/weather\/[a-z0-9-]+\/$)/.test(url.pathname)) return;
   event.respondWith(fetch(event.request).catch(() => {
     const locale = url.pathname.split('/')[1] || self.navigator.language?.split('-')[0];
     const lang = Object.hasOwn(offline, locale) ? locale : 'en';

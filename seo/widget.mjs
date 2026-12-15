@@ -4,6 +4,14 @@ export const widgetSizes = {
   compact:{ width:300, height:172 }, standard:{ width:420, height:212 }, wide:{ width:620, height:212 },
 };
 const copy = {
+  uk:{
+    title:'Безкоштовний віджет погоди для сайту', description:'Покажіть поточну погоду та прогноз для свого міста. Виберіть мову, розмір і тему, а потім скопіюйте HTML-код.',
+    terms:'Безкоштовно для некомерційних сайтів. Зберігайте зазначення джерела прогнозу.',
+    city:'Місто', search:'Введіть назву міста', language:'Мова', size:'Розмір', compact:'Компактний', standard:'Стандартний', wide:'Широкий',
+    theme:'Тема', light:'Світла', dark:'Темна', preview:'Попередній перегляд', html:'HTML-код', copy:'Скопіювати код', copied:'Код скопійовано',
+    fallback:'Код виділено для копіювання', select:'Виберіть місто зі списку', none:'Місто не знайдено', error:'Пошук тимчасово недоступний',
+    today:'Сьогодні', tomorrow:'Завтра', wind:'Вітер', speed:'м/с', unavailable:'Прогноз тимчасово недоступний. Оновіть сторінку пізніше.',
+  },
   ru:{
     title:'Бесплатный виджет погоды для сайта', description:'Покажите текущую погоду и прогноз для своего города. Выберите язык, размер и тему, затем скопируйте HTML-код.',
     terms:'Бесплатно для некоммерческих сайтов. Сохраняйте указание источника прогноза.',
@@ -37,15 +45,15 @@ const copy = {
     today:'Vandaag', tomorrow:'Morgen', wind:'Wind', speed:'m/s', unavailable:'Verwachting tijdelijk niet beschikbaar. Vernieuw de pagina later.',
   },
 };
-export const languageNames = { ru:'Русский', en:'English', de:'Deutsch', nl:'Nederlands' };
+export const languageNames = { ru:'Русский', en:'English', de:'Deutsch', nl:'Nederlands', uk:'Українська' };
 export const builderPath = lang => '/' + lang + '/widget/';
 export const framePath = (id,lang,theme,size) => '/embed/weather/' + id + '/' + lang + '/' + theme + '/' + size + '/';
 export function parseFrame(path) {
-  const match = path.match(/^\/embed\/weather\/([1-9][0-9]{0,11})\/(ru|en|de|nl)\/(light|dark)\/(compact|standard|wide)\/$/);
+  const match = path.match(/^\/embed\/weather\/([1-9][0-9]{0,11})\/(ru|en|de|nl|uk)\/(light|dark)\/(compact|standard|wide)\/$/);
   return match && { id:Number(match[1]), lang:match[2], theme:match[3], size:match[4] };
 }
 export const widgetLink = (lang,id = '') => '<a class="footer-credit" id="mfWidget" href="' + builderPath(lang) +
-  (id ? '?city=' + id : '') + '">' + E(({ru:'Виджет погоды',en:'Weather widget',de:'Wetter-Widget',nl:'Weerwidget'})[lang]) + '</a>';
+  (id ? '?city=' + id : '') + '">' + E(({ru:'Виджет погоды',en:'Weather widget',de:'Wetter-Widget',nl:'Weerwidget',uk:'Віджет погоди'})[lang]) + '</a>';
 const scriptData = value => JSON.stringify(value).replace(/</g,'\\u003c');
 
 function embedCode(url, size, title) {
@@ -121,6 +129,7 @@ const dateFormats = Object.fromEntries(LANGS.map(lang=>[lang,new Intl.DateTimeFo
 const windFormats = Object.fromEntries(LANGS.map(lang=>[lang,new Intl.NumberFormat(lang,{maximumFractionDigits:1})]));
 const temp = value => Number.isFinite(value) ? Math.round(value) + '°' : '—';
 const conditions = {
+  uk:['Ясно','Хмарно','Туман','Мряка','Дощ','Сніг','Гроза'],
   ru:['Ясно','Облачно','Туман','Морось','Дождь','Снег','Гроза'],
   en:['Clear','Cloudy','Fog','Drizzle','Rain','Snow','Thunderstorms'],
   de:['Klar','Bewölkt','Nebel','Nieselregen','Regen','Schnee','Gewitter'],
