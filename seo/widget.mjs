@@ -1,4 +1,4 @@
-import { E, LANGS, ORIGIN, nameFor, countryName, pathFor } from './core.mjs';
+import { E, LANGS, INDEX_LANGS, ORIGIN, nameFor, countryName, pathFor } from './core.mjs';
 
 export const widgetSizes = {
   compact:{ width:300, height:172 }, standard:{ width:420, height:212 }, wide:{ width:620, height:212 },
@@ -83,15 +83,14 @@ button{background:#165b90;color:white;border:0;border-radius:8px;padding:8px 14p
 
 export function builderPage(lang, place, asset) {
   const t = copy[lang], title = t.title + ' | Meteofact';
-  const paths = LANGS.map(l => '<link rel="alternate" hreflang="' + l + '" href="' + ORIGIN + builderPath(l) + '">').join('');
+  const paths = INDEX_LANGS.includes(lang) ? INDEX_LANGS.map(l => '<link rel="alternate" hreflang="' + l + '" href="' + ORIGIN + builderPath(l) + '">').join('') + '<link rel="alternate" hreflang="x-default" href="' + ORIGIN + builderPath('en') + '">' : '<meta name="robots" content="noindex,follow">';
   const languages = LANGS.map(l => '<a href="' + builderPath(l) + (place.id === 701404 ? '' : '?city=' + place.id) +
     '" lang="' + l + '"' + (l === lang ? ' aria-current="page"' : '') + '>' + languageNames[l] + '</a>').join('');
   const cityName = [nameFor(place,lang),place.region,countryName(place.country,lang)].filter(Boolean).join(' · ');
   const src = framePath(place.id,lang,'light','standard'), frameTitle = 'Meteofact · ' + nameFor(place,lang);
   return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<title>' + E(title) + '</title><meta name="description" content="' + E(t.description) + '"><link rel="canonical" href="' +
-    ORIGIN + builderPath(lang) + '">' + paths + '<link rel="alternate" hreflang="x-default" href="' + ORIGIN + builderPath('en') +
-    '"><style>' + builderCSS + '</style></head><body><main><nav><a class="brand" href="/">Meteofact</a><div class="languages">' + languages +
+    ORIGIN + builderPath(lang) + '">' + paths + '<style>' + builderCSS + '</style></head><body><main><nav><a class="brand" href="/">Meteofact</a><div class="languages">' + languages +
     '</div></nav><h1>' + E(t.title) + '</h1><p class="description">' + E(t.description) + '</p>' +
     '<section class="settings"><div class="city"><label class="field" for="widget-city">' + E(t.city) +
     '<input id="widget-city" type="search" autocomplete="off" maxlength="120" placeholder="' + E(t.search) + '" value="' + E(cityName) +

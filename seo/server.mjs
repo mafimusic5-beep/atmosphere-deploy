@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { setInterval } from 'node:timers';
 import {
-  LANGS, ORIGIN, E, parsePath, pathFor, nameFor, ukrainianSearch, brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap,
+  LANGS, INDEX_LANGS, ORIGIN, E, parsePath, pathFor, nameFor, brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap,
   searchTerms, countryName, directoryLabel, directoryLink,
 } from './core.mjs';
 import { openCache } from './forecast-cache.mjs';
@@ -112,7 +112,7 @@ function homePage() {
 function search(query, lang) {
   const terms = searchTerms(query);
   const hits = new Set(terms
-    .flatMap(term => [qualifiedPlaces.get(term),ukrainianSearch.get(term),...exact.all(term).map(({id})=>id)])
+    .flatMap(term => [qualifiedPlaces.get(term),...exact.all(term).map(({id})=>id)])
     .filter(Boolean));
   if (hits.size < 8) {
     for (const term of terms) {
@@ -190,9 +190,9 @@ const server = createServer(async (req, res) => {
     }
     if (path === '/robots.txt') return send(req, res, 200, TXT, 'User-agent: *\nAllow: /\nSitemap: ' + ORIGIN + '/sitemap.xml\n');
     if (path === '/sitemap.xml') return send(req, res, 200, XML, sitemapIndex(cache.shards(indexLimit)));
-    if (path === '/sitemaps/home.xml') return send(req, res, 200, XML, sitemap([],undefined,LANGS.map(builderPath)));
+    if (path === '/sitemaps/home.xml') return send(req, res, 200, XML, sitemap([],undefined,INDEX_LANGS.map(builderPath)));
     const map = path.match(/^\/sitemaps\/(ru|en|de|nl|uk)-([1-9]\d{0,3})\.xml$/);
-    if (map) {
+    if (map && INDEX_LANGS.includes(map[1])) {
       const rows = getPlaces(cache.shard(Number(map[2]), indexLimit));
       return rows.length ? send(req, res, 200, XML, sitemap(rows, map[1])) : send(req, res, 404, TXT, 'Not found', noindex);
     }
@@ -202,6 +202,7 @@ const server = createServer(async (req, res) => {
       const id = url.searchParams.get('city');
       const place = (idPattern.test(id) ? getPlace(Number(id)) : null) || getPlace(701404);
       return place ? send(req,res,200,HTML,builderPage(builder[1],place,versioned('/widget.js')),{
+        ...(INDEX_LANGS.includes(builder[1]) ? {} : noindex),
         'Content-Security-Policy':"default-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'",
       }) : send(req,res,503,TXT,'Temporarily unavailable',retry);
     }
@@ -269,7 +270,7 @@ const server = createServer(async (req, res) => {
       if (path !== canonical) return send(req, res, 301, TXT, 'Moved', { Location:canonical + url.search });
       const forecast = await cache.get(place);
       const fresh = forecast?.expires > Date.now() ? forecast : null;
-      const eligible = place.rank <= indexLimit && (fresh || cache.recentlyReady(place.id));
+      const eligible = INDEX_LANGS.includes(route.lang) && place.rank <= indexLimit && (fresh || cache.recentlyReady(place.id));
       const related = fresh && eligible && /^[A-Z]{2}$/.test(place.country) ?
         getPlaces(cache.regional(place.country, 0, indexLimit, 7)).filter(item => item.id !== place.id).slice(0,6) : [];
       const body = renderPage(templates, place, route.lang, fresh, eligible, related)

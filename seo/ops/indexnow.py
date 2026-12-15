@@ -69,12 +69,12 @@ def main():
         raise RuntimeError("Unexpected sitemap inventory")
     urls = set()
     for shard in shards:
-        if not shard or not re.fullmatch(re.escape(ROOT) + r"/sitemaps/(?:home|(?:ru|en|de|nl|uk)-[1-9][0-9]{0,3})\.xml", shard):
+        if not shard or not re.fullmatch(re.escape(ROOT) + r"/sitemaps/(?:home|(?:ru|en|de|nl)-[1-9][0-9]{0,3})\.xml", shard):
             raise RuntimeError("Unexpected sitemap URL")
         doc = ET.fromstring(get(shard))  # retry later if readiness changes during enumeration
         for e in doc.findall("s:url/s:loc", NS):
             url = e.text or ""
-            if url == ROOT + "/" or re.fullmatch(re.escape(ROOT) + r"/(?:ru|en|de|nl|uk)/weather/[a-z0-9-]+-[1-9][0-9]{0,11}/", url):
+            if url == ROOT + "/" or re.fullmatch(re.escape(ROOT) + r"/(?:ru|en|de|nl)/weather/[a-z0-9-]+-[1-9][0-9]{0,11}/", url):
                 urls.add(url)
     revision_path = STATE / "content.json"
     revision = CONTENT.read_text().strip() if CONTENT.exists() else ""

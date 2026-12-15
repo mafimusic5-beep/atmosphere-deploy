@@ -163,11 +163,11 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     const path = '/' + lang + '/weather/melitopol-701404/';
     const response = await get(path);
     assert.equal(response.status, 200);
-    assert.equal(response.headers.get('x-robots-tag'), null);
+    assert.equal(response.headers.get('x-robots-tag'), lang==='uk'?'noindex, follow':null);
     const html = await response.text();
     assert.match(html, new RegExp('<html lang="' + lang + '">'));
     assert.ok(html.includes('<link rel="canonical" href="https://meteofact.ru' + path + '">'));
-    assert.equal((html.match(/hreflang=/g) || []).length, 6);
+    assert.equal((html.match(/hreflang=/g) || []).length, lang==='uk'?0:5);
     assert.equal((html.match(/class="day-row mf-day"/g) || []).length, 14);
     assert.equal((html.match(/class="hour-time"/g) || []).length, 24);
     assert.match(html, /class="temperature">20°/);
@@ -188,7 +188,7 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     const builder = await get('/' + lang + '/widget/?city=701404');
     assert.equal(builder.status,200);
     const html = await builder.text();
-    assert.equal((html.match(/hreflang=/g) || []).length,6);
+    assert.equal((html.match(/hreflang=/g) || []).length,lang==='uk'?0:5);
     assert.match(html, /id="widget-code"/);
     const frame = await get('/embed/weather/701404/' + lang + '/dark/compact/');
     assert.equal(frame.status,200);
@@ -228,7 +228,9 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   assert.equal((await get('/en/weather/melitopol-701404/', {method:'HEAD'})).status, 200);
   assert.match(await (await get('/sitemap.xml')).text(), /sitemaps\/ru-1.xml/);
   assert.match(await (await get('/sitemaps/ru-1.xml')).text(), /melitopol-701404/);
-  assert.match(await (await get('/sitemaps/uk-1.xml')).text(), /melitopol-701404/);
+  assert.equal((await get('/sitemaps/uk-1.xml')).status,404);
+  assert.doesNotMatch(await (await get('/sitemap.xml')).text(), /uk-1/);
+  assert.doesNotMatch(await (await get('/sitemaps/home.xml')).text(), /\/uk\/widget\//);
   assert.equal((await get('/uk/places/')).status,200);
   const ukrainianResult = (await (await get('/api/places?' + new URLSearchParams({q:'погода Мелітополь на тиждень',lang:'uk'}))).json()).results[0];
   assert.equal(ukrainianResult.id,701404);

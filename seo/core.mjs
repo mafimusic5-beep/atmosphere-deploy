@@ -1,4 +1,6 @@
 const LANGS = ['ru', 'en', 'de', 'nl', 'uk'];
+// The installed IndexNow helper accepts only the four established sitemap locales.
+const INDEX_LANGS = LANGS.filter(lang => lang !== 'uk');
 const ORIGIN = 'https://meteofact.ru';
 const MAX_AGE = 2 * 3600000;
 const DAY = 24 * 3600000;
@@ -13,17 +15,18 @@ const parsePath = path => {
   const match = path.match(/^\/(ru|en|de|nl|uk)\/weather\/(?:[a-z0-9-]{1,100}-)?([1-9][0-9]{0,11})\/?$/);
   return match && { lang: match[1], id: Number(match[2]) };
 };
-const ukrainianNames = new Map(Object.entries({
-  703448:'Київ', 706483:'Харків', 698740:'Одеса', 702550:'Львів', 709930:'Дніпро',
-  687700:'Запоріжжя', 701404:'Мелітополь', 700569:'Миколаїв', 706369:'Херсон',
-  690548:'Вінниця', 696643:'Полтава', 692194:'Суми', 710791:'Чернігів',
-  691650:'Тернопіль', 702569:'Луцьк', 695594:'Рівне', 702658:'Луганськ',
-  709717:'Донецьк', 710735:'Черкаси', 686967:'Житомир', 706448:'Хмельницький',
-  710719:'Чернівці', 707471:'Івано-Франківськ', 690688:'Ужгород',
-  3117735:'Мадрид', 2950159:'Берлін', 2643743:'Лондон', 2988507:'Париж',
-  2759794:'Амстердам', 524901:'Москва', 498817:'Санкт-Петербург',
-}).map(([id,name])=>[Number(id),name]));
-const nameFor = (p, l) => p['name_' + l] || (l === 'uk' ? ukrainianNames.get(p.id) : '') || (l === 'ru' ? p.name : p.ascii_name) || p.name;
+// Use Ukrainian names for common cities; keep catalog spelling for other localities.
+const ukrainianNames = {
+  UA: {kyiv:'Київ',kiev:'Київ',kharkiv:'Харків',kharkov:'Харків',odesa:'Одеса',odessa:'Одеса',lviv:'Львів',
+    dnipro:'Дніпро',dnepropetrovsk:'Дніпро',zaporizhzhia:'Запоріжжя',zaporozhye:'Запоріжжя',melitopol:'Мелітополь',
+    mykolaiv:'Миколаїв',nikolaev:'Миколаїв',kherson:'Херсон',vinnytsia:'Вінниця',vinnitsa:'Вінниця',poltava:'Полтава',
+    sumy:'Суми',chernihiv:'Чернігів',chernigov:'Чернігів',ternopil:'Тернопіль',lutsk:'Луцьк',rivne:'Рівне',
+    luhansk:'Луганськ',lugansk:'Луганськ',donetsk:'Донецьк',cherkasy:'Черкаси',zhytomyr:'Житомир',
+    khmelnytskyi:'Хмельницький',chernivtsi:'Чернівці','ivano-frankivsk':'Івано-Франківськ',uzhhorod:'Ужгород'},
+  ES:{madrid:'Мадрид'}, DE:{berlin:'Берлін'}, GB:{london:'Лондон'}, FR:{paris:'Париж'},
+  NL:{amsterdam:'Амстердам'}, RU:{moscow:'Москва','saint petersburg':'Санкт-Петербург'},
+};
+const nameFor = (p, l) => p['name_' + l] || (l === 'uk' ? ukrainianNames[p.country]?.[String(p.ascii_name || '').toLowerCase()] : '') || (l === 'ru' ? p.name : p.ascii_name) || p.name;
 const normalizeName = s => s.normalize('NFKC').toLowerCase().replace(/ё/g, 'е')
   .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const locative = new Map(Object.entries({
@@ -32,13 +35,16 @@ const locative = new Map(Object.entries({
   Киев: 'Киеве', Минск: 'Минске', Псков:'Пскове', Рыбинск:'Рыбинске', 'Великий Новгород':'Великом Новгороде',
 }));
 const nominative = new Map([...locative].map(([name, inflected]) => [normalizeName(inflected), normalizeName(name)]));
-const ukrainianSearch = new Map([...ukrainianNames].map(([id,name])=>[normalizeName(name),id]));
+const ukrainianSearch = new Map();
+for(const names of Object.values(ukrainianNames))for(const [ascii,name] of Object.entries(names)){
+  const key=normalizeName(name);ukrainianSearch.set(key,[...(ukrainianSearch.get(key)||[]),normalizeName(ascii)]);
+}
 const intentSuffix = / (?:сьогодні|за годинами|погодинно|на тиждень|на 7 днів|на 14 днів|сегодня|завтра|почасово|по часам|на (?:(?:эту|следующую) неделю|неделю|7 дней|14 дней|2 недели)|today|tomorrow|hourly|now|(?:this|next) week|(?:(?:for the |the )?next )?(?:7|14)(?: days| day forecast)|heute und morgen|heute|morgen|nächste woche|stündlich|(?:7|14) tage|vandaag|per uur|(?:de )?komende week|volgende week|(?:7|14) dagen|weather forecast|weather|wetter|weer|погода)$/u;
 function searchTerms(input) {
   const full = normalizeName(input);
   let city = full.replace(/^(?:(?:почасовая |погодинна )?погода|прогноз погоды|прогноз погоди|температура)(?: в| во| у)? |^(?:(?:hourly )?weather(?: forecast)?(?: in| for)?|wetter(?: in| für)?|(?:het )?weer(?: in| voor)?) /u, '');
   while (intentSuffix.test(city)) city = city.replace(intentSuffix, '');
-  return [...new Set([nominative.get(city), city, full].filter(s => s?.length >= 2))];
+  return [...new Set([nominative.get(city), city, ...(ukrainianSearch.get(city)||[]), full].filter(s => s?.length >= 2))];
 }
 const regions = Object.fromEntries(LANGS.map(lang => [lang, new Intl.DisplayNames(lang, { type: 'region' })]));
 const countryName = (country, lang) => /^[A-Z]{2}$/.test(country) ? regions[lang].of(country) : '';
@@ -67,7 +73,7 @@ function metadata(p, l) {
     heading, where, title: heading + (where ? ' (' + where + ')' : '') + ' — ' + period + ' | Meteofact',
     description: n + (where ? ' (' + where + ')' : '') + '. ' + description,
     canonical: ORIGIN + pathFor(p, l),
-    alternates: Object.fromEntries(LANGS.map(lang => [lang, ORIGIN + pathFor(p, lang)])),
+    alternates: Object.fromEntries(INDEX_LANGS.map(lang => [lang, ORIGIN + pathFor(p, lang)])),
   };
 }
 const current=['temperature_2m','apparent_temperature','weather_code','is_day','wind_speed_10m','relative_humidity_2m','pressure_msl','wind_direction_10m'];
@@ -134,7 +140,7 @@ function renderPage(templates, p, l, c, eligible, related = []) {
   patch(/<title>[\s\S]*?<\/title>/, '<title>' + E(m.title) + '</title>');
   patch(/<meta name="description" content="[^"]*">/, '<meta name="description" content="' + E(m.description) + '">');
   patch(/<link rel="canonical" href="[^"]*">/, '<link rel="canonical" href="' + E(m.canonical) + '">');
-  const alternatives = LANGS.map(lang => '<link rel="alternate" hreflang="' + lang + '" href="' + E(m.alternates[lang]) + '">')
+  const alternatives = INDEX_LANGS.map(lang => '<link rel="alternate" hreflang="' + lang + '" href="' + E(m.alternates[lang]) + '">')
     .join('') + '<link rel="alternate" hreflang="x-default" href="' + E(m.alternates.en) + '">';
   for (const [k,v] of Object.entries({url:m.canonical,title:m.title,description:m.description,locale:{ru:'ru_RU',en:'en_GB',de:'de_DE',nl:'nl_NL',uk:'uk_UA'}[l]})) {
     patch(new RegExp('<meta property="og:'+k+'" content="[^"]*">'), '<meta property="og:'+k+'" content="'+E(v)+'">');
@@ -206,12 +212,12 @@ const directoryLink = l => '<a class="footer-credit" id="mfCatalog" href="/' + l
   '<a class="footer-credit" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>';
 const xml = '<?xml version="1.0" encoding="UTF-8"?>';
 const sitemapIndex = shards => xml + '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
-  ['home', ...LANGS.flatMap(l => shards.map(i => l + '-' + i))].map(shard => '<sitemap><loc>' + ORIGIN + '/sitemaps/' +
+  ['home', ...INDEX_LANGS.flatMap(l => shards.map(i => l + '-' + i))].map(shard => '<sitemap><loc>' + ORIGIN + '/sitemaps/' +
     shard + '.xml</loc></sitemap>').join('') + '</sitemapindex>';
 function sitemap(rows, l, extra = []) {
   const paths = l ? rows.map(p => pathFor(p, l)) : ['/',...extra];
   return xml + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
     paths.map(path => '<url><loc>' + E(ORIGIN + path) + '</loc></url>').join('') + '</urlset>';
 }
-export { LANGS, ORIGIN, E, pathFor, parsePath, nameFor, metadata, validForecast, forecastExpiry, forecastDayEnd, forecastURL, forecastUnits,
-  brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, searchTerms, ukrainianSearch, countryName, directoryLabel, directoryLink };
+export { LANGS, INDEX_LANGS, ORIGIN, E, pathFor, parsePath, nameFor, metadata, validForecast, forecastExpiry, forecastDayEnd, forecastURL, forecastUnits,
+  brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, searchTerms, countryName, directoryLabel, directoryLink };
