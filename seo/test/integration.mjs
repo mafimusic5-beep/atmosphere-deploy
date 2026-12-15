@@ -114,9 +114,9 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   }
   for(const [country,browser,hash,expected,temporary] of [
     ['RU','en-US','','ru'],['BY','en-US','','ru'],['KZ','en-US','','ru'],['KG','en-US','','ru'],['UA','en-US','','uk'],['UA','ru-RU','','uk'],
-    ['US','ru-RU','','en'],['NL','ru-RU','','en'],['DE','de-DE','','en'],['FR','ru-RU','','en'],
+    ['US','ru-RU','','en'],['NL','ru-RU','','nl'],['DE','de-DE','','de'],['FR','ru-RU','','fr'],['ES','en-US','','es'],['MX','en-US','','es'],['BR','ru-RU','','pt'],['PT','en-US','','pt'],
     ['US','ru-RU','#mf-lang=ru','en'],['RU','en-US','#mf-once-lang=nl','ru','nl'],
-    ['','ru-RU','','ru'],['','uk-UA','','uk'],['XX','en-US','','en']
+    ['','ru-RU','','ru'],['','uk-UA','','uk'],['','fr-FR','','fr'],['XX','en-US','','en']
   ]) await checkLanguage(country,browser,hash,expected,temporary);
   assert.match(shell,/Язык и страна для его выбора не сохраняются в локальном или сеансовом хранилище/);
   assert.doesNotMatch(shell,/<h2[^>]*>Подробнее о погоде<\/h2>/);
@@ -159,19 +159,22 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.equal(results[0].id, 701404, q);
     assert.ok(results.some(p => p.id===3), 'same-name locality should appear separately');
   }
-  await Promise.all(['ru','en','de','nl','uk'].map(async lang => {
+  await Promise.all(['ru','en','de','nl','uk','es','fr','pt'].map(async lang => {
     const path = '/' + lang + '/weather/melitopol-701404/';
     const response = await get(path);
     assert.equal(response.status, 200);
-    assert.equal(response.headers.get('x-robots-tag'), lang==='uk'?'noindex, follow':null);
+    assert.equal(response.headers.get('x-robots-tag'), ['ru','en','de','nl'].includes(lang)?null:'noindex, follow');
     const html = await response.text();
     assert.match(html, new RegExp('<html lang="' + lang + '">'));
     assert.ok(html.includes('<link rel="canonical" href="https://meteofact.ru' + path + '">'));
-    assert.equal((html.match(/hreflang=/g) || []).length, lang==='uk'?0:5);
+    assert.equal((html.match(/hreflang=/g) || []).length, ['ru','en','de','nl'].includes(lang)?5:0);
     assert.equal((html.match(/class="day-row mf-day"/g) || []).length, 14);
     assert.equal((html.match(/class="hour-time"/g) || []).length, 24);
     assert.match(html, /class="temperature">20°/);
     assert.match(html, /class="metric-val">20%/);
+    if (lang==='es') assert.match(html,/Sensación térmica/);
+    if (lang==='fr') assert.match(html,/Politique de confidentialité/);
+    if (lang==='pt') assert.match(html,/Política de privacidade/);
     if (lang==='uk') {
       assert.match(html, /<html lang="uk">/);
       assert.match(html, /Погода: Мелітополь/);
@@ -181,14 +184,14 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     if (lang==='ru') assert.match(html, /<h1[^>]*><button[^>]*>Погода в Мелитополе<\/button><\/h1>/);
   }));
   assert.match(await (await get('/')).text(), /<details class="mf-related" id="mfPopular">/);
-  assert.equal(countCalls(), 1, 'five concurrent language pages share one Open-Meteo request');
+  assert.equal(countCalls(), 1, 'eight concurrent language pages share one Open-Meteo request');
   assert.match(shell, /href="\/ru\/widget\/"/);
   assert.match(await (await get('/sitemaps/home.xml')).text(), /https:\/\/meteofact.ru\/en\/widget\//);
-  for (const lang of ['ru','en','de','nl','uk']) {
+  for (const lang of ['ru','en','de','nl','uk','es','fr','pt']) {
     const builder = await get('/' + lang + '/widget/?city=701404');
     assert.equal(builder.status,200);
     const html = await builder.text();
-    assert.equal((html.match(/hreflang=/g) || []).length,lang==='uk'?0:5);
+    assert.equal((html.match(/hreflang=/g) || []).length,['ru','en','de','nl'].includes(lang)?5:0);
     assert.match(html, /id="widget-code"/);
     const frame = await get('/embed/weather/701404/' + lang + '/dark/compact/');
     assert.equal(frame.status,200);

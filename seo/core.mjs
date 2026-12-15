@@ -1,6 +1,6 @@
-const LANGS = ['ru', 'en', 'de', 'nl', 'uk'];
+const LANGS = ['ru', 'en', 'de', 'nl', 'uk', 'es', 'fr', 'pt'];
 // The installed IndexNow helper accepts only the four established sitemap locales.
-const INDEX_LANGS = LANGS.filter(lang => lang !== 'uk');
+const INDEX_LANGS = ['ru','en','de','nl'];
 const ORIGIN = 'https://meteofact.ru';
 const MAX_AGE = 2 * 3600000;
 const DAY = 24 * 3600000;
@@ -12,7 +12,7 @@ const slug = name => String(name || '').normalize('NFKD').replace(/[\u0300-\u036
   .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100).replace(/-+$/, '') || 'city';
 const pathFor = (place, lang) => '/' + lang + '/weather/' + slug(place.ascii_name || place.name) + '-' + place.id + '/';
 const parsePath = path => {
-  const match = path.match(/^\/(ru|en|de|nl|uk)\/weather\/(?:[a-z0-9-]{1,100}-)?([1-9][0-9]{0,11})\/?$/);
+  const match = path.match(/^\/(ru|en|de|nl|uk|es|fr|pt)\/weather\/(?:[a-z0-9-]{1,100}-)?([1-9][0-9]{0,11})\/?$/);
   return match && { lang: match[1], id: Number(match[2]) };
 };
 // Use Ukrainian names for common cities; keep catalog spelling for other localities.
@@ -39,28 +39,28 @@ const ukrainianSearch = new Map();
 for(const names of Object.values(ukrainianNames))for(const [ascii,name] of Object.entries(names)){
   const key=normalizeName(name);ukrainianSearch.set(key,[...(ukrainianSearch.get(key)||[]),normalizeName(ascii)]);
 }
-const intentSuffix = / (?:сьогодні|за годинами|погодинно|на тиждень|на 7 днів|на 14 днів|сегодня|завтра|почасово|по часам|на (?:(?:эту|следующую) неделю|неделю|7 дней|14 дней|2 недели)|today|tomorrow|hourly|now|(?:this|next) week|(?:(?:for the |the )?next )?(?:7|14)(?: days| day forecast)|heute und morgen|heute|morgen|nächste woche|stündlich|(?:7|14) tage|vandaag|per uur|(?:de )?komende week|volgende week|(?:7|14) dagen|weather forecast|weather|wetter|weer|погода)$/u;
+const intentSuffix = / (?:сьогодні|за годинами|погодинно|на тиждень|на 7 днів|на 14 днів|сегодня|завтра|почасово|по часам|на (?:(?:эту|следующую) неделю|неделю|7 дней|14 дней|2 недели)|today|tomorrow|hourly|now|(?:this|next) week|(?:(?:for the |the )?next )?(?:7|14)(?: days| day forecast)|heute und morgen|heute|morgen|nächste woche|stündlich|(?:7|14) tage|vandaag|per uur|(?:de )?komende week|volgende week|(?:7|14) dagen|weather forecast|weather|wetter|weer|погода|hoy|mañana|por horas|(?:7|14) días|esta semana|aujourd hui|demain|par heure|(?:7|14) jours|cette semaine|hoje|amanhã|por hora|(?:7|14) dias|esta semana)$/u;
 function searchTerms(input) {
   const full = normalizeName(input);
-  let city = full.replace(/^(?:(?:почасовая |погодинна )?погода|прогноз погоды|прогноз погоди|температура)(?: в| во| у)? |^(?:(?:hourly )?weather(?: forecast)?(?: in| for)?|wetter(?: in| für)?|(?:het )?weer(?: in| voor)?) /u, '');
+  let city = full.replace(/^(?:(?:почасовая |погодинна )?погода|прогноз погоды|прогноз погоди|температура)(?: в| во| у)? |^(?:(?:hourly )?weather(?: forecast)?(?: in| for)?|wetter(?: in| für)?|(?:het )?weer(?: in| voor)?|(?:el )?tiempo(?: en)?|pronóstico(?: del tiempo)?(?: en| para)?|météo(?: à| en| pour)?|(?:o )?tempo(?: em)?|previsão(?: do tempo)?(?: em| para)?) /u, '');
   while (intentSuffix.test(city)) city = city.replace(intentSuffix, '');
   return [...new Set([nominative.get(city), city, ...(ukrainianSearch.get(city)||[]), full].filter(s => s?.length >= 2))];
 }
 const regions = Object.fromEntries(LANGS.map(lang => [lang, new Intl.DisplayNames(lang, { type: 'region' })]));
 const countryName = (country, lang) => /^[A-Z]{2}$/.test(country) ? regions[lang].of(country) : '';
 const directoryLabel = {
-  ru: 'Прогнозы по странам', en: 'Forecasts by country', de: 'Wetter nach Land', nl: 'Weer per land', uk: 'Прогнози за країнами',
+  ru: 'Прогнозы по странам', en: 'Forecasts by country', de: 'Wetter nach Land', nl: 'Weer per land', uk: 'Прогнози за країнами', es:'Pronósticos por país',fr:'Prévisions par pays',pt:'Previsões por país',
 };
 function metadata(p, l) {
   const n = nameFor(p, l);
   const where = [p.region, countryName(p.country, l)].filter(Boolean).join(', ');
   const heading = {
     ru: locative.has(n) ? 'Погода в ' + locative.get(n) : 'Погода: ' + n,
-    en: 'Weather in ' + n, de: 'Wetter in ' + n, nl: 'Weer in ' + n, uk: 'Погода: ' + n,
+    en: 'Weather in ' + n, de: 'Wetter in ' + n, nl: 'Weer in ' + n, uk: 'Погода: ' + n, es:'Tiempo en ' + n, fr:'Météo à ' + n, pt:'Tempo em ' + n,
   }[l];
   const period = {
     ru: 'сегодня, завтра и на 14 дней', en: 'today, tomorrow and 14 days',
-    de: 'heute, morgen und 14 Tage', nl: 'vandaag, morgen en 14 dagen', uk: 'сьогодні, завтра та на 14 днів',
+    de: 'heute, morgen und 14 Tage', nl: 'vandaag, morgen en 14 dagen', uk: 'сьогодні, завтра та на 14 днів', es:'hoy, mañana y 14 días',fr:'aujourd’hui, demain et 14 jours',pt:'hoje, amanhã e 14 dias',
   }[l];
   const description = {
     ru: 'Погода по часам, на неделю и 14 дней. Температура, вероятность осадков, ветер и влажность.',
@@ -68,6 +68,9 @@ function metadata(p, l) {
     de: 'Wetter pro Stunde, für 7 und 14 Tage. Temperatur, Regenwahrscheinlichkeit, Wind und Luftfeuchtigkeit.',
     nl: 'Weer per uur, voor een week en 14 dagen. Temperatuur, neerslagkans, wind en luchtvochtigheid.',
     uk: 'Погода за годинами, на тиждень і 14 днів. Температура, ймовірність опадів, вітер і вологість.',
+    es:'Pronóstico por horas, semanal y de 14 días. Temperatura, probabilidad de precipitación, viento y humedad.',
+    fr:'Prévisions horaires, à 7 et 14 jours. Température, probabilité de précipitations, vent et humidité.',
+    pt:'Previsão horária, semanal e para 14 dias. Temperatura, probabilidade de precipitação, vento e humidade.',
   }[l];
   return {
     heading, where, title: heading + (where ? ' (' + where + ')' : '') + ' — ' + period + ' | Meteofact',
@@ -113,6 +116,9 @@ const pageLabels = {
   de: ['Gefühlt', 'Aktualisiert', 'Heute', 'Morgen', 'Luftfeuchtigkeit', 'Wind', 'm/s', '14-Tage-Prognose', 'Weitere Orte im Land'],
   nl: ['Gevoelstemperatuur', 'Bijgewerkt', 'Vandaag', 'Morgen', 'Luchtvochtigheid', 'Wind', 'm/s', '14-daagse verwachting', 'Andere plaatsen in dit land'],
   uk: ['Відчувається', 'Оновлено', 'Сьогодні', 'Завтра', 'Вологість', 'Вітер', 'м/с', 'Прогноз на 14 днів', 'Інші міста країни'],
+  es:['Sensación térmica','Actualizado','Hoy','Mañana','Humedad','Viento','m/s','Pronóstico de 14 días','Otras ciudades del país'],
+  fr:['Ressenti','Mis à jour','Aujourd’hui','Demain','Humidité','Vent','m/s','Prévisions à 14 jours','Autres villes du pays'],
+  pt:['Sensação térmica','Atualizado','Hoje','Amanhã','Humidade','Vento','m/s','Previsão para 14 dias','Outras cidades do país'],
 };
 function brandHome(template) {
   const identity = {
@@ -142,7 +148,7 @@ function renderPage(templates, p, l, c, eligible, related = []) {
   patch(/<link rel="canonical" href="[^"]*">/, '<link rel="canonical" href="' + E(m.canonical) + '">');
   const alternatives = INDEX_LANGS.map(lang => '<link rel="alternate" hreflang="' + lang + '" href="' + E(m.alternates[lang]) + '">')
     .join('') + '<link rel="alternate" hreflang="x-default" href="' + E(m.alternates.en) + '">';
-  for (const [k,v] of Object.entries({url:m.canonical,title:m.title,description:m.description,locale:{ru:'ru_RU',en:'en_GB',de:'de_DE',nl:'nl_NL',uk:'uk_UA'}[l]})) {
+  for (const [k,v] of Object.entries({url:m.canonical,title:m.title,description:m.description,locale:{ru:'ru_RU',en:'en_GB',de:'de_DE',nl:'nl_NL',uk:'uk_UA',es:'es_ES',fr:'fr_FR',pt:'pt_PT'}[l]})) {
     patch(new RegExp('<meta property="og:'+k+'" content="[^"]*">'), '<meta property="og:'+k+'" content="'+E(v)+'">');
   }
   const boot = {
@@ -163,7 +169,7 @@ function renderPage(templates, p, l, c, eligible, related = []) {
       links + '<li><a href="/' + l + '/places/' + p.country.toLowerCase() + '/">' + E(country) + '</a></li></ul></details>');
   }
   if (!c) {
-    const unavailable = {ru:'Прогноз недоступен',en:'Forecast unavailable',de:'Vorhersage nicht verfügbar',nl:'Verwachting niet beschikbaar',uk:'Прогноз недоступний'};
+    const unavailable = {ru:'Прогноз недоступен',en:'Forecast unavailable',de:'Vorhersage nicht verfügbar',nl:'Verwachting niet beschikbaar',uk:'Прогноз недоступний',es:'Pronóstico no disponible',fr:'Prévisions indisponibles',pt:'Previsão indisponível'};
     patch(/<div id="skeleton" class="skeleton">[^<]*<\/div>/,
       '<div id="skeleton" class="skeleton">' + E(unavailable[l]) + '</div>');
     return h;

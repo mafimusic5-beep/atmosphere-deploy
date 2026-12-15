@@ -4,6 +4,30 @@ export const widgetSizes = {
   compact:{ width:300, height:172 }, standard:{ width:420, height:212 }, wide:{ width:620, height:212 },
 };
 const copy = {
+  es:{
+    title:'Widget gratuito del tiempo para tu sitio web',description:'Muestra el tiempo actual y el pronóstico de tu ciudad. Elige idioma, tamaño y tema, y copia el código HTML.',
+    terms:'Gratis para sitios no comerciales. Mantén visible la atribución de los datos.',
+    city:'Ciudad',search:'Escribe el nombre de una ciudad',language:'Idioma',size:'Tamaño',compact:'Compacto',standard:'Estándar',wide:'Ancho',
+    theme:'Tema',light:'Claro',dark:'Oscuro',preview:'Vista previa',html:'Código HTML',copy:'Copiar código',copied:'Código copiado',
+    fallback:'Código seleccionado para copiar',select:'Selecciona una ciudad de la lista',none:'Ciudad no encontrada',error:'Búsqueda temporalmente no disponible',
+    today:'Hoy',tomorrow:'Mañana',wind:'Viento',speed:'m/s',unavailable:'Pronóstico temporalmente no disponible. Recarga la página más tarde.',
+  },
+  fr:{
+    title:'Widget météo gratuit pour votre site',description:'Affichez la météo actuelle et les prévisions de votre ville. Choisissez la langue, la taille et le thème, puis copiez le code HTML.',
+    terms:'Gratuit pour les sites non commerciaux. Conservez la mention de la source des données.',
+    city:'Ville',search:'Saisissez le nom d’une ville',language:'Langue',size:'Taille',compact:'Compact',standard:'Standard',wide:'Large',
+    theme:'Thème',light:'Clair',dark:'Sombre',preview:'Aperçu',html:'Code HTML',copy:'Copier le code',copied:'Code copié',
+    fallback:'Code sélectionné pour la copie',select:'Sélectionnez une ville dans la liste',none:'Ville introuvable',error:'Recherche temporairement indisponible',
+    today:'Aujourd’hui',tomorrow:'Demain',wind:'Vent',speed:'m/s',unavailable:'Prévisions temporairement indisponibles. Rechargez la page plus tard.',
+  },
+  pt:{
+    title:'Widget meteorológico gratuito para o seu site',description:'Apresente o tempo atual e a previsão da sua cidade. Escolha o idioma, o tamanho e o tema e copie o código HTML.',
+    terms:'Gratuito para sites não comerciais. Mantenha visível a atribuição da fonte.',
+    city:'Cidade',search:'Introduza o nome da cidade',language:'Idioma',size:'Tamanho',compact:'Compacto',standard:'Padrão',wide:'Largo',
+    theme:'Tema',light:'Claro',dark:'Escuro',preview:'Pré-visualização',html:'Código HTML',copy:'Copiar código',copied:'Código copiado',
+    fallback:'Código selecionado para copiar',select:'Selecione uma cidade da lista',none:'Cidade não encontrada',error:'Pesquisa temporariamente indisponível',
+    today:'Hoje',tomorrow:'Amanhã',wind:'Vento',speed:'m/s',unavailable:'Previsão temporariamente indisponível. Recarregue a página mais tarde.',
+  },
   uk:{
     title:'Безкоштовний віджет погоди для сайту', description:'Покажіть поточну погоду та прогноз для свого міста. Виберіть мову, розмір і тему, а потім скопіюйте HTML-код.',
     terms:'Безкоштовно для некомерційних сайтів. Зберігайте зазначення джерела прогнозу.',
@@ -45,15 +69,15 @@ const copy = {
     today:'Vandaag', tomorrow:'Morgen', wind:'Wind', speed:'m/s', unavailable:'Verwachting tijdelijk niet beschikbaar. Vernieuw de pagina later.',
   },
 };
-export const languageNames = { ru:'Русский', en:'English', de:'Deutsch', nl:'Nederlands', uk:'Українська' };
+export const languageNames = { ru:'Русский', en:'English', de:'Deutsch', nl:'Nederlands', uk:'Українська',es:'Español',fr:'Français',pt:'Português' };
 export const builderPath = lang => '/' + lang + '/widget/';
 export const framePath = (id,lang,theme,size) => '/embed/weather/' + id + '/' + lang + '/' + theme + '/' + size + '/';
 export function parseFrame(path) {
-  const match = path.match(/^\/embed\/weather\/([1-9][0-9]{0,11})\/(ru|en|de|nl|uk)\/(light|dark)\/(compact|standard|wide)\/$/);
+  const match = path.match(/^\/embed\/weather\/([1-9][0-9]{0,11})\/(ru|en|de|nl|uk|es|fr|pt)\/(light|dark)\/(compact|standard|wide)\/$/);
   return match && { id:Number(match[1]), lang:match[2], theme:match[3], size:match[4] };
 }
 export const widgetLink = (lang,id = '') => '<a class="footer-credit" id="mfWidget" href="' + builderPath(lang) +
-  (id ? '?city=' + id : '') + '">' + E(({ru:'Виджет погоды',en:'Weather widget',de:'Wetter-Widget',nl:'Weerwidget',uk:'Віджет погоди'})[lang]) + '</a>';
+  (id ? '?city=' + id : '') + '">' + E(({ru:'Виджет погоды',en:'Weather widget',de:'Wetter-Widget',nl:'Weerwidget',uk:'Віджет погоди',es:'Widget del tiempo',fr:'Widget météo',pt:'Widget meteorológico'})[lang]) + '</a>';
 const scriptData = value => JSON.stringify(value).replace(/</g,'\\u003c');
 
 function embedCode(url, size, title) {
@@ -128,6 +152,9 @@ const dateFormats = Object.fromEntries(LANGS.map(lang=>[lang,new Intl.DateTimeFo
 const windFormats = Object.fromEntries(LANGS.map(lang=>[lang,new Intl.NumberFormat(lang,{maximumFractionDigits:1})]));
 const temp = value => Number.isFinite(value) ? Math.round(value) + '°' : '—';
 const conditions = {
+  es:['Despejado','Nuboso','Niebla','Llovizna','Lluvia','Nieve','Tormentas'],
+  fr:['Dégagé','Nuageux','Brouillard','Bruine','Pluie','Neige','Orages'],
+  pt:['Céu limpo','Nublado','Nevoeiro','Chuvisco','Chuva','Neve','Trovoadas'],
   uk:['Ясно','Хмарно','Туман','Мряка','Дощ','Сніг','Гроза'],
   ru:['Ясно','Облачно','Туман','Морось','Дождь','Снег','Гроза'],
   en:['Clear','Cloudy','Fog','Drizzle','Rain','Snow','Thunderstorms'],
