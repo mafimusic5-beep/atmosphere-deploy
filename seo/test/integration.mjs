@@ -204,6 +204,15 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.match(body, /rel="nofollow noopener noreferrer"/);
     assert.doesNotMatch(body, /<script/);
   }
+  assert.match(shell, /id="mfWidgetPromo"/);
+  const custom = await get('/embed/weather/701404/en/blue/extended/f/square/');
+  assert.equal(custom.status,200);
+  const customBody = await custom.text();
+  assert.match(customBody,/class="blue extended square"/);
+  assert.match(customBody,/class="now">68°/);
+  assert.match(customBody,/class="weather-icon"/);
+  assert.match(customBody,/Full forecast/);
+  assert.equal((await get('/embed/weather/701404/en/blue/extended/x/square/')).status,404);
   assert.equal(countCalls(),1,'embedded widgets reuse site forecasts');
   assert.equal((await get('/embed/weather/3/en/light/wide/', {method:'HEAD'})).status,503);
   assert.equal(countCalls(),1,'HEAD cannot trigger a forecast fetch');
