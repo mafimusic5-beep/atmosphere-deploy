@@ -113,7 +113,7 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.equal(assigned,'/'+expected+'/weather/701404/');
   }
   for(const [country,browser,hash,expected,temporary] of [
-    ['RU','en-US','','ru'],['BY','en-US','','ru'],['KZ','en-US','','ru'],['KG','en-US','','ru'],
+    ['RU','en-US','','ru'],['BY','en-US','','ru'],['KZ','en-US','','ru'],['KG','en-US','','ru'],['UA','en-US','','ru'],
     ['US','ru-RU','','en'],['NL','ru-RU','','en'],['DE','de-DE','','en'],['FR','ru-RU','','en'],
     ['US','ru-RU','#mf-lang=ru','en'],['RU','en-US','#mf-once-lang=nl','ru','nl'],
     ['','ru-RU','','ru'],['XX','en-US','','en']
