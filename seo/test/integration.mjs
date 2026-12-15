@@ -78,28 +78,47 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   assert.ok(languageScript.includes('async function mfDetectLanguage()'));
   const storage = entries => {
     const data = new Map(Object.entries(entries));
-    return {getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+    return {getItem:k=>data.get(k)||null,setItem:()=>{throw Error('Language must not be persisted')},removeItem:k=>data.delete(k)};
   };
-  async function checkLanguage(country, browser, manual, expected) {
-    const localStorage=storage({'meteofact.autoLanguage.v2':'ru',...(manual?{'meteofact.language':manual}:{})});
-    const sessionStorage=storage({'meteofact.country':'RU'});
-    let calls=0;
-    const context=createContext({window:{localStorage,sessionStorage},location:{hash:''},navigator:{languages:[browser]},
+  async function checkLanguage(country,browser,hash,expected,temporary='') {
+    const localStorage=storage({'meteofact.language':'ru','meteofact.autoLanguage':'ru','meteofact.autoLanguage.v2':'ru','atmosphere.place':'keep'});
+    const sessionStorage=storage({'meteofact.country':'RU','meteofact.language':'nl'});
+    let calls=0,reloads=0,assigned='';
+    const location={hash,pathname:'/',search:'?test=1',reload:()=>{reloads++},assign:value=>{assigned=value}};
+    const history={replaceState:(_a,_b,url)=>{location.hash=new URL(url,'https://meteofact.ru').hash}};
+    const context=createContext({window:{localStorage,sessionStorage},location,history,navigator:{languages:[browser]},
       AbortController,setTimeout,clearTimeout,fetch:async(url,options)=>{
         calls++;assert.equal(url,'/cdn-cgi/trace');assert.equal(options.cache,'no-store');
         return {ok:!!country,text:async()=> 'loc='+country+'\n'};
       }});
     runInContext(languageScript,context);
     assert.equal(await runInContext('mfDetectLanguage()',context),expected);
-    assert.equal(calls,manual?0:1);
-    if(!manual)assert.equal(localStorage.getItem('meteofact.autoLanguage.v2'),null);
+    assert.equal(calls,1);
+    assert.equal(runInContext('mfTemporaryLanguage',context),temporary);
+    assert.equal(location.hash,'');
+    for(const store of [localStorage,sessionStorage])for(const key of ['meteofact.language','meteofact.autoLanguage','meteofact.autoLanguage.v2','meteofact.country'])assert.equal(store.getItem(key),null);
+    assert.equal(localStorage.getItem('atmosphere.place'),'keep');
+    await runInContext("mfSetLanguage('de')",context);
+    assert.equal(location.hash,'#mf-once-lang=de');
+    assert.equal(reloads,1);
+    assert.equal(runInContext('mfConsumeLanguage()',context),'de');
+    assert.equal(runInContext('mfConsumeLanguage()',context),'');
+    await runInContext("mfSetLanguage('auto')",context);
+    assert.equal(location.hash,'');
+    assert.equal(reloads,2);
+    context.window.mfPage={links:{nl:'/nl/weather/701404/',[expected]:'/'+expected+'/weather/701404/'}};
+    await runInContext("mfSetLanguage('nl')",context);
+    assert.equal(assigned,'/nl/weather/701404/');
+    await runInContext("mfSetLanguage('auto')",context);
+    assert.equal(assigned,'/'+expected+'/weather/701404/');
   }
-  for(const [country,browser,manual,expected] of [
+  for(const [country,browser,hash,expected,temporary] of [
     ['RU','en-US','','ru'],['BY','en-US','','ru'],['KZ','en-US','','ru'],['KG','en-US','','ru'],
     ['US','ru-RU','','en'],['NL','ru-RU','','en'],['DE','de-DE','','en'],['FR','ru-RU','','en'],
-    ['RU','ru-RU','en','en'],['US','en-US','ru','ru'],['NL','en-US','nl','nl'],
+    ['US','ru-RU','#mf-lang=ru','en'],['RU','en-US','#mf-once-lang=nl','ru','nl'],
     ['','ru-RU','','ru'],['XX','en-US','','en']
-  ]) await checkLanguage(country,browser,manual,expected);
+  ]) await checkLanguage(country,browser,hash,expected,temporary);
+  assert.match(shell,/Язык и страна для его выбора не сохраняются в локальном или сеансовом хранилище/);
   assert.doesNotMatch(shell,/<h2[^>]*>Подробнее о погоде<\/h2>/);
   assert.match(shell,/id="metricTitle"/);
   const website = JSON.parse(shell.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
