@@ -208,7 +208,7 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.match(body, /rel="nofollow noopener noreferrer"/);
     assert.doesNotMatch(body, /<script/);
   }
-  assert.match(shell, /id="mfWidgetPromo"/);
+  assert.doesNotMatch(shell, /id="mfWidgetPromo"/);
   const custom = await get('/embed/weather/701404/en/blue/extended/f/square/');
   assert.equal(custom.status,200);
   const customBody = await custom.text();
@@ -386,9 +386,10 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   const city=await page.text();
   for(const html of [city,shell]) {
     assert.deepEqual([...html.matchAll(/\/app\.js\?v=[a-zA-Z0-9_-]+/g)].map(m=>m[0]),[assetPath,assetPath]);
-    const promoStart=html.indexOf('id="mfWidgetPromo"'),headerStart=html.indexOf('<div class="plain-brand">'),weatherStart=html.indexOf('id="weatherBody"');
-    assert.ok(promoStart>=0 && promoStart<headerStart && headerStart<weatherStart,'widget navigation is above the header, never inside the weather forecast');
-    assert.equal((html.match(/id="mfWidgetPromo"/g)||[]).length,1,'one widget navigation link');
+    assert.doesNotMatch(html,/id="mfWidgetPromo"|mf-widget-promo/);
+    const footer=html.match(/<footer\b[\s\S]*?<\/footer>/)?.[0];
+    assert.match(footer,/id="mfWidget" href="\/ru\/widget\/(?:\?city=701404)?">Виджеты погоды<\/a>/);
+    assert.equal((html.match(/id="mfWidget"/g)||[]).length,1,'one widget link, confined to footer');
     assert.match(html,/id="periodControls"/);
     assert.match(html,/data-day-offset="0"/);
     assert.match(html,/data-day-offset="1"/);

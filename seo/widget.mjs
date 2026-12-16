@@ -79,8 +79,7 @@ export function parseFrame(path) {
   return match && { id:Number(match[1]), lang:match[2], theme:match[3], size:match[4], unit:match[5] || 'c', shape:match[6] || 'round' };
 }
 export const widgetLink = (lang,id = '') => '<a class="footer-credit" id="mfWidget" href="' + builderPath(lang) +
-  (id ? '?city=' + id : '') + '">' + E(({ru:'Виджет погоды',en:'Weather widget',de:'Wetter-Widget',nl:'Weerwidget',uk:'Віджет погоди',es:'Widget del tiempo',fr:'Widget météo',pt:'Widget meteorológico'})[lang]) + '</a>';
-export function widgetPromo(lang,id='') {const x=studio[lang];return '<a class="mf-widget-promo" id="mfWidgetPromo" href="'+builderPath(lang)+(id?'?city='+id:'')+'" data-labels="'+E(JSON.stringify(studio))+'"><strong>'+E(x[0])+'</strong><span class="mf-widget-action">'+E(x[2])+' →</span></a>';}
+  (id ? '?city=' + id : '') + '">' + E(({ru:'Виджеты погоды',en:'Weather widgets',de:'Wetter-Widgets',nl:'Weerwidgets',uk:'Віджети погоди',es:'Widgets del tiempo',fr:'Widgets météo',pt:'Widgets meteorológicos'})[lang]) + '</a>';
 const scriptData = value => JSON.stringify(value).replace(/</g,'\\u003c');
 
 function embedCode(url, size, title) {
