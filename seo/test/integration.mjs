@@ -397,6 +397,9 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.ok(html.indexOf('id="periodControls"')<html.indexOf('id="current"'));
     for(const n of [7,14,30])assert.match(html,new RegExp('<option value="'+n+'"'));
     assert.match(html,/id="periodSelect"/);
+    const periodPicker=html.indexOf('id="periodSelect"'),forecastDays=html.indexOf('id="forecastDays"'),dailyList=html.indexOf('id="days"');
+    assert.ok(forecastDays<periodPicker && periodPicker<dailyList,'period selection belongs in the daily forecast header');
+    assert.equal((html.match(/id="periodSelect"/g)||[]).length,1);
     assert.match(html,/<option value="46">46 дней<\/option>/);
     assert.doesNotMatch(html,/href="[^"]+\/\d+-days\//);
   }

@@ -170,7 +170,7 @@ function choosePeriod(value){
  period=n;rememberPeriod(n);
  if(!data)return;
  renderDays();void maybeExtended(true);
- $('forecastDays')?.scrollIntoView({block:'start',behavior:mfMotionPreference.matches?'instant':'smooth'});
+
 }
 function periodControls(rows){
  // A previously loaded page may still have the older forecast markup.
@@ -183,6 +183,7 @@ function periodControls(rows){
   dropdown.dataset.localized='true';
  }
  dropdown.value=String(period);
+ if($('periodPicker'))$('periodPicker').hidden=false;
  document.querySelectorAll('#periodControls [data-day-offset]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.dayOffset)===selected)));
  $('periodSelect').dataset.custom=String(![7,14,30].includes(period));
  document.querySelectorAll('#periodControls [data-days]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.days)===period)));
