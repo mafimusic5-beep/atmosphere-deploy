@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { setInterval } from 'node:timers';
 import {
-  LANGS, INDEX_LANGS, ORIGIN, E, parsePath, pathFor, nameFor, brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, parsePeriodPage, periodPagePaths,
+  LANGS, INDEX_LANGS, ORIGIN, E, parsePath, pathFor, nameFor, brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, parsePeriodPage, periodPagePaths, periodLandingPaths, renderPeriodLanding,
   searchTerms, searchDays, searchDayOffset, countryName, directoryLabel, directoryLink,
 } from './core.mjs';
 import { parsePeriod, periodRows } from './periods.mjs';
@@ -182,7 +182,16 @@ const server = createServer(async (req, res) => {
       const canonical = path === '/index.html' ? '/' : path;
       return send(req,res,301,TXT,'Moved',{Location:ORIGIN + canonical + url.search});
     }
-    if (path === '/') return send(req, res, 200, HTML, homePage());
+    if (path === '/') {
+      const link='<a class="footer-credit" href="/ru/weather/tomorrow/">Погода на завтра</a>';
+      return send(req, res, 200, HTML, homePage().replace(directoryLink('ru'),link+directoryLink('ru')));
+    }
+    const landing=path.match(/^\/ru\/weather\/(tomorrow|day-after-tomorrow|7-days|14-days|30-days)(\/?)$/);
+    if(landing){
+      if(!landing[2])return send(req,res,301,TXT,'Moved',{Location:path+'/'+url.search});
+      const ids=[...new Set([524901,498817,701404,...cache.popular(indexLimit,6).map(p=>p.id)])];
+      return send(req,res,200,HTML,renderPeriodLanding(home,landing[1],ids.map(getPlace).filter(Boolean).slice(0,6)));
+    }
     if (path === '/index.html') return send(req,res,301,TXT,'Moved',{Location:'/' + url.search});
     if (/^\/(?:ru|en|de|nl|uk|es|fr|pt)\/widget$/.test(path) || path === '/widget') {
       return send(req,res,301,TXT,'Moved',{Location:path + '/' + url.search});
@@ -201,7 +210,7 @@ const server = createServer(async (req, res) => {
     }
     if (path === '/robots.txt') return send(req, res, 200, TXT, 'User-agent: *\nAllow: /\nSitemap: ' + ORIGIN + '/sitemap.xml\n');
     if (path === '/sitemap.xml') return send(req, res, 200, XML, sitemapIndex(cache.shards(indexLimit)));
-    if (path === '/sitemaps/home.xml') return send(req,res,200,XML,sitemap([],undefined,[...INDEX_LANGS.map(builderPath),...initialPeriodCities.flatMap(id=>periodSitemapPaths(getPlace(id)))]));
+    if (path === '/sitemaps/home.xml') return send(req,res,200,XML,sitemap([],undefined,[...INDEX_LANGS.map(builderPath),...periodLandingPaths,...initialPeriodCities.flatMap(id=>periodSitemapPaths(getPlace(id)))]));
     const map = path.match(/^\/sitemaps\/(ru|en|de|nl|uk|es|fr|pt)-([1-9]\d{0,3})\.xml$/);
     if (map && INDEX_LANGS.includes(map[1])) {
       const rows = getPlaces(cache.shard(Number(map[2]), indexLimit));

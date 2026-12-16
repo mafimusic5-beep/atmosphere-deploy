@@ -143,6 +143,23 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     ['wetter cochem morgen stündlich','cochem'],['weer zutphen morgen per uur','zutphen']]) {
     assert.equal(searchTerms(q)[0],city);
   }
+  const genericPeriods=['tomorrow','day-after-tomorrow','7-days','14-days','30-days'];
+  const homeMap=await (await get('/sitemaps/home.xml')).text();
+  assert.ok(shell.includes('href="/ru/weather/tomorrow/"'));
+  for(const key of genericPeriods){
+    const path='/ru/weather/'+key+'/';
+    const response=await get(path,{redirect:'manual'});
+    const html=await response.text();
+    assert.equal(response.status,200,path);
+    assert.ok(html.includes('rel="canonical" href="https://meteofact.ru'+path+'"'),path);
+    assert.equal((html.match(/<h1\b/g)||[]).length,1,path);
+    assert.ok(html.includes('id="localPeriodLocation" hidden'),path);
+    assert.ok(html.includes('id="localPeriodSearch" hidden'),path);
+    assert.ok(html.includes('href="/ru/weather/melitopol-701404/'+key+'/"'),path);
+    assert.ok(homeMap.includes('https://meteofact.ru'+path),path);
+    assert.ok(html.includes('window.mfLocalPeriod={"slug":"'+key+'"'),path);
+  }
+  assert.equal((await get('/ru/weather/tomorrow',{redirect:'manual'})).headers.get('location'),'/ru/weather/tomorrow/');
   const assetPath = shell.match(/href="(\/app\.js\?v=[a-f0-9]{16})"/)[1];
   // The actual dynamic loader must use exactly the same content hash as preload.
   assert.deepEqual([...shell.matchAll(/\/app\.js\?v=[a-zA-Z0-9_-]+/g)].map(m=>m[0]),[assetPath,assetPath]);
