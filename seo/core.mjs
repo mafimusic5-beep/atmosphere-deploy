@@ -61,18 +61,18 @@ function metadata(p, l) {
     en: 'Weather in ' + n, de: 'Wetter in ' + n, nl: 'Weer in ' + n, uk: 'Погода: ' + n, es:'Tiempo en ' + n, fr:'Météo à ' + n, pt:'Tempo em ' + n,
   }[l];
   const period = {
-    ru: 'сегодня, завтра и на 14 дней', en: 'today, tomorrow and 14 days',
-    de: 'heute, morgen und 14 Tage', nl: 'vandaag, morgen en 14 dagen', uk: 'сьогодні, завтра та на 14 днів', es:'hoy, mañana y 14 días',fr:'aujourd’hui, demain et 14 jours',pt:'hoje, amanhã e 14 dias',
+    ru: 'сегодня, завтра, на 7, 14 и 30 дней', en: 'today, tomorrow, 7, 14 and 30 days',
+    de: 'heute, morgen, 7, 14 und 30 Tage', nl: 'vandaag, morgen, 7, 14 en 30 dagen', uk: 'сьогодні, завтра, на 7, 14 і 30 днів', es:'hoy, mañana, 7, 14 y 30 días',fr:'aujourd’hui, demain, 7, 14 et 30 jours',pt:'hoje, amanhã, 7, 14 e 30 dias',
   }[l];
   const description = {
-    ru: 'Погода по часам, на неделю и 14 дней. Температура, вероятность осадков, ветер и влажность.',
-    en: 'Hourly, weekly and 14-day weather with temperatures, chance of rain, wind and humidity.',
-    de: 'Wetter pro Stunde, für 7 und 14 Tage. Temperatur, Regenwahrscheinlichkeit, Wind und Luftfeuchtigkeit.',
-    nl: 'Weer per uur, voor een week en 14 dagen. Temperatuur, neerslagkans, wind en luchtvochtigheid.',
-    uk: 'Погода за годинами, на тиждень і 14 днів. Температура, ймовірність опадів, вітер і вологість.',
-    es:'Pronóstico por horas, semanal y de 14 días. Temperatura, probabilidad de precipitación, viento y humedad.',
-    fr:'Prévisions horaires, à 7 et 14 jours. Température, probabilité de précipitations, vent et humidité.',
-    pt:'Previsão horária, semanal e para 14 dias. Temperatura, probabilidade de precipitação, vento e humidade.',
+    ru: 'Погода по часам, на неделю, 14 и 30 дней. Долгосрочный прогноз ориентировочный. Температура, вероятность осадков, ветер и влажность.',
+    en: 'Hourly, weekly, 14-day and approximate 30-day weather with temperatures, chance of rain, wind and humidity.',
+    de: 'Wetter pro Stunde, für 7 und 14 Tage und eine ungefähre 30-Tage-Prognose. Temperatur, Regenwahrscheinlichkeit, Wind und Luftfeuchtigkeit.',
+    nl: 'Weer per uur, voor een week en 14 dagen, met een indicatie voor 30 dagen. Temperatuur, neerslagkans, wind en luchtvochtigheid.',
+    uk: 'Погода за годинами, на тиждень, 14 днів та орієнтовно на 30 днів. Температура, ймовірність опадів, вітер і вологість.',
+    es:'Pronóstico por horas, semanal, de 14 días y aproximado de 30 días. Temperatura, probabilidad de precipitación, viento y humedad.',
+    fr:'Prévisions horaires, à 7 et 14 jours et tendance à 30 jours. Température, probabilité de précipitations, vent et humidité.',
+    pt:'Previsão horária, semanal, para 14 dias e tendência a 30 dias. Temperatura, probabilidade de precipitação, vento e humidade.',
   }[l];
   return {
     heading, where, title: heading + (where ? ' (' + where + ')' : '') + ' — ' + period + ' | Meteofact',

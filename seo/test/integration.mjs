@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { createContext, runInContext } from 'node:vm';
 import { DatabaseSync } from 'node:sqlite';
-import { mergeDemand } from '../ops/period-demand.mjs';
-import { periodRows, demandMap, indexPeriods, seasonalExpiry, seasonalURL } from '../periods.mjs';
+import { periodRows, seasonalExpiry, seasonalURL } from '../periods.mjs';
 import { searchTerms, searchDays } from '../core.mjs';
 import { nextCohort } from '../quota.mjs';
 import { openCache } from '../forecast-cache.mjs';
@@ -376,52 +375,62 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.equal(searchDays(q),days,q);
     const results=(await (await get('/api/places?'+new URLSearchParams({q,lang}))).json()).results;
     assert.equal(results[0].id,701404,q);
-    assert.equal(results[0].href,'/'+lang+'/weather/melitopol-701404/'+days+'-days/');
+    assert.equal(results[0].href,'/'+lang+'/weather/melitopol-701404/');
+    assert.equal(results[0].days,days);
   }
-  const shortPage=await get(base+'7-days/');
-  assert.equal(shortPage.status,200);
-  assert.equal(shortPage.headers.get('x-robots-tag'),null);
-  const seven=await shortPage.text();
-  assert.match(seven,/<h1>Погода в Мелитополе на 7 дней<\/h1>/);
-  assert.equal((seven.match(/<time datetime=/g)||[]).length,7);
-  assert.match(seven,/hreflang="en" href="https:\/\/meteofact.ru\/en\/weather\/melitopol-701404\/7-days\//);
-  assert.match(await (await get(base)).text(),/href="\/ru\/weather\/melitopol-701404\/30-days\//);
-  assert.equal((await get(base+'14-days/',{redirect:'manual'})).headers.get('location'),base);
-  assert.equal((await get(base+'forecast/?days=26',{redirect:'manual'})).headers.get('location'),base+'26-days/');
+  const page=await get(base);
+  assert.equal(page.status,200);
+  const city=await page.text();
+  for(const html of [city,shell]) {
+    assert.match(html,/id="periodControls"/);
+    assert.match(html,/data-days="7"/);
+    assert.match(html,/data-days="14"/);
+    assert.match(html,/data-days="30"/);
+    assert.match(html,/id="periodSelect"/);
+    assert.match(html,/<option value="46">46<\/option>/);
+    assert.doesNotMatch(html,/href="[^"]+\/\d+-days\//);
+  }
+  assert.match(city,/<title>Погода в Мелитополе.*30 дней/);
+  assert.match(city,/rel="canonical" href="https:\/\/meteofact.ru\/ru\/weather\/melitopol-701404\/"/);
+  for(const path of ['7-days/','14-days/','26-days/','30-days/','46-days/','forecast/?days=26']){
+    const redirect=await get(base+path,{redirect:'manual'});
+    assert.equal(redirect.status,301);
+    assert.equal(redirect.headers.get('location'),base);
+  }
   assert.equal((await get(base+'47-days/')).status,404);
-  assert.equal((await get(base+'forecast/?days=0')).status,404);
   const initialCalls=countCalls();
-  const head=await get(base+'30-days/',{method:'HEAD'});
-  assert.equal(head.status,503);
+  const extended='/api/forecast/extended?id=701404';
+  assert.equal((await get(extended,{method:'HEAD'})).status,503);
   assert.equal(countCalls(),initialCalls,'HEAD does not fetch long forecasts');
-  const pages=await Promise.all([26,30,46].map(days=>get(base+days+'-days/')));
-  for(const [i,response] of pages.entries()) {
-    const days=[26,30,46][i];
-    assert.equal(response.status,200);
-    assert.equal(response.headers.get('x-robots-tag'),days===30||days===26?null:'noindex, follow');
-    const html=await response.text();
-    assert.equal((html.match(/<time datetime=/g)||[]).length,days);
-    assert.equal((html.match(/class="extended"/g)||[]).length,days-14);
-    assert.match(html,/ECMWF EC46/);
-    assert.match(html,/30 mm/);
-    assert.match(html,/20%/);
+  const results=await Promise.all([extended,extended,extended].map(url=>get(url)));
+  for(const result of results){
+    assert.equal(result.status,200);
+    assert.match(result.headers.get('x-robots-tag'),/noindex/);
+    const json=await result.json();
+    assert.equal(json.data.daily.time.length,46);
   }
   assert.equal(countCalls(),initialCalls+1,'all extended horizons share one seasonal request');
-  const periodMap=await (await get('/sitemaps/ru-1.xml')).text();
-  assert.match(periodMap,/melitopol-701404\/7-days\//);
-  assert.match(periodMap,/melitopol-701404\/30-days\//);
-  assert.match(periodMap,/melitopol-701404\/26-days\//);
-  assert.doesNotMatch(periodMap,/melitopol-701404\/27-days\//);
-  assert.equal((await get(base+'27-days/')).headers.get('x-robots-tag'),'noindex, follow');
-  assert.equal((await get('/uk/weather/melitopol-701404/30-days/')).headers.get('x-robots-tag'),'noindex, follow');
-  assert.ok(indexPeriods({id:701404,rank:1},2,demandMap([{id:701404,days:26}])).includes(26));
-  assert.throws(()=>demandMap([{id:701404,days:47}]));
-  assert.deepEqual(mergeDemand([],{rows:[
-    {keys:['https://meteofact.ru'+base,'погода в Мелитополе на 26 дней'],impressions:2},
-    {keys:['https://meteofact.ru'+base,'погода в Мелитополе на 26 дней'],impressions:2},
-    {keys:['https://meteofact.ru'+base,'погода в Мелитополе на 27 дней'],impressions:1},
-    {keys:['https://example.com'+base,'погода в Мелитополе на 29 дней'],impressions:100},
-  ]}),[{id:701404,days:26}]);
+  for(const path of ['/sitemaps/ru-1.xml','/sitemaps/home.xml']){
+    const text=await (await get(path)).text();
+    assert.doesNotMatch(text,/\/\d+-days\//);
+  }
+  assert.equal((await get('/api/forecast/extended?id=99999')).status,404);
+  // Execute the exact browser data selection logic in isolation.
+  const source=await (await get(assetPath)).text();
+  const logic=source.slice(source.indexOf('function periodDisplayRows('),source.indexOf('function resetExtended('));
+  const short=(await (await get('/api/forecast?id=701404')).json()).data.daily;
+  const long=(await (await get(extended)).json()).data.daily;
+  const context=createContext({short,long});
+  runInContext(logic,context);
+  for(const n of [1,7,14,26,30,46]){
+    assert.equal(runInContext('periodDisplayRows(short,long,'+n+').length',context),n);
+  }
+  assert.equal(runInContext('periodDisplayRows(short,null,30).length',context),14);
+  assert.equal(runInContext('periodDisplayRows(short,long,26)[14].long',context),true);
+  assert.equal(runInContext('periodDisplayRows(short,long,26)[13].long',context),false);
+  assert.equal(runInContext('periodDisplayRows(short,long,26)[14].rain',context),30);
+  runInContext('long.time.pop()',context);
+  assert.equal(runInContext('periodDisplayRows(short,long,46).length',context),45);
   const seasonalData=await forecastResponse(seasonalURL({latitude:1,longitude:1}),started).json();
   assert.ok(seasonalExpiry(seasonalData,started)>started);
   seasonalData.daily.temperature_2m_max[29]=null;
@@ -441,7 +450,7 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.equal(longCalls,10,'seasonal requests have independent hourly limits');
     assert.ok(await longCache.get({latitude:1,longitude:10}),'standard forecast remains available');
   } finally { longCache.close(); }
-  console.log('Integration passed: periods, seasonal cache and quota, arbitrary search intents, canonical and sitemap;');
+  console.log('Integration passed: inline period controls, seasonal cache and quota, redirects, canonical and sitemap;');
   console.log('Integration passed: widgets, cache and quota, regional search, SSR, backoff, sitemap and expiry');
 } finally {
   await stop();

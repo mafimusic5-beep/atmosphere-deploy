@@ -94,7 +94,7 @@ const num=(v,d=0)=>Number.isFinite(v)?Number(v.toFixed(d)).toLocaleString(mfLoca
 function date(s,opts){return new Intl.DateTimeFormat(mfLocale(),{...opts,timeZone:'UTC'}).format(new Date(s.slice(0,10)+'T12:00:00Z'))}
 const clock=(s)=>s?.slice(11,16)||'—', cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 function storage(k,v){try{if(arguments.length>1){localStorage.setItem(k,JSON.stringify(v));return}return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}}
-let place=def,data=null,selected=0,expanded=false,mode='temp',details=false,request=0,searchRequest=0,locRequest=0,loadedAt=0,pendingPlace=def,locationHint='',timer,forecastExpires=0;
+let place=def,data=null,selected=0,mode='temp',details=false,request=0,searchRequest=0,locRequest=0,loadedAt=0,pendingPlace=def,locationHint='',timer,forecastExpires=0;
 const key=p=>window.mfSeoEnabled?'atmosphere.forecast.v4.'+[p.latitude,p.longitude].join(','):
  'atmosphere.forecast.v3.'+Number(p.latitude).toFixed(2)+','+Number(p.longitude).toFixed(2);
 const validPlace=p=>p&&typeof p.name==='string'&&Number.isFinite(p.latitude)&&Number.isFinite(p.longitude);
@@ -120,7 +120,64 @@ function mfReveal(el,duration=240,offset=4){
  const anim=el.animate([{opacity:.65,transform:'translateY('+offset+'px)'},{opacity:1,transform:'translateY(0)'}],{duration,easing:'cubic-bezier(.2,.75,.25,1)'});
  mfRunningMotion.set(el,anim);anim.onfinish=()=>{if(mfRunningMotion.get(el)===anim)mfRunningMotion.delete(el)};
 }
-function use(p,d,at,cached=false){const first=!data,change=key(place)!==key(p);place=p;data=d;loadedAt=at;if(change){selected=0;expanded=false;mode='temp'}title();stamp(cached);$('skeleton').hidden=true;$('weatherBody').hidden=false;render();if(first||change){mfReveal($('current'),280,5);mfReveal($('hourSection'),280,3);mfReveal($('days'),260,3)}if(!window.mfPage)storage('atmosphere.place',p)}
+// A period changes only this list; the city URL and detailed hourly forecast stay put.
+function savedPeriod(){try{const n=Number(sessionStorage.getItem('meteofact.period'));return Number.isInteger(n)&&n>=1&&n<=46?n:14}catch{return 14}}
+let period=savedPeriod(),periodToken=0,extendedForecast=null,extendedPending=false,extendedFailed=false;
+function rememberPeriod(value){try{sessionStorage.setItem('meteofact.period',String(value))}catch{}}
+function periodDisplayRows(d,extra,count){
+ const rows=[];
+ for(let i=0;i<count;i++){
+  const day=new Date(Date.parse(d.time[0]+'T00:00:00Z')+i*86400000).toISOString().slice(0,10),long=i>=14;
+  const source=long?extra:d,j=source?.time.indexOf(day)??-1;
+  if(j<0||!Number.isFinite(source.temperature_2m_min[j])||!Number.isFinite(source.temperature_2m_max[j]))break;
+  const rain=long?source.precipitation_sum[j]:source.precipitation_probability_max[j];
+  if(long&&!Number.isFinite(rain))break;
+  rows.push({day,lo:source.temperature_2m_min[j],hi:source.temperature_2m_max[j],rain,long,code:long?null:source.weather_code[j],index:j});
+ }
+ return rows;
+}
+function resetExtended(){++periodToken;extendedForecast=null;extendedPending=false;extendedFailed=false}
+function currentExtended(){return extendedForecast?.expires>Date.now()&&extendedForecast.data.daily.time[0]===data?.daily?.time[0]?extendedForecast.data.daily:null}
+function extendedURL(p){return forecastURL(p).replace('/api/forecast?','/api/forecast/extended?')}
+async function maybeExtended(retry=false){
+ if(!data||period<=14||extendedPending||currentExtended()||(!retry&&extendedFailed))return;
+ if(!window.mfSeoEnabled){extendedFailed=true;renderDays();return}
+ const seq=++periodToken,date=data.daily.time[0],location=key(place);
+ extendedPending=true;extendedFailed=false;renderDays();
+ try{
+  const result=await get(extendedURL(place));
+  if(seq!==periodToken||key(place)!==location||data?.daily?.time[0]!==date)return;
+  if(!result?.data?.daily?.time?.length||result.data.daily.time[0]!==date||!(result.expires>Date.now()))throw Error('Missing extended forecast');
+  extendedForecast=result;
+ }catch{if(seq===periodToken)extendedFailed=true}
+ finally{if(seq===periodToken){extendedPending=false;if(data)renderDays()}}
+}
+function choosePeriod(value){
+ const n=Number(value);if(!Number.isInteger(n)||n<1||n>46)return;
+ period=n;rememberPeriod(n);
+ if(!data)return;
+ if(selected>=Math.min(period,14)){selected=0;renderHours();renderSide()}
+ renderDays();void maybeExtended(true);
+}
+function periodControls(rows){
+ $('periodControls').hidden=false;
+ $('periodSelect').value=String(period);
+ $('periodSelect').dataset.custom=String(![7,14,30].includes(period));
+ document.querySelectorAll('#periodControls [data-days]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.days)===period)));
+ const status=$('periodStatus');let messages=[];
+ if(period>14){
+  if(extendedPending)messages.push(mfT("Загружаем долгосрочный прогноз…"));
+  else if(extendedFailed)messages.push(mfT("Долгосрочный прогноз временно недоступен."));
+  else if(rows.length<period)messages.push(mfT("Доступно {n} из {total} дней.").replace('{n}',rows.length).replace('{total}',period));
+  if(rows.length>14)messages.push(mfT("После 14-го дня прогноз ориентировочный (ECMWF EC46), осадки в мм вместо вероятности."));
+ }
+ status.textContent=messages.join(' ');status.hidden=!messages.length;
+ $('periodRetry').hidden=!(period>14&&extendedFailed);
+}
+$('periodControls').addEventListener('click',e=>{const b=e.target.closest('[data-days]');if(b)choosePeriod(b.dataset.days)});
+$('periodSelect').addEventListener('change',e=>choosePeriod(e.target.value));
+$('periodRetry').addEventListener('click',()=>void maybeExtended(true));
+function use(p,d,at,cached=false){const first=!data,change=key(place)!==key(p);if(change||data?.daily?.time?.[0]!==d.daily.time[0])resetExtended();place=p;data=d;loadedAt=at;if(change){selected=0;mode='temp'}title();stamp(cached);$('skeleton').hidden=true;$('weatherBody').hidden=false;render();if(first||change){mfReveal($('current'),280,5);mfReveal($('hourSection'),280,3);mfReveal($('days'),260,3)}if(!window.mfPage)storage('atmosphere.place',p);void maybeExtended()}
 async function load(p,force=false){if(!validPlace(p))return;pendingPlace=p;const id=++request;notice('');const c=storage(key(p));if(c?.data?.daily?.time?.length&&Number.isFinite(c.at)&&(!window.mfSeoEnabled||c.expires>Date.now())){forecastExpires=c.expires;use(p,c.data,c.at,Date.now()-c.at>900000);if(!force&&Date.now()-c.at<900000){$('main').classList.remove('loading');$('refresh').disabled=false;return}}$('main').classList.add('loading');$('refresh').disabled=true;if(!data){$('skeleton').hidden=false;$('timestamp').textContent=mfT("Загружаем прогноз…")}else $('timestamp').textContent=mfT("Обновляем прогноз…");try{const response=await get(forecastURL(p));if(id!==request)return;const d=window.mfSeoEnabled?response.data:response;if(!d.current||typeof d.current.time!=='string'||!d.hourly?.time?.length||!d.daily?.time?.length)throw Error('missing data');const at=window.mfSeoEnabled?response.at:Date.now();storage(key(p),{data:d,at,expires:response.expires});forecastExpires=response.expires;use(p,d,at);notice('')}catch(e){if(id!==request)return;if(data&&(!window.mfSeoEnabled||forecastExpires>Date.now())){stamp(true);notice(mfT("Не удалось обновить ")+p.name+mfT(". Показан прогноз для ")+place.name+mfT(" от ")+timeFmt(loadedAt,true)+'.')}else{data=null;$('weatherBody').hidden=true;$('skeleton').hidden=true;$('timestamp').textContent=mfT("Прогноз недоступен");notice(mfT("Не удалось получить прогноз. Проверьте подключение."))}}finally{if(id===request){$('main').classList.remove('loading');$('refresh').disabled=false}}}
 function currentIndex(){const v=data.current.time.slice(0,13);const i=data.hourly.time.findIndex(x=>x.startsWith(v));return Math.max(0,i)}
 function dayIndices(day){return data.hourly.time.map((x,i)=>x.startsWith(day)?i:-1).filter(x=>x>=0)}
@@ -131,7 +188,25 @@ function renderCurrent(){const c=data.current,d=data.daily;const meta=n('div');m
 function hourLabel(i){return selected===0&&i===currentIndex()?mfT("Сейчас"):clock(data.hourly.time[i])}
 function renderHours(reset=true){const h=data.hourly,idx=hourIndices(),day=data.daily.time[selected];$('hourTitle').textContent=selected===0?mfT("По часам"):cap(date(day,{weekday:'long',day:'numeric',month:'long'}));$('hourSubtitle').textContent=selected===0?mfT("Ближайшие 24 часа"):mfT("Прогноз на выбранный день");const strip=$('hours');strip.replaceChildren();let prevDate='';for(const i of idx){const dayKey=h.time[i].slice(0,10),active=selected===0&&i===currentIndex();const col=n('div','hour'+(active?' active':''));const time=n('div','hour-time',hourLabel(i));const label=dayKey!==prevDate&&prevDate?date(dayKey,{day:'numeric',month:'short'}):'';prevDate=dayKey;let val=mode==='temp'?t(h.temperature_2m[i]):mode==='rain'?pct(h.precipitation_probability[i]):unit(h.wind_speed_10m[i],mfT("м/с"),1);const secondary=mode==='temp'?pct(h.precipitation_probability[i]):mode==='rain'?t(h.temperature_2m[i]):'';col.append(time,wi(h.weather_code[i],h.is_day[i]),n('div','hour-value'+(mode==='temp'?'':' metric'),val),n('div','hour-secondary',secondary),n('div','hour-date',label));strip.append(col)}if(reset)$('hourScroll').scrollLeft=0;renderDetail(idx,reset);scrollControls()}
 function renderDetail(idx,reset){$('details').hidden=!details;$('detailsToggle').setAttribute('aria-expanded',String(details));$('detailsToggle').replaceChildren(n('span','',details?mfT("Свернуть"):mfT("Подробнее")),svg('chev',16));if(!details)return;const h=data.hourly,thead=n('thead'),tbody=n('tbody'),row=n('tr');row.append(n('th','',mfT("Местное время")));for(const i of idx)row.append(n('th',i===currentIndex()?'active':'',hourLabel(i)));thead.append(row);const rows=[[mfT("Температура"),i=>t(h.temperature_2m[i])],[mfT("Ощущается"),i=>t(h.apparent_temperature[i])],[mfT("Давление, мм рт. ст."),i=>press(h.pressure_msl[i])],[mfT("Влажность, %"),i=>num(h.relative_humidity_2m[i])],[mfT("Ветер, м/с"),i=>num(h.wind_speed_10m[i],1)],[mfT("Осадки, %"),i=>num(h.precipitation_probability[i])]];for(const [label,fn] of rows){let r=n('tr'),th=n('th','',label);th.scope='row';r.append(th);for(const i of idx)r.append(n('td',i===currentIndex()?'active':'',fn(i)));tbody.append(r)}$('detailTable').replaceChildren(thead,tbody);if(reset)$('details').scrollLeft=0}
-function renderDays(){const d=data.daily,validMin=d.temperature_2m_min.filter(Number.isFinite),validMax=d.temperature_2m_max.filter(Number.isFinite),min=validMin.length?Math.min(...validMin):0,max=validMax.length?Math.max(...validMax):1,range=Math.max(max-min,1);$('days').replaceChildren();for(let i=0;i<Math.min(expanded?14:4,d.time.length);i++){const b=n('button','day-row');b.type='button';b.setAttribute('aria-pressed',String(i===selected));const name=n('div','day-name',i===0?mfT("Сегодня"):i===1?mfT("Завтра"):cap(date(d.time[i],{weekday:'short'})));name.append(n('span','day-date',date(d.time[i],{day:'numeric',month:'short'})));const bar=n('span','range'),fill=n('i');let lo=d.temperature_2m_min[i],hi=d.temperature_2m_max[i];if(Number.isFinite(lo)&&Number.isFinite(hi)){fill.style.left=100*(lo-min)/range+'%';fill.style.width=Math.max(3,100*(hi-lo)/range)+'%';fill.style.background=hi<0?'#84aacb':lo>8?'#d8a66e':'#8fa6ba';bar.append(fill)}const desc=weather(d.weather_code[i])[0];b.append(name,wi(d.weather_code[i]),n('span','day-condition',desc),n('span','low',t(lo)),bar,n('span','high',t(hi)),n('span','rain',pct(d.precipitation_probability_max[i])));b.setAttribute('aria-label',name.textContent+', '+desc+mfT(", минимум ")+t(lo)+mfT(", максимум ")+t(hi)+mfT(", осадки до ")+pct(d.precipitation_probability_max[i]));b.onclick=()=>{selected=i;renderHours();renderDays();renderSide();mfReveal($('hours'),200,2);$('hourSection').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})};$('days').append(b)}$('more').setAttribute('aria-expanded',String(expanded));$('more').replaceChildren(n('span','',expanded?mfT("Свернуть прогноз"):mfT("Прогноз на 14 дней")),svg('chev',16))}
+function renderDays(){
+ const rows=periodDisplayRows(data.daily,currentExtended(),period);
+ const min=rows.length?Math.min(...rows.map(r=>r.lo)):0,max=rows.length?Math.max(...rows.map(r=>r.hi)):1,range=Math.max(max-min,1);
+ $('days').replaceChildren();
+ for(const [i,r] of rows.entries()){
+  const b=n(r.long?'div':'button','day-row'+(r.long?' mf-extended':''));
+  if(!r.long){b.type='button';b.setAttribute('aria-pressed',String(i===selected))}
+  const name=n('div','day-name',i===0?mfT("Сегодня"):i===1?mfT("Завтра"):cap(date(r.day,{weekday:'short'})));
+  name.append(n('span','day-date',date(r.day,{day:'numeric',month:'short'})));
+  const bar=n('span','range'),fill=n('i');fill.style.left=100*(r.lo-min)/range+'%';fill.style.width=Math.max(3,100*(r.hi-r.lo)/range)+'%';fill.style.background=r.hi<0?'#84aacb':r.lo>8?'#d8a66e':'#8fa6ba';bar.append(fill);
+  const desc=r.long?mfT("Ориентировочно"):weather(r.code)[0];
+  const precipitation=r.long?unit(r.rain,mfT("мм"),1):pct(r.rain);
+  b.append(name,r.long?n('span'):wi(r.code),n('span','day-condition',desc),n('span','low',t(r.lo)),bar,n('span','high',t(r.hi)),n('span','rain',precipitation));
+  b.setAttribute('aria-label',name.textContent+', '+desc+mfT(", минимум ")+t(r.lo)+mfT(", максимум ")+t(r.hi)+', '+precipitation);
+  if(!r.long)b.onclick=()=>{selected=i;renderHours();renderDays();renderSide();mfReveal($('hours'),200,2);$('hourSection').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})};
+  $('days').append(b)
+ }
+ periodControls(rows);
+}
 function renderSide(){const d=data.daily,h=data.hourly,c=data.current,day=d.time[selected],idx=dayIndices(day);const representative=selected===0?currentIndex():idx.find(i=>clock(h.time[i])==='12:00')??idx[0];const val=selected===0?c:Object.fromEntries(['apparent_temperature','relative_humidity_2m','pressure_msl','wind_speed_10m'].map(k=>[k,h[k][representative]]));$('metricTitle').textContent=selected===0?mfT("Сейчас в деталях"):mfT("Около 12:00 · ")+date(day,{day:'numeric',month:'short'});$('metrics').replaceChildren();for(const [label,ic,value] of [[mfT("Ощущается"),'thermo',t(val.apparent_temperature)],[mfT("Влажность"),'drop',pct(val.relative_humidity_2m)],[mfT("Давление"),'pressure',press(val.pressure_msl)+mfT(" мм")],[mfT("Ветер"),'wind',unit(val.wind_speed_10m,mfT("м/с"),1)]]){let box=n('div','metric-item'),l=n('div','metric-label');l.append(svg(ic,16),n('span','',label));box.append(l,n('div','metric-val',value));$('metrics').append(box)}
 $('summaryTitle').textContent=selected===0?mfT("Сегодня"):cap(date(day,{weekday:'long',day:'numeric',month:'long'}));const w=peak(idx.map(i=>h.wind_speed_10m[i])),p=d.precipitation_probability_max[selected];$('summary').textContent=weather(d.weather_code[selected])[0]+mfT(". Температура от ")+t(d.temperature_2m_min[selected])+mfT(" до ")+t(d.temperature_2m_max[selected])+'. '+(p==null?'': mfT("Вероятность осадков до ")+pct(p)+'. ')+(w==null?'':mfT("Ветер до ")+unit(w,mfT("м/с"),1)+'.');
 const rise=d.sunrise[selected],set=d.sunset[selected],toM=s=>s?+s.slice(11,13)*60 + +s.slice(14,16):NaN,rm=toM(rise),sm=toM(set),duration=sm-rm;const labels=n('div','sun-labels');for(const [label,v] of [[mfT("Восход"),clock(rise)],[mfT("Закат"),clock(set)]]){const x=n('div');x.append(n('span','',label),n('b','',v));labels.append(x)}const track=n('div','sun-track');if(Number.isFinite(duration)&&duration>=0){let bar=n('i');bar.style.left=100*rm/1440+'%';bar.style.width=100*duration/1440+'%';track.append(bar);if(selected===0){const now=toM(c.time);if(Number.isFinite(now)){let dot=n('em');dot.style.left=100*now/1440+'%';track.append(dot)}}}$('sun').replaceChildren(labels,track,n('p','sun-caption',Number.isFinite(duration)&&duration>=0?mfT("Световой день ")+Math.floor(duration/60)+mfT(" ч ")+duration%60+mfT(" мин"):mfT("Время светового дня недоступно")))}
@@ -158,9 +233,9 @@ function mfApplySeason(){
 function render(){mfApplySeason();renderCurrent();renderHours();renderDays();renderSide();document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)))}
 function scrollControls(){let el=$('hourScroll');$('prev').disabled=el.scrollLeft<2;$('next').disabled=el.scrollLeft+el.clientWidth>=el.scrollWidth-2}
 $('hourScroll').addEventListener('scroll',scrollControls,{passive:true});addEventListener('resize',scrollControls);if(window.visualViewport)window.visualViewport.addEventListener('resize',scrollControls,{passive:true});for(const [id,d] of [['prev',-1],['next',1]])$(id).onclick=()=>{$('hourScroll').scrollBy({left:d*Math.max(160,$('hourScroll').clientWidth*.8),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})};
-$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b||!data)return;mode=b.dataset.mode;document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderHours(false);mfReveal($('hours'),180,2)});$('detailsToggle').onclick=()=>{if(!data)return;details=!details;renderDetail(hourIndices(),false)};$('more').onclick=()=>{expanded=!expanded;if(!expanded&&selected>=4){selected=0;renderHours();renderSide()}renderDays()};$('refresh').onclick=()=>load(place,true);$('retry').onclick=()=>load(pendingPlace,true);
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b||!data)return;mode=b.dataset.mode;document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderHours(false);mfReveal($('hours'),180,2)});$('detailsToggle').onclick=()=>{if(!data)return;details=!details;renderDetail(hourIndices(),false)};$('refresh').onclick=()=>load(place,true);$('retry').onclick=()=>load(pendingPlace,true);
 function addRecent(p){let list=storage('atmosphere.recent')||[];if(!Array.isArray(list))list=[];list=[p,...list.filter(x=>validPlace(x)&&key(x)!==key(p))].slice(0,5);storage('atmosphere.recent',list)}
-function select(p,hint=''){++locRequest;locationHint=hint;addRecent(p);if($('dialog').open)$('dialog').close();if(window.mfSeoEnabled&&p.href){storage('atmosphere.place',p);const suffix=String(p.href).match(/\/([1-9]|[1-3]\d|4[0-6])-days\/$/);location.assign('/'+mfLang+'/weather/'+p.id+'/'+(suffix?suffix[1]+'-days/':''));return}if(window.mfPage){storage('atmosphere.place',p);location.assign('/');return}load(p)}
+function select(p,hint=''){++locRequest;locationHint=hint;addRecent(p);if($('dialog').open)$('dialog').close();if(Number.isInteger(p.days)&&p.days>=1&&p.days<=46){period=p.days;rememberPeriod(period)}if(window.mfSeoEnabled&&p.href){storage('atmosphere.place',p);location.assign('/'+mfLang+'/weather/'+p.id+'/');return}if(window.mfPage){storage('atmosphere.place',p);location.assign('/');return}load(p)}
 function results(list,label){const out=$('results');out.replaceChildren(n('div','results-label',label));for(const p of list){const b=n('button','result');b.type='button';b.append(n('strong','',p.name),n('small','',[p.admin1,p.country].filter(Boolean).join(' · ')));b.onclick=()=>select(p);out.append(b)}}
 function recentPlaces(){const a=storage('atmosphere.recent');const list=Array.isArray(a)?a.filter(validPlace):[];return {list:list.length?list:[def,{name:mfT("Москва"),latitude:55.7558,longitude:37.6176,country:mfT("Россия")},{name:mfT("Амстердам"),latitude:52.3676,longitude:4.9041,country:mfT("Нидерланды")}],label:list.length?mfT("Недавние"):mfT("Популярные города")}}
 function recent(){const r=recentPlaces();results(r.list,r.label)}

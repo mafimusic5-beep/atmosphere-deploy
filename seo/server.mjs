@@ -9,7 +9,7 @@ import {
   LANGS, INDEX_LANGS, ORIGIN, E, parsePath, pathFor, nameFor, brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap,
   searchTerms, searchDays, countryName, directoryLabel, directoryLink,
 } from './core.mjs';
-import { SHORT_DAYS, MAX_DAYS, periodPath, parsePeriod, demandMap, indexPeriods, periodRows, periodNav, periodPage } from './periods.mjs';
+import { parsePeriod } from './periods.mjs';
 import { openCache } from './forecast-cache.mjs';
 import { disambiguate, qualifiedPlaces } from './localities.mjs';
 import { builderPage, builderPath, framePage, parseFrame, widgetLink, widgetPromo } from './widget.mjs';
@@ -34,16 +34,6 @@ const cache = openCache(resolve(data, 'weather.sqlite'));
 const catalogStat = statSync(catalog);
 cache.useCatalog(catalogStat.mtimeMs);
 let indexLimit = cache.cohort(indexFloor, indexCeiling);
-const periodDemand = demandMap(JSON.parse(readFileSync(resolve(root,'seo/period-demand.json'),'utf8')));
-const periodsFor = place => indexPeriods(place,indexLimit,periodDemand);
-function periodSitemap(place,lang) {
-  const candidates=periodsFor(place);
-  if(!candidates.length)return [];
-  const short=cache.cached(place);
-  if(!short)return [];
-  const long=candidates.some(days=>days>SHORT_DAYS)?cache.cachedSeasonal(place):null;
-  return candidates.filter(days=>periodRows(short,long,days)).map(days=>periodPath(place,lang,days));
-}
 
 const assets = new Map([
   ['app.js', 'application/javascript'], ['clock.js', 'application/javascript'], ['clock.css', 'text/css'],
@@ -201,15 +191,11 @@ const server = createServer(async (req, res) => {
     }
     if (path === '/robots.txt') return send(req, res, 200, TXT, 'User-agent: *\nAllow: /\nSitemap: ' + ORIGIN + '/sitemap.xml\n');
     if (path === '/sitemap.xml') return send(req, res, 200, XML, sitemapIndex(cache.shards(indexLimit)));
-    if (path === '/sitemaps/home.xml') {
-      const explicit=[...periodDemand.keys()].map(getPlace).filter(p=>p&&p.rank>indexLimit);
-      return send(req,res,200,XML,sitemap([],undefined,[...INDEX_LANGS.map(builderPath),
-        ...explicit.flatMap(p=>INDEX_LANGS.flatMap(lang=>periodSitemap(p,lang)))]));
-    }
+    if (path === '/sitemaps/home.xml') return send(req,res,200,XML,sitemap([],undefined,INDEX_LANGS.map(builderPath)));
     const map = path.match(/^\/sitemaps\/(ru|en|de|nl|uk|es|fr|pt)-([1-9]\d{0,3})\.xml$/);
     if (map && INDEX_LANGS.includes(map[1])) {
       const rows = getPlaces(cache.shard(Number(map[2]), indexLimit));
-      return rows.length ? send(req, res, 200, XML, sitemap(rows, map[1], rows.flatMap(p=>periodSitemap(p,map[1])))) : send(req, res, 404, TXT, 'Not found', noindex);
+      return rows.length ? send(req, res, 200, XML, sitemap(rows, map[1])) : send(req, res, 404, TXT, 'Not found', noindex);
     }
     if (path === '/widget/') return send(req,res,302,TXT,'Found',{Location:builderPath('en')});
     const builder = path.match(/^\/(ru|en|de|nl|uk|es|fr|pt)\/widget\/$/);
@@ -269,7 +255,7 @@ const server = createServer(async (req, res) => {
           });
       }
       const days=searchDays(q);
-      if(days)results=results.map(result=>({...result,href:result.href&&days!==SHORT_DAYS?result.href+days+'-days/':result.href}));
+      if(days)results=results.map(result=>({...result,days}));
       return send(req, res, 200, JSON_TYPE, JSON.stringify({ results }), noindex);
     }
     if (path === '/api/forecast') {
@@ -279,24 +265,19 @@ const server = createServer(async (req, res) => {
       return forecast ? send(req, res, 200, JSON_TYPE, JSON.stringify(forecast), noindex) :
         send(req, res, 503, JSON_TYPE, '{}', retry);
     }
+    if (path === '/api/forecast/extended') {
+      const place=forecastPlace(url.searchParams);
+      if(!place)return send(req,res,404,JSON_TYPE,'{}',noindex);
+      const forecast=await cache.seasonal(place,req.method==='HEAD');
+      return forecast?send(req,res,200,JSON_TYPE,JSON.stringify(forecast),noindex):
+        send(req,res,503,JSON_TYPE,'{}',retry);
+    }
+    // Previously published period URLs permanently consolidate with the existing city page.
     const period = parsePeriod(path);
     if (period) {
       const place=getPlace(period.id);
       if(!place)return send(req,res,404,TXT,'Not found',noindex);
-      const days=period.days??Number(url.searchParams.get('days'));
-      if(!Number.isInteger(days)||days<1||days>MAX_DAYS)return send(req,res,404,TXT,'Not found',noindex);
-      const canonical=periodPath(place,period.lang,days);
-      if(path!==canonical)return send(req,res,301,TXT,'Moved',{Location:canonical+(period.days?url.search:'')});
-      const head=req.method==='HEAD';
-      const short=head?cache.cached(place):await cache.get(place);
-      const long=short&&days>SHORT_DAYS?await cache.seasonal(place,head):null;
-      const rows=periodRows(short?.expires>Date.now()?short:null,long?.expires>Date.now()?long:null,days,true);
-      const extra=periodsFor(place);
-      const eligible=INDEX_LANGS.includes(period.lang)&&extra.includes(days);
-      const complete=rows?.length===days;
-      const available=complete||(!eligible&&rows);
-      const body=periodPage(place,period.lang,days,rows,eligible,extra);
-      return send(req,res,available?200:503,HTML,body,{...(eligible?{}:noindex),...(available?{}:{'Retry-After':'60'})});
+      return send(req,res,301,TXT,'Moved',{Location:pathFor(place,period.lang)});
     }
     const route = parsePath(path);
     if (route) {
@@ -310,7 +291,6 @@ const server = createServer(async (req, res) => {
       const related = fresh && eligible && /^[A-Z]{2}$/.test(place.country) ?
         getPlaces(cache.regional(place.country, 0, indexLimit, 7)).filter(item => item.id !== place.id).slice(0,6) : [];
       const body = renderPage(templates, place, route.lang, fresh, eligible, related)
-        .replace('<div class="lower">',periodNav(place,route.lang,SHORT_DAYS,periodsFor(place))+'<div class="lower">')
         .replace('<!-- MF_WIDGET -->',widgetLink(route.lang,place.id)).replace('<!-- MF_WIDGET_PROMO -->',widgetPromo(route.lang,place.id));
       const headers = eligible ? {} : {...noindex};
       if (!fresh) headers['Retry-After'] = '60';
@@ -344,20 +324,6 @@ async function warm() {
       await Promise.all(batch.slice(i, i + 2).map(place => cache.get(place, true)));
     }
     if (rows.length) cache.saveCursor(rows.at(-1).rank);
-    // Warm at most ten ready cities so monthly SEO pages can be discovered
-    // without waiting for a cold user visit. Seasonal budget is capped separately.
-    const pilot=getPlaces(cache.popular(Math.min(indexLimit,10),10));
-    const cold=pilot.filter(place=>!cache.cachedSeasonal(place));
-    const missing=cold[Math.floor(Date.now()/60000)%cold.length];
-    if(missing)await cache.seasonal(missing);
-    const demandIds=[...periodDemand.keys()];
-    if(indexLimit&&demandIds.length) {
-      const candidate=getPlace(demandIds[Math.floor(Date.now()/60000)%demandIds.length]);
-      if(candidate) {
-        const short=await cache.get(candidate,true);
-        if(short&&periodsFor(candidate).some(days=>days>SHORT_DAYS))await cache.seasonal(candidate);
-      }
-    }
   } catch (error) {
     console.error('Forecast refresh:', error);
   } finally {
