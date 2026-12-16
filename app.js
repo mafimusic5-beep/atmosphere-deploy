@@ -194,7 +194,6 @@ function periodControls(rows){
   if(extendedPending)messages.push(mfT("Загружаем долгосрочный прогноз…"));
   else if(extendedFailed)messages.push(mfT("Долгосрочный прогноз временно недоступен."));
   else if(rows.length<period)messages.push(mfT("Доступно {n} из {total} дней.").replace('{n}',rows.length).replace('{total}',period));
-  if(rows.length>14)messages.push(mfT("После 14-го дня прогноз ориентировочный (ECMWF EC46), осадки в мм вместо вероятности."));
  }
  status.textContent=messages.join(' ');status.hidden=!messages.length;
  $('periodRetry').hidden=!(period>14&&extendedFailed);
