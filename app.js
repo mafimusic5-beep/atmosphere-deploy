@@ -185,7 +185,20 @@ function periodControls(rows){
   }
   dropdown.value=String(period);
  }
- if($('periodPicker'))$('periodPicker').hidden=false;
+ const picker=$('periodPicker');
+ if(picker){
+  if(!picker.dataset.localized){
+   picker.setAttribute('aria-label',mfT('Период прогноза'));
+   for(const button of picker.querySelectorAll('button[data-days]')){
+    const label=formatPeriod(Number(button.dataset.days));
+    button.textContent=label;
+    button.setAttribute('aria-label',label);
+    button.title=label;
+   }
+   picker.dataset.localized='true';
+  }
+  picker.hidden=false;
+ }
  if($('periodLabel'))$('periodLabel').textContent=formatPeriod(period);
  document.querySelectorAll('#periodControls [data-day-offset]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.dayOffset)===selected)));
  document.querySelectorAll('#periodControls [data-days],#periodPicker [data-days]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.days)===period)));

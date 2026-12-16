@@ -402,7 +402,7 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     const group=html.match(/<div class="mf-period-presets"[^>]*>([\s\S]*?)<\/div>/)[1];
     assert.deepEqual([...group.matchAll(/data-days="(\d+)"/g)].map(m=>Number(m[1])),[7,14,30]);
     assert.match(group,/data-days="14" aria-pressed="true"/);
-    for(const n of [7,14,30])assert.match(group,new RegExp('data-days="'+n+'"[^>]*aria-label="'+n+' дней"[^>]*>'+n+'</button>'));
+    for(const n of [7,14,30])assert.match(group,new RegExp('data-days="'+n+'"[^>]*aria-label="'+n+' дней"[^>]*>'+n+' дней</button>'));
     assert.match(html,/\.mf-forecast-head\{[^}]*flex-wrap:nowrap/);
     assert.doesNotMatch(html,/\.mf-period-presets:not\(\[hidden\]\)\{[^}]*flex:1 0 100%/);
     assert.doesNotMatch(html,/href="[^"]+\/\d+-days\//);
@@ -450,6 +450,16 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   const formatContext=createContext({Intl,mfLocale:()=> 'ru-RU'});
   runInContext(formatLogic,formatContext);
   for(const n of [7,14,26,30])assert.equal(runInContext('formatPeriod('+n+')',formatContext),n+' дней');
+  const buttons=[7,14,30].map(days=>({dataset:{days},setAttribute(name,value){this[name]=value}}));
+  const picker={dataset:{},hidden:true,setAttribute(name,value){this[name]=value},querySelectorAll:()=>buttons};
+  const elements={periodPicker:picker,periodControls:{},periodLabel:{},periodStatus:{},periodRetry:{}};
+  const labelContext=createContext({Intl,mfLocale:()=> 'uk-UA',mfT:s=>s,period:30,selected:0,
+    extendedPending:false,extendedFailed:false,$:id=>elements[id],
+    document:{querySelectorAll:s=>s.includes('data-days')?buttons:[]}});
+  runInContext(source.slice(source.indexOf('function formatPeriod('),source.indexOf('function chooseDay('))+'\nperiodControls(Array(30));',labelContext);
+  assert.deepEqual(buttons.map(b=>b.textContent),['7 днів','14 днів','30 днів']);
+  assert.deepEqual(buttons.map(b=>b['aria-pressed']),['false','false','true']);
+  assert.equal(elements.periodStatus.hidden,true);
   const logic=source.slice(source.indexOf('function periodDisplayRows('),source.indexOf('function resetExtended('));
   const short=(await (await get('/api/forecast?id=701404')).json()).data.daily;
   const long=(await (await get(extended)).json()).data.daily;
