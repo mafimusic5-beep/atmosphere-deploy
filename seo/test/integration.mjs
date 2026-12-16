@@ -144,6 +144,9 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.equal(searchTerms(q)[0],city);
   }
   const assetPath = shell.match(/href="(\/app\.js\?v=[a-f0-9]{16})"/)[1];
+  // The actual dynamic loader must use exactly the same content hash as preload.
+  assert.deepEqual([...shell.matchAll(/\/app\.js\?v=[a-zA-Z0-9_-]+/g)].map(m=>m[0]),[assetPath,assetPath]);
+  assert.equal((await get('/app.js?v=city-seo-seasonal1')).headers.get('cache-control'),'no-cache');
   const asset = await get(assetPath);
   assert.match(asset.headers.get('cache-control'), /immutable/);
   assert.equal((await get(assetPath,{headers:{'If-None-Match':asset.headers.get('etag')}})).status, 304);
@@ -382,6 +385,7 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   assert.equal(page.status,200);
   const city=await page.text();
   for(const html of [city,shell]) {
+    assert.deepEqual([...html.matchAll(/\/app\.js\?v=[a-zA-Z0-9_-]+/g)].map(m=>m[0]),[assetPath,assetPath]);
     assert.match(html,/id="periodControls"/);
     assert.match(html,/data-days="7"/);
     assert.match(html,/data-days="14"/);

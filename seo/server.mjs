@@ -46,8 +46,8 @@ const assets = new Map([
 }));
 const versioned = path => path + '?v=' + assets.get(path).version;
 const template = readFileSync(resolve(root, 'index.html'), 'utf8')
-  .replace('/app.js?v=city-seo1', versioned('/app.js'))
-  .replace('/clock.js?v=locale1', versioned('/clock.js'))
+  .replace(/\/app\.js(?:\?v=[a-zA-Z0-9_-]+)?(?=['"])/g, versioned('/app.js'))
+  .replace(/\/clock\.js(?:\?v=[a-zA-Z0-9_-]+)?(?=['"])/g, versioned('/clock.js'))
   .replace('href="/clock.css"', 'href="' + versioned('/clock.css') + '"')
   .replace('<meta charset="UTF-8">', '<meta charset="UTF-8"><link rel="preload" as="script" href="' + versioned('/app.js') + '">');
 const templates = prepareTemplates(template);
@@ -183,7 +183,7 @@ const server = createServer(async (req, res) => {
       const current = url.searchParams.get('v') === asset.version;
       const tag = 'W/"' + asset.version + '"';
       const headers = { ETag:tag, 'Cache-Control':path === '/sw.js' ? 'no-cache' :
-        current ? 'public,max-age=31536000,immutable' : 'public,max-age=300' };
+        current ? 'public,max-age=31536000,immutable' : /\.(?:js|css)$/.test(path) ? 'no-cache' : 'public,max-age=300' };
       if (req.headers['if-none-match']?.split(',').map(x => x.trim()).some(x => x === tag || x === '*')) {
         return send(req, res, 304, asset.type, '', headers);
       }

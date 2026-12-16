@@ -160,6 +160,8 @@ function choosePeriod(value){
  renderDays();void maybeExtended(true);
 }
 function periodControls(rows){
+ // A previously loaded page may still have the older forecast markup.
+ if(!['periodControls','periodSelect','periodStatus','periodRetry'].every(id=>$(id)))return;
  $('periodControls').hidden=false;
  $('periodSelect').value=String(period);
  $('periodSelect').dataset.custom=String(![7,14,30].includes(period));
@@ -174,9 +176,9 @@ function periodControls(rows){
  status.textContent=messages.join(' ');status.hidden=!messages.length;
  $('periodRetry').hidden=!(period>14&&extendedFailed);
 }
-$('periodControls').addEventListener('click',e=>{const b=e.target.closest('[data-days]');if(b)choosePeriod(b.dataset.days)});
-$('periodSelect').addEventListener('change',e=>choosePeriod(e.target.value));
-$('periodRetry').addEventListener('click',()=>void maybeExtended(true));
+$('periodControls')?.addEventListener('click',e=>{const b=e.target.closest('[data-days]');if(b)choosePeriod(b.dataset.days)});
+$('periodSelect')?.addEventListener('change',e=>choosePeriod(e.target.value));
+$('periodRetry')?.addEventListener('click',()=>void maybeExtended(true));
 function use(p,d,at,cached=false){const first=!data,change=key(place)!==key(p);if(change||data?.daily?.time?.[0]!==d.daily.time[0])resetExtended();place=p;data=d;loadedAt=at;if(change){selected=0;mode='temp'}title();stamp(cached);$('skeleton').hidden=true;$('weatherBody').hidden=false;render();if(first||change){mfReveal($('current'),280,5);mfReveal($('hourSection'),280,3);mfReveal($('days'),260,3)}if(!window.mfPage)storage('atmosphere.place',p);void maybeExtended()}
 async function load(p,force=false){if(!validPlace(p))return;pendingPlace=p;const id=++request;notice('');const c=storage(key(p));if(c?.data?.daily?.time?.length&&Number.isFinite(c.at)&&(!window.mfSeoEnabled||c.expires>Date.now())){forecastExpires=c.expires;use(p,c.data,c.at,Date.now()-c.at>900000);if(!force&&Date.now()-c.at<900000){$('main').classList.remove('loading');$('refresh').disabled=false;return}}$('main').classList.add('loading');$('refresh').disabled=true;if(!data){$('skeleton').hidden=false;$('timestamp').textContent=mfT("Загружаем прогноз…")}else $('timestamp').textContent=mfT("Обновляем прогноз…");try{const response=await get(forecastURL(p));if(id!==request)return;const d=window.mfSeoEnabled?response.data:response;if(!d.current||typeof d.current.time!=='string'||!d.hourly?.time?.length||!d.daily?.time?.length)throw Error('missing data');const at=window.mfSeoEnabled?response.at:Date.now();storage(key(p),{data:d,at,expires:response.expires});forecastExpires=response.expires;use(p,d,at);notice('')}catch(e){if(id!==request)return;if(data&&(!window.mfSeoEnabled||forecastExpires>Date.now())){stamp(true);notice(mfT("Не удалось обновить ")+p.name+mfT(". Показан прогноз для ")+place.name+mfT(" от ")+timeFmt(loadedAt,true)+'.')}else{data=null;$('weatherBody').hidden=true;$('skeleton').hidden=true;$('timestamp').textContent=mfT("Прогноз недоступен");notice(mfT("Не удалось получить прогноз. Проверьте подключение."))}}finally{if(id===request){$('main').classList.remove('loading');$('refresh').disabled=false}}}
 function currentIndex(){const v=data.current.time.slice(0,13);const i=data.hourly.time.findIndex(x=>x.startsWith(v));return Math.max(0,i)}
