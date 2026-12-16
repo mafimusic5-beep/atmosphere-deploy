@@ -6,10 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { setInterval } from 'node:timers';
 import {
-  LANGS, INDEX_LANGS, ORIGIN, E, parsePath, pathFor, nameFor, brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, parsePeriodPage, periodPagePaths, periodLandingPaths, renderPeriodLanding,
-  searchTerms, searchDays, searchDayOffset, searchLanding, countryName, directoryLabel, directoryLink,
+  LANGS, INDEX_LANGS, ORIGIN, E, parsePath, pathFor, nameFor, brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap,
+  searchTerms, searchDays, searchDayOffset, countryName, directoryLabel, directoryLink,
 } from './core.mjs';
-import { parsePeriod, periodRows } from './periods.mjs';
+import { parsePeriod } from './periods.mjs';
 import { openCache } from './forecast-cache.mjs';
 import { disambiguate, qualifiedPlaces } from './localities.mjs';
 import { builderPage, builderPath, framePage, parseFrame, widgetLink } from './widget.mjs';
@@ -99,16 +99,6 @@ function send(req, res, status, type, body, headers = {}) {
 function getPlaces(rows) {
   return rows.map(({ id }) => getPlace(id)).filter(Boolean);
 }
-// Allow direct links for all catalog cities, but grow indexable variants slowly.
-const initialPeriodCities = [701404,524901]; // Melitopol pilot and Moscow.
-const eligiblePeriodCity = place => initialPeriodCities.includes(place.id) ||
-  (place.rank > 0 && place.rank <= Math.min(20,indexLimit));
-function periodSitemapPaths(place,lang='ru') {
-  if(!place || !eligiblePeriodCity(place) || !cache.recentlyReady(place.id))return [];
-  const short=cache.cached(place);
-  const monthly=short?.expires>Date.now()&&!!periodRows(short,cache.cachedSeasonal(place),30);
-  return periodPagePaths(place,monthly,lang);
-}
 function homePage() {
   const places = getPlaces(cache.popular(indexLimit,6));
   if (!places.length) return home;
@@ -182,17 +172,7 @@ const server = createServer(async (req, res) => {
       const canonical = path === '/index.html' ? '/' : path;
       return send(req,res,301,TXT,'Moved',{Location:ORIGIN + canonical + url.search});
     }
-    if (path === '/') {
-      const link='<a class="footer-credit" href="/ru/weather/tomorrow/">Погода на завтра</a>';
-      return send(req, res, 200, HTML, homePage().replace(directoryLink('ru'),link+directoryLink('ru')));
-    }
-    const landing=path.match(/^\/(ru|en|de|nl|uk|es|fr|pt)\/weather\/(tomorrow|day-after-tomorrow|7-days|14-days|30-days)(\/?)$/);
-    if(landing){
-      if(!landing[3])return send(req,res,301,TXT,'Moved',{Location:path+'/'+url.search});
-      const [,lang,slug]=landing;
-      const ids=[...new Set([524901,498817,701404,...cache.popular(indexLimit,6).map(p=>p.id)])];
-      return send(req,res,200,HTML,renderPeriodLanding(lang==='ru'?home:brandHome(templates[lang]).replace('<!-- MF_DIRECTORY -->',directoryLink(lang)).replace('<!-- MF_WIDGET -->',widgetLink(lang)),slug,ids.map(getPlace).filter(Boolean).slice(0,6),lang));
-    }
+    if (path === '/') return send(req, res, 200, HTML, homePage());
     if (path === '/index.html') return send(req,res,301,TXT,'Moved',{Location:'/' + url.search});
     if (/^\/(?:ru|en|de|nl|uk|es|fr|pt)\/widget$/.test(path) || path === '/widget') {
       return send(req,res,301,TXT,'Moved',{Location:path + '/' + url.search});
@@ -211,12 +191,11 @@ const server = createServer(async (req, res) => {
     }
     if (path === '/robots.txt') return send(req, res, 200, TXT, 'User-agent: *\nAllow: /\nSitemap: ' + ORIGIN + '/sitemap.xml\n');
     if (path === '/sitemap.xml') return send(req, res, 200, XML, sitemapIndex(cache.shards(indexLimit)));
-    if (path === '/sitemaps/home.xml') return send(req,res,200,XML,sitemap([],undefined,[...INDEX_LANGS.map(builderPath),...periodLandingPaths(),...initialPeriodCities.flatMap(id=>INDEX_LANGS.flatMap(lang=>periodSitemapPaths(getPlace(id),lang)))]));
+    if (path === '/sitemaps/home.xml') return send(req,res,200,XML,sitemap([],undefined,INDEX_LANGS.map(builderPath)));
     const map = path.match(/^\/sitemaps\/(ru|en|de|nl|uk|es|fr|pt)-([1-9]\d{0,3})\.xml$/);
     if (map && INDEX_LANGS.includes(map[1])) {
       const rows = getPlaces(cache.shard(Number(map[2]), indexLimit));
-      const extra=rows.filter(p=>!initialPeriodCities.includes(p.id)).flatMap(p=>periodSitemapPaths(p,map[1]));
-      return rows.length ? send(req, res, 200, XML, sitemap(rows, map[1], extra)) : send(req, res, 404, TXT, 'Not found', noindex);
+      return rows.length ? send(req, res, 200, XML, sitemap(rows, map[1])) : send(req, res, 404, TXT, 'Not found', noindex);
     }
     if (path === '/widget/') return send(req,res,302,TXT,'Found',{Location:builderPath('en')});
     const builder = path.match(/^\/(ru|en|de|nl|uk|es|fr|pt)\/widget\/$/);
@@ -264,8 +243,6 @@ const server = createServer(async (req, res) => {
     if (path === '/api/places') {
       const lang = url.searchParams.get('lang'), q = url.searchParams.get('q')?.trim() ?? '';
       if (!LANGS.includes(lang) || q.length > 120 || q.length < 2) return send(req, res, 400, JSON_TYPE, '{}', noindex);
-      const landing=searchLanding(q,lang);
-      if(landing)return send(req,res,200,JSON_TYPE,JSON.stringify({results:[],landing}),noindex);
       let results = search(q, lang);
       if (!results.length && q.length >= 3 && searchTerms(q).length) {
         results = (await cache.geocode(searchTerms(q)[0], lang))
@@ -297,23 +274,7 @@ const server = createServer(async (req, res) => {
       return forecast?send(req,res,200,JSON_TYPE,JSON.stringify(forecast),noindex):
         send(req,res,503,JSON_TYPE,'{}',retry);
     }
-    const periodPage = parsePeriodPage(path);
-    if(periodPage){
-      const {id,slug,lang}=periodPage;
-      const place=getPlace(id);
-      if(!place)return send(req,res,404,TXT,'Not found',noindex);
-      const target=pathFor(place,lang)+slug+'/';
-      if(path!==target)return send(req,res,301,TXT,'Moved',{Location:target+url.search});
-      const forecast=await cache.get(place);
-      const fresh=forecast?.expires>Date.now()?forecast:null;
-      const extended=fresh&&slug==='30-days'?await cache.seasonal(place,req.method==='HEAD'):null;
-      const ready=!!fresh&&(slug!=='30-days'||!!periodRows(fresh,extended,30));
-      const eligible=ready&&INDEX_LANGS.includes(lang)&&eligiblePeriodCity(place);
-      const body=renderPage(templates,place,lang,fresh,eligible,[],{slug,extended})
-        .replace('<!-- MF_WIDGET -->',widgetLink(lang,place.id));
-      return send(req,res,ready?200:503,HTML,body,ready?(eligible?{}:noindex):retry);
-    }
-    // Other previously published period URLs still consolidate into the city page.
+    // Previously published period URLs permanently consolidate with the existing city page.
     const period = parsePeriod(path);
     if (period) {
       const place=getPlace(period.id);

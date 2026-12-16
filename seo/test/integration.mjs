@@ -143,44 +143,6 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     ['wetter cochem morgen stündlich','cochem'],['weer zutphen morgen per uur','zutphen']]) {
     assert.equal(searchTerms(q)[0],city);
   }
-  const genericPeriods=['tomorrow','day-after-tomorrow','7-days','14-days','30-days'];
-  const homeMap=await (await get('/sitemaps/home.xml')).text();
-  assert.ok(shell.includes('href="/ru/weather/tomorrow/"'));
-  for(const key of genericPeriods){
-    const path='/ru/weather/'+key+'/';
-    const response=await get(path,{redirect:'manual'});
-    const html=await response.text();
-    assert.equal(response.status,200,path);
-    assert.ok(html.includes('rel="canonical" href="https://meteofact.ru'+path+'"'),path);
-    assert.equal((html.match(/<h1\b/g)||[]).length,1,path);
-    assert.ok(html.includes('id="localPeriodLocation" hidden'),path);
-    assert.ok(html.includes('id="localPeriodSearch" hidden'),path);
-    assert.ok(html.includes('href="/ru/weather/melitopol-701404/'+key+'/"'),path);
-    assert.ok(homeMap.includes('https://meteofact.ru'+path),path);
-    assert.ok(html.includes('window.mfLocalPeriod={"slug":"'+key+'"'),path);
-  }
-  assert.equal((await get('/ru/weather/tomorrow',{redirect:'manual'})).headers.get('location'),'/ru/weather/tomorrow/');
-  const langQueries={ru:'погода на завтра',en:'weather tomorrow',de:'Wetter morgen',nl:'weer morgen',
-    uk:'погода на завтра',es:'tiempo para mañana',fr:'météo demain',pt:'tempo amanhã'};
-  for(const [lang,q] of Object.entries(langQueries)){
-    const response=await get('/api/places?'+new URLSearchParams({q,lang}));
-    assert.equal((await response.json()).landing.href,'/'+lang+'/weather/tomorrow/',q);
-    for(const period of genericPeriods){
-      const path='/'+lang+'/weather/'+period+'/';
-      const landing=await get(path,{redirect:'manual'});
-      const markup=await landing.text();
-      assert.equal(landing.status,200,path);
-      assert.equal(landing.headers.get('x-robots-tag'),null,path);
-      assert.ok(markup.includes('<html lang="'+lang+'">'),path);
-      assert.ok(markup.includes('rel="canonical" href="https://meteofact.ru'+path+'"'),path);
-      for(const alt of Object.keys(langQueries))assert.ok(markup.includes('hreflang="'+alt+'" href="https://meteofact.ru/'+alt+'/weather/'+period+'/"'),path);
-      assert.ok(homeMap.includes('https://meteofact.ru'+path),path);
-    }
-  }
-  for(const [q,href] of [['weather tomorrow','/en/weather/tomorrow/'],['météo après-demain','/fr/weather/day-after-tomorrow/'],['Wetter für 7 Tage','/de/weather/7-days/'],['tempo para 30 dias','/pt/weather/30-days/']]){
-    const response=await get('/api/places?'+new URLSearchParams({q,lang:'ru'}));
-    assert.equal((await response.json()).landing.href,href,q);
-  }
   const assetPath = shell.match(/href="(\/app\.js\?v=[a-f0-9]{16})"/)[1];
   // The actual dynamic loader must use exactly the same content hash as preload.
   assert.deepEqual([...shell.matchAll(/\/app\.js\?v=[a-zA-Z0-9_-]+/g)].map(m=>m[0]),[assetPath,assetPath]);
@@ -459,7 +421,7 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.equal(results[0].href,'/'+lang+'/weather/melitopol-701404/');
   }
   assert.match(city,/rel="canonical" href="https:\/\/meteofact.ru\/ru\/weather\/melitopol-701404\/"/);
-  for(const path of ['26-days/','46-days/','forecast/?days=26']){
+  for(const path of ['7-days/','14-days/','26-days/','30-days/','46-days/','forecast/?days=26']){
     const redirect=await get(base+path,{redirect:'manual'});
     assert.equal(redirect.status,301);
     assert.equal(redirect.headers.get('location'),base);
@@ -477,55 +439,10 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.equal(json.data.daily.time.length,46);
   }
   assert.equal(countCalls(),initialCalls+1,'all extended horizons share one seasonal request');
-  const suffixes=['tomorrow','day-after-tomorrow','7-days','14-days','30-days'];
-  const pilotMap=await (await get('/sitemaps/home.xml')).text();
-  const regularMap=await (await get('/sitemaps/ru-1.xml')).text();
-  assert.ok(!regularMap.includes(base+'7-days/'),'pilot listed in only one sitemap');
-  for(const [i,suffix] of suffixes.entries()){
-    const path=base+suffix+'/';
-    const response=await get(path,{redirect:'manual'});
-    const html=await response.text();
-    assert.equal(response.status,200,path);
-    assert.equal(response.headers.get('x-robots-tag'),null,path);
-    assert.ok(html.includes('rel="canonical" href="https://meteofact.ru'+path+'"'),path);
-    assert.match(html,/<h1[^>]*><button[^>]*>Погода в Мелитополе на /);
-    assert.ok(pilotMap.includes('https://meteofact.ru'+path),path);
-    const boot=JSON.parse(html.match(/window\.mfPage=(\{[^\n]*?\});<\/script>/)[1]);
-    if(i<2){
-      assert.equal(boot.dayOffset,i+1);
-      const hourList=html.split('id="hours">')[1].split('</section>')[0];
-      assert.ok(hourList.includes('datetime="2026-12-'+(14+i)+'T00:00"'),path);
-      assert.equal((hourList.match(/class="hour"/g)||[]).length,24,path);
-    }else{
-      const amount=[7,14,30][i-2];
-      assert.equal(boot.days,amount);
-      assert.equal((html.match(/class="day-row mf-day/g)||[]).length,amount,path);
-      if(amount===30)assert.match(html,/class="rain">30 мм<\/span>/);
-    }
+  for(const path of ['/sitemaps/ru-1.xml','/sitemaps/home.xml']){
+    const text=await (await get(path)).text();
+    assert.doesNotMatch(text,/\/\d+-days\//);
   }
-  const intlCity=await get('/en/weather/melitopol-701404/7-days/',{redirect:'manual'});
-  assert.equal(intlCity.status,200);
-  assert.match(await intlCity.text(),/<title>Weather in Melitopol for 7 days/);
-  const cityUk=await get('/uk/weather/melitopol-701404/day-after-tomorrow/');
-  assert.equal(cityUk.status,200);
-  assert.match(cityUk.headers.get('x-robots-tag'),/noindex/);
-  assert.match(await cityUk.text(),/<title>Погода: Мелітополь на післязавтра/);
-  const another='/ru/weather/mykolaiv-700569/7-days/';
-  const otherCity=await get(another,{redirect:'manual'});
-  assert.equal(otherCity.status,200);
-  const otherHtml=await otherCity.text();
-  assert.ok(otherHtml.includes('rel="canonical" href="https://meteofact.ru'+another+'"'));
-  assert.equal((otherHtml.match(/class="day-row mf-day/g)||[]).length,7);
-  const offCohort=await get('/ru/weather/melitopol-3/7-days/',{redirect:'manual'});
-  assert.equal(offCohort.status,200);
-  assert.match(offCohort.headers.get('x-robots-tag'),/noindex/);
-  const afterCity=(await (await get('/sitemaps/ru-1.xml')).text());
-  if(!otherCity.headers.has('x-robots-tag')){
-    assert.ok(afterCity.includes(another));
-    assert.ok(!afterCity.includes('/ru/weather/mykolaiv-700569/30-days/'),'no seasonal forecast warmed by sitemap');
-  }
-  assert.equal((await get('/ru/weather/missing-99999/tomorrow/')).status,404);
-
   assert.equal((await get('/api/forecast/extended?id=99999')).status,404);
   // Execute the exact browser data selection logic in isolation.
   const source=await (await get(assetPath)).text();

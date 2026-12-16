@@ -1,63 +1,4 @@
 import { periodIntent } from './period-intent.mjs';
-import { periodRows } from './periods.mjs';
-
-const periodPages={
-  tomorrow:{offset:1}, 'day-after-tomorrow':{offset:2}, '7-days':{days:7}, '14-days':{days:14}, '30-days':{days:30},
-};
-const periodStrings={
- ru:['Погода','на завтра','на послезавтра','на 7 дней','на 14 дней','на 30 дней','Определить местоположение','Выбрать город','Популярные города','Периоды прогноза','Другой период','Общий прогноз','Прогноз по часам: температура, осадки и ветер.','Температура и вероятность осадков по дням.','После 14-го дня прогноз ориентировочный.','в вашем городе','Послезавтра','мм','ru_RU'],
- en:['Weather','tomorrow','the day after tomorrow','for 7 days','for 14 days','for 30 days','Use my location','Choose a city','Popular cities','Forecast periods','Other periods','Full forecast','Hourly temperature, precipitation and wind.','Daily temperatures and chance of precipitation.','Forecasts beyond 14 days are approximate.','in your city','Day after tomorrow','mm','en_GB'],
- de:['Wetter','morgen','übermorgen','für 7 Tage','für 14 Tage','für 30 Tage','Standort ermitteln','Stadt wählen','Beliebte Städte','Vorhersagezeiträume','Andere Zeiträume','Gesamte Vorhersage','Stündliche Vorhersage für Temperatur, Niederschlag und Wind.','Tagestemperaturen und Niederschlagswahrscheinlichkeit.','Vorhersagen ab dem 15. Tag sind eine Orientierung.','für Ihren Standort','Übermorgen','mm','de_DE'],
- nl:['Weer','morgen','overmorgen','voor 7 dagen','voor 14 dagen','voor 30 dagen','Mijn locatie gebruiken','Kies een stad','Populaire steden','Verwachtingsperiodes','Andere periodes','Volledige weersverwachting','Temperatuur, neerslag en wind per uur.','Dagtemperaturen en kans op neerslag.','Vanaf dag 15 is de verwachting indicatief.','in jouw stad','Overmorgen','mm','nl_NL'],
- uk:['Погода','на завтра','на післязавтра','на 7 днів','на 14 днів','на 30 днів','Визначити місцезнаходження','Вибрати місто','Популярні міста','Періоди прогнозу','Інший період','Загальний прогноз','Погодинний прогноз: температура, опади й вітер.','Температура та ймовірність опадів за днями.','Після 14-го дня прогноз орієнтовний.','у вашому місті','Післязавтра','мм','uk_UA'],
- es:['El tiempo','mañana','pasado mañana','para 7 días','para 14 días','para 30 días','Usar mi ubicación','Elegir una ciudad','Ciudades populares','Periodos del pronóstico','Otros periodos','Pronóstico completo','Temperatura, precipitación y viento por horas.','Temperaturas y probabilidad de precipitación por día.','A partir del día 15, el pronóstico es orientativo.','en tu ciudad','Pasado mañana','mm','es_ES'],
- fr:['Météo','demain','après-demain','à 7 jours','à 14 jours','à 30 jours','Utiliser ma position','Choisir une ville','Villes populaires','Périodes de prévision','Autres périodes','Prévisions complètes','Températures, précipitations et vent heure par heure.','Températures et risque de précipitations par jour.','Au-delà de 14 jours, la prévision est indicative.','dans votre ville','Après-demain','mm','fr_FR'],
- pt:['Tempo','amanhã','depois de amanhã','para 7 dias','para 14 dias','para 30 dias','Usar a minha localização','Escolher uma cidade','Cidades populares','Períodos da previsão','Outros períodos','Previsão completa','Temperatura, precipitação e vento por hora.','Temperaturas e probabilidade de precipitação por dia.','A partir do 15.º dia, a previsão é indicativa.','na sua cidade','Depois de amanhã','mm','pt_PT'],
-};
-const periodKeys=Object.keys(periodPages);
-const labelForPeriod=(slug,lang)=>periodStrings[lang][periodKeys.indexOf(slug)+1];
-const landingPath=(slug,lang)=>'/'+lang+'/weather/'+slug+'/';
-const parsePeriodPage = path => {
-  const match=path.match(/^\/(ru|en|de|nl|uk|es|fr|pt)\/weather\/(?:[a-z0-9-]{1,100}-)?([1-9]\d{0,11})\/(tomorrow|day-after-tomorrow|7-days|14-days|30-days)\/?$/);
-  return match && {lang:match[1],id:Number(match[2]),slug:match[3]};
-};
-const periodPagePaths=(place,monthly,lang='ru')=>periodKeys
-  .filter(key=>key!=='30-days'||monthly).map(key=>pathFor(place,lang)+key+'/');
-const periodLandingPaths=()=>LANGS.flatMap(lang=>periodKeys.map(slug=>landingPath(slug,lang)));
-function renderPeriodLanding(home, slug, places, lang) {
-  const preset=periodPages[slug];
-  const copy=periodStrings[lang], title=copy[0]+' '+labelForPeriod(slug,lang);
-  const path=landingPath(slug,lang);
-  const detail=preset.offset?copy[12]:copy[13]+(preset.days===30?' '+copy[14]:'');
-  const description=title+' '+copy[15]+'. '+detail;
-  const alternates=LANGS.map(l=>'<link rel="alternate" hreflang="'+l+'" href="'+ORIGIN+landingPath(slug,l)+'">').join('')+
-    '<link rel="alternate" hreflang="x-default" href="'+ORIGIN+landingPath(slug,'en')+'">';
-  const cities=places.map(p=>'<a href="'+E(pathFor(p,lang)+slug+'/')+'">'+E(nameFor(p,lang))+'</a>').join(' ');
-  const alternatives=periodKeys.map(key=>'<a'+(key===slug?' aria-current="page"':'')+' href="'+landingPath(key,lang)+'">'+E(labelForPeriod(key,lang))+'</a>').join(' ');
-  const section='<section class="mf-local-period" aria-labelledby="localPeriodTitle"><h1 id="localPeriodTitle">'+E(title)+'</h1>'+
-    '<p>'+E(detail)+'</p><div class="mf-local-actions"><button type="button" id="localPeriodLocation" hidden>'+E(copy[6])+'</button>'+
-    '<button type="button" id="localPeriodSearch" hidden>'+E(copy[7])+'</button></div><p id="localPeriodStatus" role="status" hidden></p>'+
-    (cities?'<nav aria-label="'+E(copy[8])+'"><span>'+E(copy[8])+':</span> '+cities+'</nav>':'')+
-    '<nav aria-label="'+E(copy[9])+'"><span>'+E(copy[10])+':</span> '+alternatives+'</nav>'+
-    '<noscript><a href="/'+lang+'/places/">'+E(directoryLabel[lang])+'</a></noscript></section>';
-  const styles='<style>.mf-local-period{padding:10px 0 20px}.mf-local-period h1{font-size:clamp(24px,5vw,36px);line-height:1.15;margin:0 0 10px}.mf-local-period p{margin:8px 0;color:var(--muted)}.mf-local-period nav,.mf-local-actions{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:12px}.mf-local-period nav span{color:var(--muted)}.mf-local-period nav a{color:var(--blue)}.mf-local-period nav [aria-current]{color:var(--ink);font-weight:650}.mf-local-actions button{min-height:44px;border-radius:10px;padding:8px 13px;background:var(--blue-soft);color:#1456b3;font-weight:650}.mf-local-actions button+button{background:var(--soft);color:var(--ink)}#landingCity[hidden],.mf-local-actions button[hidden]{display:none}</style>';
-  return home.replace(/<script type="application\/ld\+json">[^<]*<\/script>/,'')
-    .replace(/<html lang="[^"]+">/,'<html lang="'+lang+'">')
-    .replace('window.mfSeoEnabled=true;','window.mfSeoEnabled=true;window.mfLocalPeriod='+json({slug,lang,...preset})+';')
-    .replace(/<title>[^<]*<\/title>/,'<title>'+E(title+' '+copy[15]+' | Meteofact')+'</title>')
-    .replace(/<meta name="description" content="[^"]*">/,'<meta name="description" content="'+E(description)+'">')
-    .replace(/<link rel="canonical" href="[^"]*">/,'<link rel="canonical" href="'+ORIGIN+path+'">')
-    .replace(/<meta property="og:url" content="[^"]*">/,'<meta property="og:url" content="'+ORIGIN+path+'">')
-    .replace(/<meta property="og:title" content="[^"]*">/,'<meta property="og:title" content="'+E(title+' | Meteofact')+'">')
-    .replace(/<meta property="og:description" content="[^"]*">/,'<meta property="og:description" content="'+E(description)+'">')
-    .replace(/<h1 class="brand">([\s\S]*?)<\/h1>/,'<div class="brand">$1</div>')
-    .replace('<div class="city-block">',section+'<div class="city-block" id="landingCity" hidden>')
-    .replace('<div id="skeleton" class="skeleton">','<div id="skeleton" class="skeleton" hidden>')
-    .replace(/<noscript><p>Метеофакт показывает[\s\S]*?<\/noscript>/,'')
-    .replace(/<meta property="og:locale" content="[^"]*">/,'<meta property="og:locale" content="'+copy[18]+'">')
-    .replace('</head>',alternates+styles+'</head>');
-}
-
 const LANGS = ['ru', 'en', 'de', 'nl', 'uk', 'es', 'fr', 'pt'];
 // The installed IndexNow helper accepts only the four established sitemap locales.
 const INDEX_LANGS = ['ru','en','de','nl'];
@@ -112,26 +53,6 @@ function searchDayOffset(input) {
   return null;
 }
 
-const commonWeatherWords={
- ru:['погода','прогноз погоды'],uk:['погода','прогноз погоди'],
- en:['weather','weather forecast','hourly weather','forecast'],de:['wetter','wettervorhersage','wetterbericht'],
- nl:['weer','het weer','weersverwachting'],es:['el tiempo','tiempo','clima','pronóstico del tiempo'],
- fr:['météo','la météo','prévisions météo'],pt:['tempo','o tempo','previsão do tempo'],
-};
-function searchLanding(input,lang) {
-  const full=normalizeName(input);
-  const day=searchDayOffset(full), duration=periodIntent(full);
-  const slug=day===1?'tomorrow':day===2?'day-after-tomorrow':[7,14,30].includes(duration?.days)?duration.days+'-days':null;
-  if(!slug)return null;
-  const prefix=(day>0?full.replace(relativeDays[day],''):duration.city)
-    .trim().replace(/(?:^| )(?:на|for|für|voor|para|pour|de|por|à|the)$/u,'').trim();
-  const candidates=[lang,...LANGS.filter(l=>l!==lang)].filter(l=>Object.hasOwn(commonWeatherWords,l));
-  const offsetMatch=l=>normalizeName(labelForPeriod(slug,l))===full||
-    (day>0&&normalizeName(labelForPeriod(slug,l)).endsWith(full));
-  const locale=prefix?candidates.find(l=>commonWeatherWords[l].includes(prefix)):
-    (candidates.find(offsetMatch)||lang);
-  return locale?{href:landingPath(slug,locale),name:periodStrings[locale][0]+' '+labelForPeriod(slug,locale)}:null;
-}
 function searchTerms(input) {
   const full = normalizeName(input);
   const offset=searchDayOffset(full);
@@ -229,16 +150,8 @@ function brandHome(template) {
     .replace('Получаем актуальный прогноз…</div>', 'Получаем актуальный прогноз…</div><noscript><p>Метеофакт показывает почасовую погоду и прогноз на 14 дней. Откройте <a href="/ru/places/">прогнозы по странам</a>.</p></noscript>');
 }
 
-function renderPage(templates, p, l, c, eligible, related = [], pilot = null) {
+function renderPage(templates, p, l, c, eligible, related = []) {
   const m = metadata(p, l), n = nameFor(p, l);
-  const preset=periodPages[pilot?.slug], offset=preset?.offset??0, count=preset?.days??14;
-  if(preset){
-    m.heading+=' '+labelForPeriod(pilot.slug,l);
-    m.title=m.heading+(offset&&l==='ru'?' по часам':'')+' | Meteofact';
-    m.description=m.heading+'. '+(offset?periodStrings[l][12]:periodStrings[l][13]+(count===30?' '+periodStrings[l][14]:''));
-    m.canonical+=pilot.slug+'/';
-    m.alternates=Object.fromEntries(INDEX_LANGS.map(lang=>[lang,ORIGIN+pathFor(p,lang)+pilot.slug+'/']));
-  }
   let h = templates[l];
   const patch = (re, value) => {
     if (!re.test(h)) throw Error('Template mismatch: ' + re);
@@ -254,22 +167,15 @@ function renderPage(templates, p, l, c, eligible, related = [], pilot = null) {
     patch(new RegExp('<meta property="og:'+k+'" content="[^"]*">'), '<meta property="og:'+k+'" content="'+E(v)+'">');
   }
   const boot = {
-    lang: l, title: m.title, heading: m.heading, links: Object.fromEntries(LANGS.map(lang => [lang, pathFor(p, lang)+(preset?pilot.slug+'/':'')])),
+    lang: l, title: m.title, heading: m.heading, links: Object.fromEntries(LANGS.map(lang => [lang, pathFor(p, lang)])),
     place: { id: p.id, name: n, latitude: p.latitude, longitude: p.longitude },
     forecast: c?.data, at: c?.at, expires: c?.expires,
-    ...(preset?{dayOffset:offset,days:preset.days,extended:pilot.extended||undefined}:{}),
   };
   patch(/<head>/, '<head><script>window.mfSeoEnabled=true;window.mfPage=' + json(boot) + ';</script>' +
     (eligible ? (c ? alternatives : '') : '<meta name="robots" content="noindex,follow">'));
   patch(/<h1><button class="city-title" id="city"><\/button><\/h1>/,
     '<h1 class="mf-city-heading"><button class="city-title" id="city">' + E(m.heading) + '</button></h1>');
   patch(/<!-- MF_DIRECTORY -->/, directoryLink(l));
-  if(preset){
-    const base=pathFor(p,l);
-    const links=periodKeys.map(k=>'<a href="'+E(base+k+'/')+'"'+(pilot?.slug===k?' aria-current="page"':'')+'>'+E(labelForPeriod(k,l))+'</a>');
-    links.unshift('<a href="'+E(base)+'">'+E(periodStrings[l][11])+'</a>');
-    h=h.replace('<div class="day-list" id="days"></div></section>','<div class="day-list" id="days"></div><nav aria-label="'+(l==='ru'?'Прогноз по периодам':E(periodStrings[l][9]))+'" style="display:flex;flex-wrap:wrap;gap:8px 14px;padding-block:12px">'+links.join('')+'</nav></section>');
-  }
   if (related.length) {
     const title = pageLabels[l][8], country = countryName(p.country, l);
     const links = related.map(place => '<li><a href="' + E(pathFor(place,l)) + '">' +
@@ -294,32 +200,26 @@ function renderPage(templates, p, l, c, eligible, related = [], pilot = null) {
   patch(/<div id="skeleton" class="skeleton">[^<]*<\/div>/, '<div id="skeleton" class="skeleton" hidden></div>');
   patch(/<div class="weather-body" id="weatherBody" hidden>/, '<div class="weather-body" id="weatherBody">');
   patch(/<div class="primary-weather" id="current"><\/div>/,
-    '<div class="primary-weather" id="current"><div class="temperature">' + t(offset?d.daily.temperature_2m_min[offset]:d.current.temperature_2m) +
-    '</div><div class="feels">' + E(offset?offset===1?pageLabels[l][3]:periodStrings[l][16]:feels) + ' ' + t(offset?d.daily.temperature_2m_max[offset]:d.current.apparent_temperature) + '</div></div>');
+    '<div class="primary-weather" id="current"><div class="temperature">' + t(d.current.temperature_2m) +
+    '</div><div class="feels">' + E(feels) + ' ' + t(d.current.apparent_temperature) + '</div></div>');
   const afterTomorrow={ru:'Послезавтра',en:'Day after tomorrow',de:'Übermorgen',nl:'Overmorgen',uk:'Післязавтра',es:'Pasado mañana',fr:'Après-demain',pt:'Depois de amanhã'}[l];
-  const days = d.daily.time.slice(0,count).map((value, i) =>
+  const days = d.daily.time.slice(0,14).map((value, i) =>
     '<div class="day-row mf-day"><time datetime="' + E(value) + '">' + E([today,tomorrow,afterTomorrow][i] ??
       date.format(new Date(value + 'T12:00Z'))) + '</time><span class="low">' + t(d.daily.temperature_2m_min[i]) +
     '</span><span class="high">' + t(d.daily.temperature_2m_max[i]) + '</span><span class="rain">' +
     percent(d.daily.precipitation_probability_max[i]) + '</span></div>');
-  const extendedRows=count===30?(periodRows(c,pilot.extended,30,true)??[]).slice(14).map(row=>
-    '<div class="day-row mf-day mf-extended"><time datetime="'+E(row.date)+'">'+E(date.format(new Date(row.date+'T12:00Z')))+'</time><span class="low">'+t(row.min)+'</span><span class="high">'+t(row.max)+'</span><span class="rain">'+E(numberFormats[l].format(row.rain)+' '+periodStrings[l][17])+'</span></div>'):[];
   patch(/<div class="day-list" id="days"><\/div>/,
-    '<div class="day-list" id="days">' + (preset?.days?days.concat(extendedRows).join(''):days.slice(0,4).join('') +
-    '<details class="mf-ssr-days"><summary>' + E(fortnight) + '</summary>' + days.slice(4).join('') + '</details>')+'</div>');
-  if(preset?.days)patch(/<span id="periodLabel"[^>]*>[^<]*<\/span>/, '<span id="periodLabel" class="mf-period-count">'+E(new Intl.NumberFormat(l,{style:'unit',unit:'day',unitDisplay:'long'}).format(count))+'</span>');
-  if(offset)patch(/<h2 id="hourTitle">[^<]*<\/h2><span class="sub" id="hourSubtitle">[^<]*<\/span>/,
-    '<h2 id="hourTitle">'+E(offset===1?pageLabels[l][3]:periodStrings[l][16])+(l==='ru'?' по часам':'')+'</h2><span class="sub" id="hourSubtitle">'+E(date.format(new Date(d.daily.time[offset]+'T12:00Z')))+'</span>');
+    '<div class="day-list" id="days">' + days.slice(0,4).join('') +
+    '<details class="mf-ssr-days"><summary>' + E(fortnight) + '</summary>' + days.slice(4).join('') + '</details></div>');
   const windSpeed = Number.isFinite(d.current.wind_speed_10m) ? numberFormats[l].format(d.current.wind_speed_10m) + ' ' + unit : '—';
   const metrics = [[humidity, percent(d.current.relative_humidity_2m)], [wind, windSpeed]];
   patch(/<div class="metrics" id="metrics"><\/div>/, '<div class="metrics" id="metrics">' +
     metrics.map(([label,value]) => '<div class="metric-item"><div class="metric-label">' + E(label) +
       '</div><div class="metric-val">' + E(value) + '</div></div>').join('') + '</div>');
   const hour = new Date(c.at + d.utc_offset_seconds * 1000).toISOString().slice(0, 13);
-  const start = Math.max(0, d.hourly.time.findIndex(value => offset?value.startsWith(d.daily.time[offset]):value >= hour + ':00'));
-  const hourRows=offset?d.hourly.time.slice(start).slice(0,26).filter(v=>v.startsWith(d.daily.time[offset])):d.hourly.time.slice(start,start+24);
+  const start = Math.max(0, d.hourly.time.findIndex(value => value >= hour + ':00'));
   patch(/<div class="hour-strip" id="hours"><\/div>/, '<div class="hour-strip" id="hours">' +
-    hourRows.map((value, i) =>
+    d.hourly.time.slice(start, start + 24).map((value, i) =>
       '<div class="hour"><time class="hour-time" datetime="' + E(value) + '">' + E(value.slice(11,16)) +
       '</time><div class="hour-value">' + t(d.hourly.temperature_2m[start + i]) + '</div><div class="hour-secondary">' +
       percent(d.hourly.precipitation_probability[start + i]) + '</div></div>').join('') + '</div>');
@@ -341,5 +241,5 @@ function sitemap(rows, l, extra = []) {
   return xml + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
     paths.map(path => '<url><loc>' + E(ORIGIN + path) + '</loc></url>').join('') + '</urlset>';
 }
-export { LANGS, INDEX_LANGS, ORIGIN, E, pathFor, parsePath, nameFor, metadata, validForecast, forecastExpiry, forecastDayEnd, forecastURL, forecastUnits, parsePeriodPage, periodPagePaths, periodLandingPaths, renderPeriodLanding,
-  brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, searchTerms, searchDays, searchDayOffset, searchLanding, countryName, directoryLabel, directoryLink };
+export { LANGS, INDEX_LANGS, ORIGIN, E, pathFor, parsePath, nameFor, metadata, validForecast, forecastExpiry, forecastDayEnd, forecastURL, forecastUnits,
+  brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, searchTerms, searchDays, searchDayOffset, countryName, directoryLabel, directoryLink };
