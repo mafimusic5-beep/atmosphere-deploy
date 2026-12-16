@@ -39,3 +39,31 @@ curl -fsS http://127.0.0.1:8787/sitemap.xml
 Перед переключением сохраните текущий релиз, конфигурацию виртуального хоста и настройки действующего развёртывания Meteofact. Оставьте статический релиз доступным для восстановления. Проверьте Node.js, отдельно импортируйте каталог и запустите службу на loopback. Убедитесь, что `/healthz`, канонические URL, карты, четырёхъязычные прогнозы, TLS и клиентские сценарии работают. После `nginx -t` переключите только `meteofact.ru`. Для отката восстановите предыдущую конфигурацию сайта и выполните проверку и reload Nginx. Кэш, счётчики квот и GeoNames хранятся вне каталога релизов.
 
 Для Search Console, Яндекс Вебмастера и Bing Webmaster Tools подходит подтверждение через DNS. Для файлового подтверждения положите выданный платформой файл `google*.html`, `yandex_*.html` или `BingSiteAuth.xml` в читаемый сервисом каталог `$MF_DATA/verification/`. После проверки публичных ответов и подтверждения владения отправьте `https://meteofact.ru/sitemap.xml` в каждую панель.
+
+### Forecast-period SEO
+
+City pages now link to localized period pages and a no-JavaScript 1–46 day selector.
+The existing canonical city URL serves the 14-day period; /14-days/ redirects to it.
+The normal first 14 days reuse the standard cache. Later dates are explicitly marked
+as approximate regional ECMWF EC46 ensemble-mean values. The actual model can have
+fewer than 46 usable daily values; non-indexed custom pages show only available
+dates with a notice. Indexable incomplete pages return 503 rather than indexing missing data.
+
+The first 100 already eligible cities can index 3, 5, 7, 10 and 30-day pages
+in the existing enabled sitemap languages (ru/en/de/nl). A pilot warms up to ten
+ready cities; other seasonal forecasts load on demand. A shared compressed
+SQLite cache coalesces all long periods and locales per location.
+Long calls consume four weighted units and have a separate limit of 10/hour,
+50/day, 800/31 days, plus the existing global/backoff and background limits.
+Sitemaps never contact the upstream provider.
+
+Other periods are accessible but noindex by default. Melitopol/26 days is an explicit user-requested pilot, not a measured Search Console query. To adapt to measured demand,
+retrieve Search Console Search Analytics data with dimensions ["page","query"]
+and export the JSON response. Propose a reviewable allowlist (minimum three total
+impressions per city/period; maximum 200 entries):
+
+    node seo/ops/period-demand.mjs search-console.json > proposed-period-demand.json
+
+Review the proposed IDs/periods, then replace seo/period-demand.json and commit
+to the release branch. Explicit demand entries may promote periods outside the standard city cohort; they are bounded and listed in the home sitemap. Only complete, currently cached periods are listed. No automatic Search
+Console account connection or credential storage is included.

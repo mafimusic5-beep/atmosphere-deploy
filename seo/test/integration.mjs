@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { createContext, runInContext } from 'node:vm';
 import { DatabaseSync } from 'node:sqlite';
-import { searchTerms } from '../core.mjs';
+import { mergeDemand } from '../ops/period-demand.mjs';
+import { periodRows, demandMap, indexPeriods, seasonalExpiry, seasonalURL } from '../periods.mjs';
+import { searchTerms, searchDays } from '../core.mjs';
 import { nextCohort } from '../quota.mjs';
 import { openCache } from '../forecast-cache.mjs';
 import { forecastResponse } from './provider.mjs';
@@ -361,6 +363,85 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     widgets.close();
   }
 
+  at(Date.UTC(2026,11,13,12,30));
+  const base='/ru/weather/melitopol-701404/';
+  const queries=[
+    ['погода в Мелитополе на 26 дней','ru',26],
+    ['weather in Melitopol for 26 days','en',26],
+    ['погода в Мелітополі на 26 днів','uk',26],
+    ['Wetter in Melitopol 30 Tage','de',30],
+    ['weer in Melitopol 7 dagen','nl',7],
+  ];
+  for(const [q,lang,days] of queries) {
+    assert.equal(searchDays(q),days,q);
+    const results=(await (await get('/api/places?'+new URLSearchParams({q,lang}))).json()).results;
+    assert.equal(results[0].id,701404,q);
+    assert.equal(results[0].href,'/'+lang+'/weather/melitopol-701404/'+days+'-days/');
+  }
+  const shortPage=await get(base+'7-days/');
+  assert.equal(shortPage.status,200);
+  assert.equal(shortPage.headers.get('x-robots-tag'),null);
+  const seven=await shortPage.text();
+  assert.match(seven,/<h1>Погода в Мелитополе на 7 дней<\/h1>/);
+  assert.equal((seven.match(/<time datetime=/g)||[]).length,7);
+  assert.match(seven,/hreflang="en" href="https:\/\/meteofact.ru\/en\/weather\/melitopol-701404\/7-days\//);
+  assert.match(await (await get(base)).text(),/href="\/ru\/weather\/melitopol-701404\/30-days\//);
+  assert.equal((await get(base+'14-days/',{redirect:'manual'})).headers.get('location'),base);
+  assert.equal((await get(base+'forecast/?days=26',{redirect:'manual'})).headers.get('location'),base+'26-days/');
+  assert.equal((await get(base+'47-days/')).status,404);
+  assert.equal((await get(base+'forecast/?days=0')).status,404);
+  const initialCalls=countCalls();
+  const head=await get(base+'30-days/',{method:'HEAD'});
+  assert.equal(head.status,503);
+  assert.equal(countCalls(),initialCalls,'HEAD does not fetch long forecasts');
+  const pages=await Promise.all([26,30,46].map(days=>get(base+days+'-days/')));
+  for(const [i,response] of pages.entries()) {
+    const days=[26,30,46][i];
+    assert.equal(response.status,200);
+    assert.equal(response.headers.get('x-robots-tag'),days===30||days===26?null:'noindex, follow');
+    const html=await response.text();
+    assert.equal((html.match(/<time datetime=/g)||[]).length,days);
+    assert.equal((html.match(/class="extended"/g)||[]).length,days-14);
+    assert.match(html,/ECMWF EC46/);
+    assert.match(html,/30 mm/);
+    assert.match(html,/20%/);
+  }
+  assert.equal(countCalls(),initialCalls+1,'all extended horizons share one seasonal request');
+  const periodMap=await (await get('/sitemaps/ru-1.xml')).text();
+  assert.match(periodMap,/melitopol-701404\/7-days\//);
+  assert.match(periodMap,/melitopol-701404\/30-days\//);
+  assert.match(periodMap,/melitopol-701404\/26-days\//);
+  assert.doesNotMatch(periodMap,/melitopol-701404\/27-days\//);
+  assert.equal((await get(base+'27-days/')).headers.get('x-robots-tag'),'noindex, follow');
+  assert.equal((await get('/uk/weather/melitopol-701404/30-days/')).headers.get('x-robots-tag'),'noindex, follow');
+  assert.ok(indexPeriods({id:701404,rank:1},2,demandMap([{id:701404,days:26}])).includes(26));
+  assert.throws(()=>demandMap([{id:701404,days:47}]));
+  assert.deepEqual(mergeDemand([],{rows:[
+    {keys:['https://meteofact.ru'+base,'погода в Мелитополе на 26 дней'],impressions:2},
+    {keys:['https://meteofact.ru'+base,'погода в Мелитополе на 26 дней'],impressions:2},
+    {keys:['https://meteofact.ru'+base,'погода в Мелитополе на 27 дней'],impressions:1},
+    {keys:['https://example.com'+base,'погода в Мелитополе на 29 дней'],impressions:100},
+  ]}),[{id:701404,days:26}]);
+  const seasonalData=await forecastResponse(seasonalURL({latitude:1,longitude:1}),started).json();
+  assert.ok(seasonalExpiry(seasonalData,started)>started);
+  seasonalData.daily.temperature_2m_max[29]=null;
+  assert.ok(seasonalExpiry(seasonalData,started)>started);
+  assert.equal(seasonalData.daily.time.length,29);
+  assert.equal(periodRows(null,{data:seasonalData},30),null);
+  const ordinaryData=await forecastResponse(new URL('https://api.open-meteo.com/v1/forecast?current=temperature_2m&hourly=temperature_2m&daily=temperature_2m_min,temperature_2m_max,precipitation_probability_max'),started).json();
+  assert.equal(periodRows({data:ordinaryData},{data:seasonalData},30),null);
+  assert.equal(periodRows({data:ordinaryData},{data:seasonalData},30,true).length,29);
+  let longCalls=0;
+  const longCache=openCache(join(dir,'seasonal.sqlite'),url=>{
+    longCalls++;return forecastResponse(url,started);
+  },()=>started);
+  try {
+    for(let i=0;i<10;i++)assert.ok(await longCache.seasonal({latitude:1,longitude:i}));
+    assert.equal(await longCache.seasonal({latitude:1,longitude:10}),null);
+    assert.equal(longCalls,10,'seasonal requests have independent hourly limits');
+    assert.ok(await longCache.get({latitude:1,longitude:10}),'standard forecast remains available');
+  } finally { longCache.close(); }
+  console.log('Integration passed: periods, seasonal cache and quota, arbitrary search intents, canonical and sitemap;');
   console.log('Integration passed: widgets, cache and quota, regional search, SSR, backoff, sitemap and expiry');
 } finally {
   await stop();

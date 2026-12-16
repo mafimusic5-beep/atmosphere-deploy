@@ -3,10 +3,15 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 export function forecastResponse(url, now) {
   const time = new Date(now).toISOString().slice(0, 10);
   const timestamp = new Date(now).toISOString().slice(0, 16);
-  const daily = Array.from({length:14}, (_, i) =>
+  const seasonal=url.hostname==='seasonal-api.open-meteo.com';
+  const daily = Array.from({length:seasonal?46:14}, (_, i) =>
     new Date(Date.parse(time) + i * 86400000).toISOString().slice(0,10));
   const hourly = daily.flatMap(d => Array.from({length:24}, (_, h) => d + 'T' + String(h).padStart(2,'0') + ':00'));
   const fields = (section, value) => Object.fromEntries(url.searchParams.get(section).split(',').map(key => [key, value]));
+  if(seasonal) {
+    if(url.searchParams.get('models')!=='ecmwf_ec46_ensemble_mean')throw Error('wrong seasonal model');
+    return Response.json({utc_offset_seconds:0,timezone:'GMT',daily:{time:daily,...fields('daily',daily.map(()=>30))}});
+  }
   return Response.json({
     utc_offset_seconds:0, timezone:'GMT',
     current:{ time:timestamp, ...fields('current', 20) },

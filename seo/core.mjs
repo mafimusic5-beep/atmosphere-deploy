@@ -1,3 +1,4 @@
+import { periodIntent } from './period-intent.mjs';
 const LANGS = ['ru', 'en', 'de', 'nl', 'uk', 'es', 'fr', 'pt'];
 // The installed IndexNow helper accepts only the four established sitemap locales.
 const INDEX_LANGS = ['ru','en','de','nl'];
@@ -32,7 +33,7 @@ const normalizeName = s => s.normalize('NFKC').toLowerCase().replace(/ё/g, 'е'
 const locative = new Map(Object.entries({
   Мелитополь: 'Мелитополе', Москва: 'Москве', 'Санкт-Петербург': 'Санкт-Петербурге',
   Берлин: 'Берлине', Лондон: 'Лондоне', Амстердам: 'Амстердаме', Париж: 'Париже',
-  Киев: 'Киеве', Минск: 'Минске', Псков:'Пскове', Рыбинск:'Рыбинске', 'Великий Новгород':'Великом Новгороде',
+  Мелітополь: 'Мелітополі', Київ: 'Києві', Киев: 'Киеве', Минск: 'Минске', Псков:'Пскове', Рыбинск:'Рыбинске', 'Великий Новгород':'Великом Новгороде',
 }));
 const nominative = new Map([...locative].map(([name, inflected]) => [normalizeName(inflected), normalizeName(name)]));
 const ukrainianSearch = new Map();
@@ -40,11 +41,12 @@ for(const names of Object.values(ukrainianNames))for(const [ascii,name] of Objec
   const key=normalizeName(name);ukrainianSearch.set(key,[...(ukrainianSearch.get(key)||[]),normalizeName(ascii)]);
 }
 const intentSuffix = / (?:сьогодні|за годинами|погодинно|на тиждень|на 7 днів|на 14 днів|сегодня|завтра|почасово|по часам|на (?:(?:эту|следующую) неделю|неделю|7 дней|14 дней|2 недели)|today|tomorrow|hourly|now|(?:this|next) week|(?:(?:for the |the )?next )?(?:7|14)(?: days| day forecast)|heute und morgen|heute|morgen|nächste woche|stündlich|(?:7|14) tage|vandaag|per uur|(?:de )?komende week|volgende week|(?:7|14) dagen|weather forecast|weather|wetter|weer|погода|hoy|mañana|por horas|(?:7|14) días|esta semana|aujourd hui|demain|par heure|(?:7|14) jours|cette semaine|hoje|amanhã|por hora|(?:7|14) dias|esta semana)$/u;
+function searchDays(input) { return periodIntent(normalizeName(input))?.days ?? null; }
 function searchTerms(input) {
   const full = normalizeName(input);
-  let city = full.replace(/^(?:(?:почасовая |погодинна )?погода|прогноз погоды|прогноз погоди|температура)(?: в| во| у)? |^(?:(?:hourly )?weather(?: forecast)?(?: in| for)?|wetter(?: in| für)?|(?:het )?weer(?: in| voor)?|(?:el )?tiempo(?: en)?|pronóstico(?: del tiempo)?(?: en| para)?|météo(?: à| en| pour)?|(?:o )?tempo(?: em)?|previsão(?: do tempo)?(?: em| para)?) /u, '');
+  let city = (periodIntent(full)?.city || full).replace(/^(?:(?:почасовая |погодинна )?погода|прогноз погоды|прогноз погоди|температура)(?: в| во| у)? |^(?:(?:hourly )?weather(?: forecast)?(?: in| for)?|wetter(?: in| für)?|(?:het )?weer(?: in| voor)?|(?:el )?tiempo(?: en)?|pronóstico(?: del tiempo)?(?: en| para)?|météo(?: à| en| pour)?|(?:o )?tempo(?: em)?|previsão(?: do tempo)?(?: em| para)?) /u, '');
   while (intentSuffix.test(city)) city = city.replace(intentSuffix, '');
-  return [...new Set([nominative.get(city), city, ...(ukrainianSearch.get(city)||[]), full].filter(s => s?.length >= 2))];
+  return [...new Set([nominative.get(city), city, ...(ukrainianSearch.get(nominative.get(city)||city)||[]), full].filter(s => s?.length >= 2))];
 }
 const regions = Object.fromEntries(LANGS.map(lang => [lang, new Intl.DisplayNames(lang, { type: 'region' })]));
 const countryName = (country, lang) => /^[A-Z]{2}$/.test(country) ? regions[lang].of(country) : '';
@@ -221,9 +223,9 @@ const sitemapIndex = shards => xml + '<sitemapindex xmlns="http://www.sitemaps.o
   ['home', ...INDEX_LANGS.flatMap(l => shards.map(i => l + '-' + i))].map(shard => '<sitemap><loc>' + ORIGIN + '/sitemaps/' +
     shard + '.xml</loc></sitemap>').join('') + '</sitemapindex>';
 function sitemap(rows, l, extra = []) {
-  const paths = l ? rows.map(p => pathFor(p, l)) : ['/',...extra];
+  const paths = l ? [...rows.map(p => pathFor(p, l)),...extra] : ['/',...extra];
   return xml + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
     paths.map(path => '<url><loc>' + E(ORIGIN + path) + '</loc></url>').join('') + '</urlset>';
 }
 export { LANGS, INDEX_LANGS, ORIGIN, E, pathFor, parsePath, nameFor, metadata, validForecast, forecastExpiry, forecastDayEnd, forecastURL, forecastUnits,
-  brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, searchTerms, countryName, directoryLabel, directoryLink };
+  brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, searchTerms, searchDays, countryName, directoryLabel, directoryLink };

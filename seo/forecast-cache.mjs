@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { forecastURL, validForecast, forecastExpiry, forecastDayEnd, forecastUnits } from './core.mjs';
+import { seasonalURL, seasonalExpiry, seasonalUnits } from './periods.mjs';
 import { backgroundShare, limits, minute, nextCohort } from './quota.mjs';
 
 const maxInFlight = 8;
@@ -34,6 +35,7 @@ export function openCache(path, request = fetch, now = Date.now) {
   let backgroundInFlight = 0, widgetInFlight = 0;
   const widgetHourKey = hour => 'widget-hour-' + String(hour).padStart(10,'0');
   const widgetSums = db.prepare('SELECT COALESCE(SUM(value),0) AS count FROM settings WHERE key BETWEEN ? AND ?');
+  const seasonalHourKey = hour => 'seasonal-hour-' + String(hour).padStart(10,'0');
   const widgetCounts = [[1,12],[24,90],[31*24,1000]];
   const clearWidgetUsage = db.prepare('DELETE FROM settings WHERE key BETWEEN ? AND ?');
   const load = db.prepare('SELECT * FROM forecasts WHERE key=? AND expires>?');
@@ -47,7 +49,7 @@ export function openCache(path, request = fetch, now = Date.now) {
     ON CONFLICT(minute) DO UPDATE SET total=total+excluded.total,foreground=foreground+excluded.foreground`);
   const flights = new Map(), failures = new Map();
   const keyFor = p => [p.latitude, p.longitude].join(',');
-  function reserve(background, weight, endpoint, widget = false) {
+  function reserve(background, weight, endpoint, widget = false, seasonal = false) {
     const time = now(), bucket = Math.floor(time / minute);
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -62,6 +64,11 @@ export function openCache(path, request = fetch, now = Date.now) {
         if (widgetCounts.some(([window,limit]) => widgetSums.get(widgetHourKey(hour-window),key).count >= limit)) return false;
         increment.run(key);
         increment.run('widgetForecastRequests');
+      }
+      if (seasonal) {
+        const hour = Math.floor(bucket / 60), key = seasonalHourKey(hour);
+        if ([[1,10],[24,50],[31*24,800]].some(([window,limit])=>widgetSums.get(seasonalHourKey(hour-window),key).count>=limit)) return false;
+        increment.run(key);
       }
       debit.run(bucket, weight, background ? 0 : weight);
       increment.run(endpoint);
@@ -167,6 +174,40 @@ export function openCache(path, request = fetch, now = Date.now) {
     return result || (row && row.expires > now() ? (background ? true : decode(row)) : null);
   }
 
+  const seasonalKey = place => 'ec46-v1:' + keyFor(place);
+  function cachedSeasonal(place) {
+    const row=load.get(seasonalKey(place),now());
+    return row?decode(row):null;
+  }
+  async function seasonal(place, head=false) {
+    const key=seasonalKey(place), row=cachedSeasonal(place);
+    if(row||head)return row;
+    let pending=flights.get(key);
+    if(!pending && flights.size<maxInFlight && backgroundInFlight<maxBackgroundInFlight &&
+        (failures.get(key)??0)<=now() && reserve(true,seasonalUnits,'seasonalRequests',false,true)) {
+      backgroundInFlight++;
+      pending=(async()=>{
+        try {
+          const data=await (await upstream(seasonalURL(place))).json();
+          const at=now(),expires=seasonalExpiry(data,at);
+          if(expires<=at)throw Error('Invalid or expired seasonal forecast');
+          save.run(key,at,expires,gzipSync(JSON.stringify(data)));
+          return {data,at,expires};
+        } catch(error) {
+          failures.set(key,now()+15*minute);
+          if(failures.size>2000)failures.delete(failures.keys().next().value);
+          console.warn(error.message);
+          return null;
+        } finally {
+          flights.delete(key);
+          backgroundInFlight--;
+        }
+      })();
+      flights.set(key,pending);
+    }
+    return pending?await pending:null;
+  }
+
   function cohort(floor, ceiling) {
     if (floor === ceiling) return floor;
     const time = now();
@@ -215,6 +256,8 @@ export function openCache(path, request = fetch, now = Date.now) {
       return row ? decode(row) : null;
     },
     geocode,
+    seasonal,
+    cachedSeasonal,
     cohort,
     useCatalog(version) {
       if (setting.get('catalog')?.value === version) return;
@@ -244,6 +287,7 @@ export function openCache(path, request = fetch, now = Date.now) {
       clearForecasts.run(time - 24 * 60 * minute);
       clearReady.run(time - sitemapGrace);
       clearUsage.run(Math.floor(time / minute) - 31 * 1440 - 1);
+      clearWidgetUsage.run(seasonalHourKey(0),seasonalHourKey(Math.floor(time/(60*minute))-31*24-1));
       clearWidgetUsage.run(widgetHourKey(0),widgetHourKey(Math.floor(time / (60 * minute)) - 31*24 - 1));
     },
     close: () => db.close(),
