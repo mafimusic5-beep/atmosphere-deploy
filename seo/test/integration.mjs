@@ -402,6 +402,9 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     const group=html.match(/<div class="mf-period-presets"[^>]*>([\s\S]*?)<\/div>/)[1];
     assert.deepEqual([...group.matchAll(/data-days="(\d+)"/g)].map(m=>Number(m[1])),[7,14,30]);
     assert.match(group,/data-days="14" aria-pressed="true"/);
+    for(const n of [7,14,30])assert.match(group,new RegExp('data-days="'+n+'"[^>]*aria-label="'+n+' дней"[^>]*>'+n+'</button>'));
+    assert.match(html,/\.mf-forecast-head\{[^}]*flex-wrap:nowrap/);
+    assert.doesNotMatch(html,/\.mf-period-presets:not\(\[hidden\]\)\{[^}]*flex:1 0 100%/);
     assert.doesNotMatch(html,/href="[^"]+\/\d+-days\//);
   }
   assert.match(city,/<title>Погода в Мелитополе.*30 дней/);
