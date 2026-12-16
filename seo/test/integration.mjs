@@ -386,6 +386,9 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   const city=await page.text();
   for(const html of [city,shell]) {
     assert.deepEqual([...html.matchAll(/\/app\.js\?v=[a-zA-Z0-9_-]+/g)].map(m=>m[0]),[assetPath,assetPath]);
+    const promoStart=html.indexOf('id="mfWidgetPromo"'),headerStart=html.indexOf('<div class="plain-brand">'),weatherStart=html.indexOf('id="weatherBody"');
+    assert.ok(promoStart>=0 && promoStart<headerStart && headerStart<weatherStart,'widget navigation is above the header, never inside the weather forecast');
+    assert.equal((html.match(/id="mfWidgetPromo"/g)||[]).length,1,'one widget navigation link');
     assert.match(html,/id="periodControls"/);
     assert.match(html,/data-days="7"/);
     assert.match(html,/data-days="14"/);

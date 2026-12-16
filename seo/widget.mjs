@@ -80,7 +80,7 @@ export function parseFrame(path) {
 }
 export const widgetLink = (lang,id = '') => '<a class="footer-credit" id="mfWidget" href="' + builderPath(lang) +
   (id ? '?city=' + id : '') + '">' + E(({ru:'Виджет погоды',en:'Weather widget',de:'Wetter-Widget',nl:'Weerwidget',uk:'Віджет погоди',es:'Widget del tiempo',fr:'Widget météo',pt:'Widget meteorológico'})[lang]) + '</a>';
-export function widgetPromo(lang,id='') {const x=studio[lang];return '<a class="mf-widget-promo" id="mfWidgetPromo" href="'+builderPath(lang)+(id?'?city='+id:'')+'" data-labels="'+E(JSON.stringify(studio))+'">'+brandMark+'<span><strong>'+E(x[0])+'</strong><small>'+E(x[1])+'</small></span><span class="mf-widget-action">'+E(x[2])+' →</span></a>';}
+export function widgetPromo(lang,id='') {const x=studio[lang];return '<a class="mf-widget-promo" id="mfWidgetPromo" href="'+builderPath(lang)+(id?'?city='+id:'')+'" data-labels="'+E(JSON.stringify(studio))+'"><strong>'+E(x[0])+'</strong><span class="mf-widget-action">'+E(x[2])+' →</span></a>';}
 const scriptData = value => JSON.stringify(value).replace(/</g,'\\u003c');
 
 function embedCode(url, size, title) {
