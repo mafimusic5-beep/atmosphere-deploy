@@ -395,12 +395,13 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.match(html,/data-day-offset="1"/);
     assert.match(html,/data-day-offset="2"/);
     assert.ok(html.indexOf('id="periodControls"')<html.indexOf('id="current"'));
-    for(const n of [7,14,30])assert.match(html,new RegExp('<option value="'+n+'"'));
-    assert.match(html,/id="periodSelect"/);
-    const periodPicker=html.indexOf('id="periodSelect"'),forecastDays=html.indexOf('id="forecastDays"'),dailyList=html.indexOf('id="days"');
-    assert.ok(forecastDays<periodPicker && periodPicker<dailyList,'period selection belongs in the daily forecast header');
-    assert.equal((html.match(/id="periodSelect"/g)||[]).length,1);
-    assert.match(html,/<option value="46">46 дней<\/option>/);
+    const periodPicker=html.indexOf('id="periodPicker"'),forecastDays=html.indexOf('id="forecastDays"'),dailyList=html.indexOf('id="days"');
+    assert.ok(forecastDays<periodPicker && periodPicker<dailyList,'period buttons belong in the daily forecast header');
+    assert.match(html,/<h2>Ближайшие дни <span id="periodLabel"[^>]*>14 дней<\/span><\/h2>/);
+    assert.doesNotMatch(html,/<select id="periodSelect"/);
+    const group=html.match(/<div class="mf-period-presets"[^>]*>([\s\S]*?)<\/div>/)[1];
+    assert.deepEqual([...group.matchAll(/data-days="(\d+)"/g)].map(m=>Number(m[1])),[7,14,30]);
+    assert.match(group,/data-days="14" aria-pressed="true"/);
     assert.doesNotMatch(html,/href="[^"]+\/\d+-days\//);
   }
   assert.match(city,/<title>Погода в Мелитополе.*30 дней/);
@@ -442,6 +443,10 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   assert.equal((await get('/api/forecast/extended?id=99999')).status,404);
   // Execute the exact browser data selection logic in isolation.
   const source=await (await get(assetPath)).text();
+  const formatLogic=source.slice(source.indexOf('function formatPeriod('),source.indexOf('function periodControls('));
+  const formatContext=createContext({Intl,mfLocale:()=> 'ru-RU'});
+  runInContext(formatLogic,formatContext);
+  for(const n of [7,14,26,30])assert.equal(runInContext('formatPeriod('+n+')',formatContext),n+' дней');
   const logic=source.slice(source.indexOf('function periodDisplayRows('),source.indexOf('function resetExtended('));
   const short=(await (await get('/api/forecast?id=701404')).json()).data.daily;
   const long=(await (await get(extended)).json()).data.daily;
