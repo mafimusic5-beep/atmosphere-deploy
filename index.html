@@ -171,6 +171,7 @@ mfClearLegacyLanguage();
 const mfTemporaryLanguage=mfConsumeLanguage();
 async function mfSetLanguage(value){
  if(value!=='auto'&&!mfValidLanguage(value))return;
+ if(window.mfLocalPeriod){const lang=value==='auto'?await mfDetectLanguage():value;location.assign('/'+lang+'/weather/'+window.mfLocalPeriod.slug+'/');return}
  if(window.mfPage){location.assign(window.mfPage.links[value==='auto'?await mfDetectLanguage():value]);return}
  history.replaceState(null,'',location.pathname+location.search+(value==='auto'?'':'#mf-once-lang='+value));
  location.reload();
@@ -194,7 +195,7 @@ async function mfDetectLanguage(){
  const lang=String(browser).toLowerCase().split(/[-_]/)[0];return mfValidLanguage(lang)?lang:'en';
 }
 window.mfReady=(async()=>{
- window.mfLang=mfValidLanguage(window.mfPage?.lang)?window.mfPage.lang:(mfTemporaryLanguage||await mfDetectLanguage());
+ window.mfLang=window.mfLocalPeriod?window.mfLocalPeriod.lang:(mfValidLanguage(window.mfPage?.lang)?window.mfPage.lang:(mfTemporaryLanguage||await mfDetectLanguage()));
 })();
 window.mfStatic=function(){
  document.documentElement.lang=mfLang;document.title=mfT(document.title);
