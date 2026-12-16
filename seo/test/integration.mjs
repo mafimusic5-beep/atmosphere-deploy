@@ -74,6 +74,38 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   await start();
   assert.equal((await get('/healthz')).status, 200);
   const shell = await (await get('/')).text();
+  // Exercise the production startup policy with simulated browser permission states.
+  const app = await (await get('/app.js')).text();
+  const geoStartup = app.slice(app.indexOf('function startLocationOrForecast(){'),app.indexOf("$('loc').onclick=",app.indexOf('function startLocationOrForecast(){')));
+  async function checkGeo({landing=false,city=false,saved=false,secure=true,permission='prompt',seen=false,interaction=false}, expected) {
+    const calls=[], state=new Map(seen ? [['meteofact.locationPrompted','1']] : []);
+    const context=createContext({
+      window:{mfPage:city},localPeriod:landing,last:saved,validPlace:p=>p,place:'home',isSecureContext:secure,
+      locRequest:0,request:0,
+      navigator:{geolocation:{},permissions:permission==='unsupported'?undefined:{
+        query:async({name})=>{assert.equal(name,'geolocation');if(interaction)context.locRequest++;if(permission==='error')throw Error('not supported');return {state:permission};}
+      }},
+      sessionStorage:{getItem:k=>state.get(k),setItem:(k,v)=>state.set(k,v)},
+      load:()=>calls.push('forecast'),locate:quiet=>{assert.equal(quiet,true);calls.push('home-location')},
+      locateForPeriod:()=>calls.push('period-location')
+    });
+    await runInContext(geoStartup+'\nstartLocationOrForecast()',context);
+    assert.deepEqual(calls,expected);
+    if(permission!=='granted'&&expected.some(c=>c.endsWith('location')))assert.equal(state.get('meteofact.locationPrompted'),'1');
+  }
+  await checkGeo({},['home-location']);
+  await checkGeo({landing:true},['period-location']);
+  await checkGeo({landing:true,permission:'denied'},[]);
+  await checkGeo({permission:'denied'},['forecast']);
+  await checkGeo({landing:true,seen:true},[]);
+  await checkGeo({landing:true,seen:true,permission:'granted'},['period-location']);
+  await checkGeo({saved:true},['forecast']);
+  await checkGeo({city:true},['forecast']);
+  await checkGeo({secure:false},['forecast']);
+  await checkGeo({landing:true,permission:'unsupported'},['period-location']);
+  await checkGeo({landing:true,permission:'error'},['period-location']);
+  await checkGeo({interaction:true},[]);
+
   // Run the actual inline locale implementation with simulated Cloudflare countries.
   const languageScript = shell.slice(shell.indexOf('const mfSupportedLanguages='),shell.indexOf('window.mfReady='));
   assert.ok(languageScript.includes('async function mfDetectLanguage()'));

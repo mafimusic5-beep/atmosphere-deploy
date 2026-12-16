@@ -320,22 +320,40 @@ $('query').addEventListener('input',()=>{clearTimeout(timer);const id=++searchRe
  document.addEventListener('pointerdown',e=>{if(!form.contains(e.target)&&!popup.contains(e.target))close()});
 })();
 async function locate(quiet=false){const id=++locRequest;if(!quiet){$('loc').disabled=true;$('dialogLoc').disabled=true;$('headerLoc').disabled=true;$('headerLoc').setAttribute('aria-busy','true');$('locationNote').textContent=mfT("Определяем местоположение…")}try{let p;if(isSecureContext&&navigator.geolocation){const x=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,no,{timeout:8500,maximumAge:300000,enableHighAccuracy:false}));p={name:mfT("Моё местоположение"),latitude:+x.coords.latitude.toFixed(3),longitude:+x.coords.longitude.toFixed(3)};locationHint=mfT("По геолокации устройства")}else{if(quiet)return;if(localPeriod)throw Error('Geolocation unavailable');const x=await get('https://ipapi.co/json/',4500);if(!Number.isFinite(x.latitude)||!Number.isFinite(x.longitude))throw Error();p={name:x.city||mfT("Моё местоположение"),latitude:x.latitude,longitude:x.longitude,country:x.country_name};locationHint=mfT("Приблизительно по IP")}if(id!==locRequest)return;if(localPeriod){privateLocationKey=key(p);localGeoPending=true}if($('dialog').open)$('dialog').close();if(window.mfPage){storage('atmosphere.place',p);location.assign('/');return}await load(p)}catch{if(id===locRequest&&quiet)return load(place);if(id===locRequest){$('locationNote').textContent=mfT("Не удалось определить город. Выберите его через поиск.");if($('localPeriodStatus')){$('localPeriodStatus').textContent=mfT("Не удалось определить город. Выберите его через поиск.");$('localPeriodStatus').hidden=false}if(!$('dialog').open&&!localPeriod)notice(mfT("Геолокация недоступна. Выберите город через поиск."),false)}}finally{if(!quiet){$('loc').disabled=false;$('dialogLoc').disabled=false;$('headerLoc').disabled=false;$('headerLoc').removeAttribute('aria-busy')}}}
+async function locateForPeriod(){
+ const geo=$('localPeriodLocation'), info=$('localPeriodStatus');
+ geo.disabled=true;info.textContent=mfT("Определяем местоположение…");info.hidden=false;
+ try{await locate()}finally{geo.disabled=false}
+}
 if(localPeriod){
- const geo=$('localPeriodLocation'), search=$('localPeriodSearch'), info=$('localPeriodStatus');
+ const geo=$('localPeriodLocation'), search=$('localPeriodSearch');
  geo.hidden=search.hidden=false;
- geo.onclick=async()=>{geo.disabled=true;info.textContent=mfT("Определяем местоположение…");info.hidden=false;try{await locate()}finally{geo.disabled=false}};
+ geo.onclick=locateForPeriod;
  search.onclick=()=>openSearch();
+}
+function startLocationOrForecast(){
+ const fallback=()=>{if(!localPeriod)return load(place)};
+ if(window.mfPage||(!localPeriod&&validPlace(last))||!isSecureContext||!navigator.geolocation)return fallback();
+ const initialLocationRequest=locRequest;
+ const start=permission=>{
+  if(request||locRequest!==initialLocationRequest)return;
+  if(permission?.state==='denied')return fallback();
+  if(permission?.state!=='granted'){
+   // Do not repeat a dismissed prompt while the visitor browses this tab.
+   try{
+    const k='meteofact.locationPrompted';
+    if(sessionStorage.getItem(k))return fallback();
+    sessionStorage.setItem(k,'1');
+   }catch{}
+  }
+  return localPeriod?locateForPeriod():locate(true);
+ };
+ if(navigator.permissions?.query){
+  try{return navigator.permissions.query({name:'geolocation'}).then(start,()=>start())}catch{}
+ }
+ return start();
 }
 $('loc').onclick=()=>locate();$('dialogLoc').onclick=()=>locate();window.addEventListener('online',()=>{if((!localPeriod||loadedAt)&&!$('refresh').disabled&&(!loadedAt||Date.now()-loadedAt>900000))load(pendingPlace,true)});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!$('refresh').disabled&&loadedAt&&Date.now()-loadedAt>900000&&navigator.onLine!==false)load(pendingPlace,true)});if(window.mfPage?.forecast&&Number.isFinite(window.mfPage.at)){
  const p=window.mfPage.place,d=window.mfPage.forecast,at=window.mfPage.at;
  pendingPlace=p;forecastExpires=window.mfPage.expires;storage(key(p),{data:d,at,expires:forecastExpires});use(p,d,at)
-}else if(localPeriod){
- // A new visitor chooses a city; do not assume one or prompt for location on arrival.
-}else if(!window.mfPage&&!validPlace(last)&&isSecureContext&&navigator.geolocation&&navigator.permissions){
- const initialLocationRequest=locRequest;
- const start=p=>{
-  if(request||locRequest!==initialLocationRequest)return;
-  if(p?.state==='granted')locate(true);else load(place)
- };
- navigator.permissions.query({name:'geolocation'}).then(start,()=>start())
-}else load(place);
+}else startLocationOrForecast();
