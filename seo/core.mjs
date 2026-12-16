@@ -42,9 +42,22 @@ for(const names of Object.values(ukrainianNames))for(const [ascii,name] of Objec
 }
 const intentSuffix = / (?:сьогодні|за годинами|погодинно|на тиждень|на 7 днів|на 14 днів|сегодня|завтра|почасово|по часам|на (?:(?:эту|следующую) неделю|неделю|7 дней|14 дней|2 недели)|today|tomorrow|hourly|now|(?:this|next) week|(?:(?:for the |the )?next )?(?:7|14)(?: days| day forecast)|heute und morgen|heute|morgen|nächste woche|stündlich|(?:7|14) tage|vandaag|per uur|(?:de )?komende week|volgende week|(?:7|14) dagen|weather forecast|weather|wetter|weer|погода|hoy|mañana|por horas|(?:7|14) días|esta semana|aujourd hui|demain|par heure|(?:7|14) jours|cette semaine|hoje|amanhã|por hora|(?:7|14) dias|esta semana)$/u;
 function searchDays(input) { return periodIntent(normalizeName(input))?.days ?? null; }
+const relativeDays = [
+  /(?:^| )(?:сегодня|сьогодні|today|heute|vandaag|hoy|aujourd hui|hoje)$/u,
+  /(?:^| )(?:на |for )?(?:завтра|tomorrow|morgen|mañana|demain|amanhã)$/u,
+  /(?:^| )(?:на |for (?:the )?)?(?:послезавтра|после завтра|післязавтра|day after tomorrow|übermorgen|overmorgen|pasado mañana|après demain|depois de amanhã)$/u,
+];
+function searchDayOffset(input) {
+  const full=normalizeName(input);
+  for(const i of [2,1,0])if(relativeDays[i].test(full))return i;
+  return null;
+}
+
 function searchTerms(input) {
   const full = normalizeName(input);
-  let city = (periodIntent(full)?.city || full).replace(/^(?:(?:почасовая |погодинна )?погода|прогноз погоды|прогноз погоди|температура)(?: в| во| у)? |^(?:(?:hourly )?weather(?: forecast)?(?: in| for)?|wetter(?: in| für)?|(?:het )?weer(?: in| voor)?|(?:el )?tiempo(?: en)?|pronóstico(?: del tiempo)?(?: en| para)?|météo(?: à| en| pour)?|(?:o )?tempo(?: em)?|previsão(?: do tempo)?(?: em| para)?) /u, '');
+  const offset=searchDayOffset(full);
+  const query=offset===null?full:full.replace(relativeDays[offset],'').trim();
+  let city = (periodIntent(query)?.city || query).replace(/^(?:(?:почасовая |погодинна )?погода|прогноз погоды|прогноз погоди|температура)(?: в| во| у)? |^(?:(?:hourly )?weather(?: forecast)?(?: in| for)?|wetter(?: in| für)?|(?:het )?weer(?: in| voor)?|(?:el )?tiempo(?: en)?|pronóstico(?: del tiempo)?(?: en| para)?|météo(?: à| en| pour)?|(?:o )?tempo(?: em)?|previsão(?: do tempo)?(?: em| para)?) /u, '');
   while (intentSuffix.test(city)) city = city.replace(intentSuffix, '');
   return [...new Set([nominative.get(city), city, ...(ukrainianSearch.get(nominative.get(city)||city)||[]), full].filter(s => s?.length >= 2))];
 }
@@ -65,11 +78,11 @@ function metadata(p, l) {
     de: 'heute, morgen, 7, 14 und 30 Tage', nl: 'vandaag, morgen, 7, 14 en 30 dagen', uk: 'сьогодні, завтра, на 7, 14 і 30 днів', es:'hoy, mañana, 7, 14 y 30 días',fr:'aujourd’hui, demain, 7, 14 et 30 jours',pt:'hoje, amanhã, 7, 14 e 30 dias',
   }[l];
   const description = {
-    ru: 'Погода по часам, на неделю, 14 и 30 дней. Долгосрочный прогноз ориентировочный. Температура, вероятность осадков, ветер и влажность.',
-    en: 'Hourly, weekly, 14-day and approximate 30-day weather with temperatures, chance of rain, wind and humidity.',
+    ru: 'Погода сегодня, завтра и послезавтра по часам, прогноз на неделю, 14 и 30 дней. Долгосрочный прогноз ориентировочный. Температура, вероятность осадков, ветер и влажность.',
+    en: 'Hourly weather today, tomorrow and the day after, plus weekly, 14-day and approximate 30-day forecasts with temperatures, chance of rain, wind and humidity.',
     de: 'Wetter pro Stunde, für 7 und 14 Tage und eine ungefähre 30-Tage-Prognose. Temperatur, Regenwahrscheinlichkeit, Wind und Luftfeuchtigkeit.',
     nl: 'Weer per uur, voor een week en 14 dagen, met een indicatie voor 30 dagen. Temperatuur, neerslagkans, wind en luchtvochtigheid.',
-    uk: 'Погода за годинами, на тиждень, 14 днів та орієнтовно на 30 днів. Температура, ймовірність опадів, вітер і вологість.',
+    uk: 'Погода сьогодні, завтра та післязавтра за годинами, прогноз на тиждень, 14 днів та орієнтовно на 30 днів. Температура, ймовірність опадів, вітер і вологість.',
     es:'Pronóstico por horas, semanal, de 14 días y aproximado de 30 días. Temperatura, probabilidad de precipitación, viento y humedad.',
     fr:'Prévisions horaires, à 7 et 14 jours et tendance à 30 jours. Température, probabilité de précipitations, vent et humidité.',
     pt:'Previsão horária, semanal, para 14 dias e tendência a 30 dias. Temperatura, probabilidade de precipitação, vento e humidade.',
@@ -189,8 +202,9 @@ function renderPage(templates, p, l, c, eligible, related = []) {
   patch(/<div class="primary-weather" id="current"><\/div>/,
     '<div class="primary-weather" id="current"><div class="temperature">' + t(d.current.temperature_2m) +
     '</div><div class="feels">' + E(feels) + ' ' + t(d.current.apparent_temperature) + '</div></div>');
+  const afterTomorrow={ru:'Послезавтра',en:'Day after tomorrow',de:'Übermorgen',nl:'Overmorgen',uk:'Післязавтра',es:'Pasado mañana',fr:'Après-demain',pt:'Depois de amanhã'}[l];
   const days = d.daily.time.slice(0,14).map((value, i) =>
-    '<div class="day-row mf-day"><time datetime="' + E(value) + '">' + E([today,tomorrow][i] ??
+    '<div class="day-row mf-day"><time datetime="' + E(value) + '">' + E([today,tomorrow,afterTomorrow][i] ??
       date.format(new Date(value + 'T12:00Z'))) + '</time><span class="low">' + t(d.daily.temperature_2m_min[i]) +
     '</span><span class="high">' + t(d.daily.temperature_2m_max[i]) + '</span><span class="rain">' +
     percent(d.daily.precipitation_probability_max[i]) + '</span></div>');
@@ -228,4 +242,4 @@ function sitemap(rows, l, extra = []) {
     paths.map(path => '<url><loc>' + E(ORIGIN + path) + '</loc></url>').join('') + '</urlset>';
 }
 export { LANGS, INDEX_LANGS, ORIGIN, E, pathFor, parsePath, nameFor, metadata, validForecast, forecastExpiry, forecastDayEnd, forecastURL, forecastUnits,
-  brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, searchTerms, searchDays, countryName, directoryLabel, directoryLink };
+  brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, searchTerms, searchDays, searchDayOffset, countryName, directoryLabel, directoryLink };

@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { setInterval } from 'node:timers';
 import {
   LANGS, INDEX_LANGS, ORIGIN, E, parsePath, pathFor, nameFor, brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap,
-  searchTerms, searchDays, countryName, directoryLabel, directoryLink,
+  searchTerms, searchDays, searchDayOffset, countryName, directoryLabel, directoryLink,
 } from './core.mjs';
 import { parsePeriod } from './periods.mjs';
 import { openCache } from './forecast-cache.mjs';
@@ -256,6 +256,8 @@ const server = createServer(async (req, res) => {
       }
       const days=searchDays(q);
       if(days)results=results.map(result=>({...result,days}));
+      const dayOffset=searchDayOffset(q);
+      if(dayOffset!==null)results=results.map(result=>({...result,dayOffset}));
       return send(req, res, 200, JSON_TYPE, JSON.stringify({ results }), noindex);
     }
     if (path === '/api/forecast') {

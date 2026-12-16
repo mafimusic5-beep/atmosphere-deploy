@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createContext, runInContext } from 'node:vm';
 import { DatabaseSync } from 'node:sqlite';
 import { periodRows, seasonalExpiry, seasonalURL } from '../periods.mjs';
-import { searchTerms, searchDays } from '../core.mjs';
+import { searchTerms, searchDays, searchDayOffset } from '../core.mjs';
 import { nextCohort } from '../quota.mjs';
 import { openCache } from '../forecast-cache.mjs';
 import { forecastResponse } from './provider.mjs';
@@ -390,14 +390,28 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.ok(promoStart>=0 && promoStart<headerStart && headerStart<weatherStart,'widget navigation is above the header, never inside the weather forecast');
     assert.equal((html.match(/id="mfWidgetPromo"/g)||[]).length,1,'one widget navigation link');
     assert.match(html,/id="periodControls"/);
-    assert.match(html,/data-days="7"/);
-    assert.match(html,/data-days="14"/);
-    assert.match(html,/data-days="30"/);
+    assert.match(html,/data-day-offset="0"/);
+    assert.match(html,/data-day-offset="1"/);
+    assert.match(html,/data-day-offset="2"/);
+    assert.ok(html.indexOf('id="periodControls"')<html.indexOf('id="current"'));
+    for(const n of [7,14,30])assert.match(html,new RegExp('<option value="'+n+'"'));
     assert.match(html,/id="periodSelect"/);
-    assert.match(html,/<option value="46">46<\/option>/);
+    assert.match(html,/<option value="46">46 дней<\/option>/);
     assert.doesNotMatch(html,/href="[^"]+\/\d+-days\//);
   }
   assert.match(city,/<title>Погода в Мелитополе.*30 дней/);
+  assert.match(city,/<time datetime="[^"]+">Послезавтра<\/time>/);
+  for(const [q,lang,offset] of [
+    ['погода в Мелитополе завтра','ru',1],['погода в Мелитополе на завтра','ru',1],['погода в Мелитополе послезавтра','ru',2],
+    ['погода в Мелітополі післязавтра','uk',2],['Melitopol weather day after tomorrow','en',2],
+    ['Wetter in Melitopol übermorgen','de',2],['weer in Melitopol overmorgen','nl',2]
+  ]){
+    assert.equal(searchDayOffset(q),offset,q);
+    const results=(await (await get('/api/places?'+new URLSearchParams({q,lang}))).json()).results;
+    assert.equal(results[0].id,701404,q);
+    assert.equal(results[0].dayOffset,offset,q);
+    assert.equal(results[0].href,'/'+lang+'/weather/melitopol-701404/');
+  }
   assert.match(city,/rel="canonical" href="https:\/\/meteofact.ru\/ru\/weather\/melitopol-701404\/"/);
   for(const path of ['7-days/','14-days/','26-days/','30-days/','46-days/','forecast/?days=26']){
     const redirect=await get(base+path,{redirect:'manual'});
