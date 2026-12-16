@@ -160,6 +160,27 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.ok(html.includes('window.mfLocalPeriod={"slug":"'+key+'"'),path);
   }
   assert.equal((await get('/ru/weather/tomorrow',{redirect:'manual'})).headers.get('location'),'/ru/weather/tomorrow/');
+  const langQueries={ru:'погода на завтра',en:'weather tomorrow',de:'Wetter morgen',nl:'weer morgen',
+    uk:'погода на завтра',es:'tiempo para mañana',fr:'météo demain',pt:'tempo amanhã'};
+  for(const [lang,q] of Object.entries(langQueries)){
+    const response=await get('/api/places?'+new URLSearchParams({q,lang}));
+    assert.equal((await response.json()).landing.href,'/'+lang+'/weather/tomorrow/',q);
+    for(const period of genericPeriods){
+      const path='/'+lang+'/weather/'+period+'/';
+      const landing=await get(path,{redirect:'manual'});
+      const markup=await landing.text();
+      assert.equal(landing.status,200,path);
+      assert.equal(landing.headers.get('x-robots-tag'),null,path);
+      assert.ok(markup.includes('<html lang="'+lang+'">'),path);
+      assert.ok(markup.includes('rel="canonical" href="https://meteofact.ru'+path+'"'),path);
+      for(const alt of Object.keys(langQueries))assert.ok(markup.includes('hreflang="'+alt+'" href="https://meteofact.ru/'+alt+'/weather/'+period+'/"'),path);
+      assert.ok(homeMap.includes('https://meteofact.ru'+path),path);
+    }
+  }
+  for(const [q,href] of [['weather tomorrow','/en/weather/tomorrow/'],['météo après-demain','/fr/weather/day-after-tomorrow/'],['Wetter für 7 Tage','/de/weather/7-days/'],['tempo para 30 dias','/pt/weather/30-days/']]){
+    const response=await get('/api/places?'+new URLSearchParams({q,lang:'ru'}));
+    assert.equal((await response.json()).landing.href,href,q);
+  }
   const assetPath = shell.match(/href="(\/app\.js\?v=[a-f0-9]{16})"/)[1];
   // The actual dynamic loader must use exactly the same content hash as preload.
   assert.deepEqual([...shell.matchAll(/\/app\.js\?v=[a-zA-Z0-9_-]+/g)].map(m=>m[0]),[assetPath,assetPath]);
@@ -482,7 +503,13 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
       if(amount===30)assert.match(html,/class="rain">30 мм<\/span>/);
     }
   }
-  assert.equal((await get('/en/weather/melitopol-701404/7-days/',{redirect:'manual'})).status,301);
+  const intlCity=await get('/en/weather/melitopol-701404/7-days/',{redirect:'manual'});
+  assert.equal(intlCity.status,200);
+  assert.match(await intlCity.text(),/<title>Weather in Melitopol for 7 days/);
+  const cityUk=await get('/uk/weather/melitopol-701404/day-after-tomorrow/');
+  assert.equal(cityUk.status,200);
+  assert.match(cityUk.headers.get('x-robots-tag'),/noindex/);
+  assert.match(await cityUk.text(),/<title>Погода: Мелітополь на післязавтра/);
   const another='/ru/weather/mykolaiv-700569/7-days/';
   const otherCity=await get(another,{redirect:'manual'});
   assert.equal(otherCity.status,200);
