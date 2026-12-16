@@ -1,13 +1,16 @@
 import { periodIntent } from './period-intent.mjs';
 import { periodRows } from './periods.mjs';
 
-const pilotCity=701404;
-const pilotPeriods={
+const periodPages={
   tomorrow:{offset:1,label:'на завтра'}, 'day-after-tomorrow':{offset:2,label:'на послезавтра'},
   '7-days':{days:7,label:'на 7 дней'}, '14-days':{days:14,label:'на 14 дней'}, '30-days':{days:30,label:'на 30 дней'},
 };
-const pilotSlug = path => path.match(/^\/ru\/weather\/(?:[a-z0-9-]{1,100}-)?701404\/(tomorrow|day-after-tomorrow|7-days|14-days|30-days)\/?$/)?.[1];
-const pilotPaths = place => place ? Object.keys(pilotPeriods).map(k=>pathFor(place,'ru')+k+'/') : [];
+const parsePeriodPage = path => {
+  const match=path.match(/^\/ru\/weather\/(?:[a-z0-9-]{1,100}-)?([1-9]\d{0,11})\/(tomorrow|day-after-tomorrow|7-days|14-days|30-days)\/?$/);
+  return match && {id:Number(match[1]),slug:match[2]};
+};
+const periodPagePaths = (place, monthly) => Object.keys(periodPages)
+  .filter(key=>key!=='30-days'||monthly).map(key=>pathFor(place,'ru')+key+'/');
 
 const LANGS = ['ru', 'en', 'de', 'nl', 'uk', 'es', 'fr', 'pt'];
 // The installed IndexNow helper accepts only the four established sitemap locales.
@@ -162,7 +165,7 @@ function brandHome(template) {
 
 function renderPage(templates, p, l, c, eligible, related = [], pilot = null) {
   const m = metadata(p, l), n = nameFor(p, l);
-  const preset=pilotPeriods[pilot?.slug], offset=preset?.offset??0, count=preset?.days??14;
+  const preset=periodPages[pilot?.slug], offset=preset?.offset??0, count=preset?.days??14;
   if(preset){
     m.heading+=' '+preset.label;
     m.title=m.heading+(offset?' по часам':'')+' | Meteofact';
@@ -196,7 +199,7 @@ function renderPage(templates, p, l, c, eligible, related = [], pilot = null) {
   patch(/<!-- MF_DIRECTORY -->/, directoryLink(l));
   if(preset){
     const base=pathFor(p,l);
-    const links=Object.entries(pilotPeriods).map(([k,v])=>'<a href="'+E(base+k+'/')+'"'+(pilot?.slug===k?' aria-current="page"':'')+'>'+E(v.label)+'</a>');
+    const links=Object.entries(periodPages).map(([k,v])=>'<a href="'+E(base+k+'/')+'"'+(pilot?.slug===k?' aria-current="page"':'')+'>'+E(v.label)+'</a>');
     links.unshift('<a href="'+E(base)+'">Общий прогноз</a>');
     h=h.replace('<div class="day-list" id="days"></div></section>','<div class="day-list" id="days"></div><nav aria-label="Прогноз по периодам" style="display:flex;flex-wrap:wrap;gap:8px 14px;padding-block:12px">'+links.join('')+'</nav></section>');
   }
@@ -271,5 +274,5 @@ function sitemap(rows, l, extra = []) {
   return xml + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
     paths.map(path => '<url><loc>' + E(ORIGIN + path) + '</loc></url>').join('') + '</urlset>';
 }
-export { LANGS, INDEX_LANGS, ORIGIN, E, pathFor, parsePath, nameFor, metadata, validForecast, forecastExpiry, forecastDayEnd, forecastURL, forecastUnits, pilotSlug, pilotPaths, pilotCity,
+export { LANGS, INDEX_LANGS, ORIGIN, E, pathFor, parsePath, nameFor, metadata, validForecast, forecastExpiry, forecastDayEnd, forecastURL, forecastUnits, parsePeriodPage, periodPagePaths,
   brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, searchTerms, searchDays, searchDayOffset, countryName, directoryLabel, directoryLink };
