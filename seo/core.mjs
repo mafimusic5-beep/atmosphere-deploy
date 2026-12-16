@@ -1,4 +1,14 @@
 import { periodIntent } from './period-intent.mjs';
+import { periodRows } from './periods.mjs';
+
+const pilotCity=701404;
+const pilotPeriods={
+  tomorrow:{offset:1,label:'на завтра'}, 'day-after-tomorrow':{offset:2,label:'на послезавтра'},
+  '7-days':{days:7,label:'на 7 дней'}, '14-days':{days:14,label:'на 14 дней'}, '30-days':{days:30,label:'на 30 дней'},
+};
+const pilotSlug = path => path.match(/^\/ru\/weather\/(?:[a-z0-9-]{1,100}-)?701404\/(tomorrow|day-after-tomorrow|7-days|14-days|30-days)\/?$/)?.[1];
+const pilotPaths = place => place ? Object.keys(pilotPeriods).map(k=>pathFor(place,'ru')+k+'/') : [];
+
 const LANGS = ['ru', 'en', 'de', 'nl', 'uk', 'es', 'fr', 'pt'];
 // The installed IndexNow helper accepts only the four established sitemap locales.
 const INDEX_LANGS = ['ru','en','de','nl'];
@@ -150,8 +160,15 @@ function brandHome(template) {
     .replace('Получаем актуальный прогноз…</div>', 'Получаем актуальный прогноз…</div><noscript><p>Метеофакт показывает почасовую погоду и прогноз на 14 дней. Откройте <a href="/ru/places/">прогнозы по странам</a>.</p></noscript>');
 }
 
-function renderPage(templates, p, l, c, eligible, related = []) {
+function renderPage(templates, p, l, c, eligible, related = [], pilot = null) {
   const m = metadata(p, l), n = nameFor(p, l);
+  const preset=pilotPeriods[pilot?.slug], offset=preset?.offset??0, count=preset?.days??14;
+  if(preset){
+    m.heading+=' '+preset.label;
+    m.title=m.heading+(offset?' по часам':'')+' | Meteofact';
+    m.description=m.heading+(offset?'. Почасовая температура, осадки и ветер.':count===30?'. Температура и осадки по дням. После 14-го дня прогноз ориентировочный.':'. Минимальная и максимальная температура и вероятность осадков по дням.');
+    m.canonical+=pilot.slug+'/';
+  }
   let h = templates[l];
   const patch = (re, value) => {
     if (!re.test(h)) throw Error('Template mismatch: ' + re);
@@ -170,12 +187,19 @@ function renderPage(templates, p, l, c, eligible, related = []) {
     lang: l, title: m.title, heading: m.heading, links: Object.fromEntries(LANGS.map(lang => [lang, pathFor(p, lang)])),
     place: { id: p.id, name: n, latitude: p.latitude, longitude: p.longitude },
     forecast: c?.data, at: c?.at, expires: c?.expires,
+    ...(preset?{dayOffset:offset,days:preset.days,extended:pilot.extended||undefined}:{}),
   };
   patch(/<head>/, '<head><script>window.mfSeoEnabled=true;window.mfPage=' + json(boot) + ';</script>' +
-    (eligible ? (c ? alternatives : '') : '<meta name="robots" content="noindex,follow">'));
+    (eligible ? (c && !preset ? alternatives : '') : '<meta name="robots" content="noindex,follow">'));
   patch(/<h1><button class="city-title" id="city"><\/button><\/h1>/,
     '<h1 class="mf-city-heading"><button class="city-title" id="city">' + E(m.heading) + '</button></h1>');
   patch(/<!-- MF_DIRECTORY -->/, directoryLink(l));
+  if(preset){
+    const base=pathFor(p,l);
+    const links=Object.entries(pilotPeriods).map(([k,v])=>'<a href="'+E(base+k+'/')+'"'+(pilot?.slug===k?' aria-current="page"':'')+'>'+E(v.label)+'</a>');
+    links.unshift('<a href="'+E(base)+'">Общий прогноз</a>');
+    h=h.replace('<div class="day-list" id="days"></div></section>','<div class="day-list" id="days"></div><nav aria-label="Прогноз по периодам" style="display:flex;flex-wrap:wrap;gap:8px 14px;padding-block:12px">'+links.join('')+'</nav></section>');
+  }
   if (related.length) {
     const title = pageLabels[l][8], country = countryName(p.country, l);
     const links = related.map(place => '<li><a href="' + E(pathFor(place,l)) + '">' +
@@ -200,26 +224,32 @@ function renderPage(templates, p, l, c, eligible, related = []) {
   patch(/<div id="skeleton" class="skeleton">[^<]*<\/div>/, '<div id="skeleton" class="skeleton" hidden></div>');
   patch(/<div class="weather-body" id="weatherBody" hidden>/, '<div class="weather-body" id="weatherBody">');
   patch(/<div class="primary-weather" id="current"><\/div>/,
-    '<div class="primary-weather" id="current"><div class="temperature">' + t(d.current.temperature_2m) +
-    '</div><div class="feels">' + E(feels) + ' ' + t(d.current.apparent_temperature) + '</div></div>');
+    '<div class="primary-weather" id="current"><div class="temperature">' + t(offset?d.daily.temperature_2m_min[offset]:d.current.temperature_2m) +
+    '</div><div class="feels">' + E(offset?['','Завтра','Послезавтра'][offset]:feels) + ' ' + t(offset?d.daily.temperature_2m_max[offset]:d.current.apparent_temperature) + '</div></div>');
   const afterTomorrow={ru:'Послезавтра',en:'Day after tomorrow',de:'Übermorgen',nl:'Overmorgen',uk:'Післязавтра',es:'Pasado mañana',fr:'Après-demain',pt:'Depois de amanhã'}[l];
-  const days = d.daily.time.slice(0,14).map((value, i) =>
+  const days = d.daily.time.slice(0,count).map((value, i) =>
     '<div class="day-row mf-day"><time datetime="' + E(value) + '">' + E([today,tomorrow,afterTomorrow][i] ??
       date.format(new Date(value + 'T12:00Z'))) + '</time><span class="low">' + t(d.daily.temperature_2m_min[i]) +
     '</span><span class="high">' + t(d.daily.temperature_2m_max[i]) + '</span><span class="rain">' +
     percent(d.daily.precipitation_probability_max[i]) + '</span></div>');
+  const extendedRows=count===30?(periodRows(c,pilot.extended,30,true)??[]).slice(14).map(row=>
+    '<div class="day-row mf-day mf-extended"><time datetime="'+E(row.date)+'">'+E(date.format(new Date(row.date+'T12:00Z')))+'</time><span class="low">'+t(row.min)+'</span><span class="high">'+t(row.max)+'</span><span class="rain">'+E(numberFormats[l].format(row.rain)+' мм')+'</span></div>'):[];
   patch(/<div class="day-list" id="days"><\/div>/,
-    '<div class="day-list" id="days">' + days.slice(0,4).join('') +
-    '<details class="mf-ssr-days"><summary>' + E(fortnight) + '</summary>' + days.slice(4).join('') + '</details></div>');
+    '<div class="day-list" id="days">' + (preset?.days?days.concat(extendedRows).join(''):days.slice(0,4).join('') +
+    '<details class="mf-ssr-days"><summary>' + E(fortnight) + '</summary>' + days.slice(4).join('') + '</details>')+'</div>');
+  if(preset?.days)patch(/<span id="periodLabel"[^>]*>[^<]*<\/span>/, '<span id="periodLabel" class="mf-period-count">'+count+' дней</span>');
+  if(offset)patch(/<h2 id="hourTitle">[^<]*<\/h2><span class="sub" id="hourSubtitle">[^<]*<\/span>/,
+    '<h2 id="hourTitle">'+['','Завтра','Послезавтра'][offset]+' по часам</h2><span class="sub" id="hourSubtitle">'+E(date.format(new Date(d.daily.time[offset]+'T12:00Z')))+'</span>');
   const windSpeed = Number.isFinite(d.current.wind_speed_10m) ? numberFormats[l].format(d.current.wind_speed_10m) + ' ' + unit : '—';
   const metrics = [[humidity, percent(d.current.relative_humidity_2m)], [wind, windSpeed]];
   patch(/<div class="metrics" id="metrics"><\/div>/, '<div class="metrics" id="metrics">' +
     metrics.map(([label,value]) => '<div class="metric-item"><div class="metric-label">' + E(label) +
       '</div><div class="metric-val">' + E(value) + '</div></div>').join('') + '</div>');
   const hour = new Date(c.at + d.utc_offset_seconds * 1000).toISOString().slice(0, 13);
-  const start = Math.max(0, d.hourly.time.findIndex(value => value >= hour + ':00'));
+  const start = Math.max(0, d.hourly.time.findIndex(value => offset?value.startsWith(d.daily.time[offset]):value >= hour + ':00'));
+  const hourRows=offset?d.hourly.time.slice(start).slice(0,26).filter(v=>v.startsWith(d.daily.time[offset])):d.hourly.time.slice(start,start+24);
   patch(/<div class="hour-strip" id="hours"><\/div>/, '<div class="hour-strip" id="hours">' +
-    d.hourly.time.slice(start, start + 24).map((value, i) =>
+    hourRows.map((value, i) =>
       '<div class="hour"><time class="hour-time" datetime="' + E(value) + '">' + E(value.slice(11,16)) +
       '</time><div class="hour-value">' + t(d.hourly.temperature_2m[start + i]) + '</div><div class="hour-secondary">' +
       percent(d.hourly.precipitation_probability[start + i]) + '</div></div>').join('') + '</div>');
@@ -241,5 +271,5 @@ function sitemap(rows, l, extra = []) {
   return xml + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
     paths.map(path => '<url><loc>' + E(ORIGIN + path) + '</loc></url>').join('') + '</urlset>';
 }
-export { LANGS, INDEX_LANGS, ORIGIN, E, pathFor, parsePath, nameFor, metadata, validForecast, forecastExpiry, forecastDayEnd, forecastURL, forecastUnits,
+export { LANGS, INDEX_LANGS, ORIGIN, E, pathFor, parsePath, nameFor, metadata, validForecast, forecastExpiry, forecastDayEnd, forecastURL, forecastUnits, pilotSlug, pilotPaths, pilotCity,
   brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, searchTerms, searchDays, searchDayOffset, countryName, directoryLabel, directoryLink };

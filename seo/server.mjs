@@ -6,10 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { setInterval } from 'node:timers';
 import {
-  LANGS, INDEX_LANGS, ORIGIN, E, parsePath, pathFor, nameFor, brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap,
+  LANGS, INDEX_LANGS, ORIGIN, E, parsePath, pathFor, nameFor, brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, pilotSlug, pilotPaths, pilotCity,
   searchTerms, searchDays, searchDayOffset, countryName, directoryLabel, directoryLink,
 } from './core.mjs';
-import { parsePeriod } from './periods.mjs';
+import { parsePeriod, periodRows } from './periods.mjs';
 import { openCache } from './forecast-cache.mjs';
 import { disambiguate, qualifiedPlaces } from './localities.mjs';
 import { builderPage, builderPath, framePage, parseFrame, widgetLink } from './widget.mjs';
@@ -191,7 +191,7 @@ const server = createServer(async (req, res) => {
     }
     if (path === '/robots.txt') return send(req, res, 200, TXT, 'User-agent: *\nAllow: /\nSitemap: ' + ORIGIN + '/sitemap.xml\n');
     if (path === '/sitemap.xml') return send(req, res, 200, XML, sitemapIndex(cache.shards(indexLimit)));
-    if (path === '/sitemaps/home.xml') return send(req,res,200,XML,sitemap([],undefined,INDEX_LANGS.map(builderPath)));
+    if (path === '/sitemaps/home.xml') return send(req,res,200,XML,sitemap([],undefined,[...INDEX_LANGS.map(builderPath),...pilotPaths(getPlace(pilotCity))]));
     const map = path.match(/^\/sitemaps\/(ru|en|de|nl|uk|es|fr|pt)-([1-9]\d{0,3})\.xml$/);
     if (map && INDEX_LANGS.includes(map[1])) {
       const rows = getPlaces(cache.shard(Number(map[2]), indexLimit));
@@ -274,7 +274,22 @@ const server = createServer(async (req, res) => {
       return forecast?send(req,res,200,JSON_TYPE,JSON.stringify(forecast),noindex):
         send(req,res,503,JSON_TYPE,'{}',retry);
     }
-    // Previously published period URLs permanently consolidate with the existing city page.
+    // Only the five localized pilot pages replace the old redirects.
+    const pilot = pilotSlug(path);
+    if(pilot){
+      const place=getPlace(pilotCity);
+      if(!place)return send(req,res,404,TXT,'Not found',noindex);
+      const target=pathFor(place,'ru')+pilot+'/';
+      if(path!==target)return send(req,res,301,TXT,'Moved',{Location:target+url.search});
+      const forecast=await cache.get(place);
+      const fresh=forecast?.expires>Date.now()?forecast:null;
+      const extended=fresh&&pilot==='30-days'?await cache.seasonal(place,req.method==='HEAD'):null;
+      const ready=!!fresh&&(pilot!=='30-days'||!!periodRows(fresh,extended,30));
+      const body=renderPage(templates,place,'ru',fresh,ready,[],{slug:pilot,extended})
+        .replace('<!-- MF_WIDGET -->',widgetLink('ru',place.id));
+      return send(req,res,ready?200:503,HTML,body,ready?{}:retry);
+    }
+    // Other previously published period URLs still consolidate into the city page.
     const period = parsePeriod(path);
     if (period) {
       const place=getPlace(period.id);
