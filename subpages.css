@@ -1,0 +1,39 @@
+/* Shared presentation for destinations reached from the forecast footer. */
+:root{--mf-page-text:#152638;--mf-page-muted:#52687c;--mf-page-blue:#205e99;--mf-page-line:#d9e5ef;--mf-page-soft:#f3f7fb}
+body.mf-subpage{margin:0;color:var(--mf-page-text);font:16px/1.55 system-ui,sans-serif;-webkit-text-size-adjust:100%}
+.mf-subpage *{box-sizing:border-box}
+.mf-subpage .mf-page-shell{max-width:850px;margin:0 auto;padding:0 clamp(12px,3vw,24px) 32px}
+.mf-page-bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 16px;min-height:62px;padding:10px 0;border-bottom:1px solid var(--mf-page-line)}
+.mf-page-bar .brand{display:inline-flex;align-items:center;gap:7px;color:var(--mf-page-blue);font-weight:750;font-size:1.16rem;letter-spacing:-.04em;text-decoration:none}
+.mf-subpage .mf-page-title{margin:22px 0 10px;color:var(--mf-page-text);font-size:clamp(26px,5vw,36px);line-height:1.15;letter-spacing:-.035em}
+.mf-subpage .mf-page-nav{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;margin-top:18px;padding-top:12px;border-top:1px solid var(--mf-page-line);font-size:.87rem}
+.mf-subpage a{color:var(--mf-page-blue)}
+.mf-subpage :focus-visible,.mf-local-period :focus-visible{outline:2px solid #2766a2;outline-offset:3px}
+.mf-back{display:inline-flex;min-height:44px;align-items:center;gap:8px;text-decoration:none}
+.mf-catalog-list{padding:0;margin:16px 0 0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:8px}
+.mf-catalog-list a,.mf-catalog-more a{display:flex;min-height:44px;align-items:center;justify-content:space-between;gap:10px;background:#fff;border:1px solid var(--mf-page-line);padding:8px 12px;border-radius:11px;text-decoration:none;font-weight:650;overflow-wrap:anywhere}
+.mf-catalog-list a:hover,.mf-catalog-more a:hover{background:var(--mf-page-soft);border-color:#a8c6df}
+.mf-catalog-label{display:block;min-width:0}
+.mf-catalog-label small{display:block;color:var(--mf-page-muted);font-weight:400}
+.mf-chevron{flex:none;color:#507495;font-size:1.125rem}
+.mf-catalog-more{margin:14px 0 0;display:flex;justify-content:flex-end}
+.mf-subpage .languages a{display:inline-flex;min-height:34px;align-items:center;text-decoration:none}
+.mf-subpage .languages a[aria-current]{text-decoration:underline;text-underline-offset:4px}
+.mf-subpage .studio-layout{gap:14px}
+.mf-subpage .studio-layout .settings,.mf-subpage .studio-result{margin:0;padding:14px;border:1px solid var(--mf-page-line);border-radius:14px;background:#fff;box-shadow:none;min-width:0}
+.mf-subpage .preview{min-height:0;border-radius:10px;background:var(--mf-page-soft);padding:10px}
+.mf-subpage .copy button{background:#215f9c;border-radius:9px}
+.mf-subpage .install{background:transparent;border:0;border-radius:0;padding:12px 0 0;margin:16px 0 8px;border-top:1px solid var(--mf-page-line);font-size:.88rem;color:var(--mf-page-muted)}
+.mf-subpage .credit{margin:8px 0;font-size:.8rem}
+.mf-local-period{padding:18px 0 16px}
+.mf-local-period h1{margin:0 0 8px;font-size:clamp(26px,5vw,36px);line-height:1.15;letter-spacing:-.035em}
+.mf-local-period p{margin:0 0 12px;color:var(--muted,#52687c)}
+.mf-local-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
+.mf-local-actions button{padding:8px 12px;min-height:44px;border-radius:10px;font-weight:650;background:#215f9c;color:#fff}
+.mf-local-actions button+button{background:#f3f7fb;color:#205e99;border:1px solid #d9e5ef}
+.mf-local-period nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:5px 0;color:var(--muted,#52687c);font-size:.92rem}
+.mf-local-period nav a{display:inline-flex;align-items:center;min-height:36px;color:#205e99;text-underline-offset:3px}
+.mf-local-period nav [aria-current]{color:var(--ink,#152638);font-weight:700;text-decoration:none}
+#landingCity[hidden],.mf-local-actions button[hidden]{display:none}
+@media(max-width:480px){.mf-page-bar{min-height:54px}.mf-subpage .mf-page-title{margin-top:16px}.mf-subpage .languages{gap:2px 12px}.mf-catalog-list{grid-template-columns:1fr}}
+@media(max-width:360px){.mf-local-actions button{width:100%}}

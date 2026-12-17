@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { setInterval } from 'node:timers';
 import {
-  LANGS, INDEX_LANGS, ORIGIN, E, parsePath, pathFor, nameFor, brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, parsePeriodPage, periodPagePaths, periodLandingPaths, renderPeriodLanding,
+  LANGS, INDEX_LANGS, ORIGIN, E, parsePath, pathFor, nameFor, brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, parsePeriodPage, periodPagePaths, periodLandingPaths, renderPeriodLanding, footerPeriodLink,
   searchTerms, searchDays, searchDayOffset, searchLanding, countryName, directoryLabel, directoryLink,
 } from './core.mjs';
 import { parsePeriod, periodRows } from './periods.mjs';
@@ -36,7 +36,7 @@ cache.useCatalog(catalogStat.mtimeMs);
 let indexLimit = cache.cohort(indexFloor, indexCeiling);
 
 const assets = new Map([
-  ['season.js', 'application/javascript'], ['season.css', 'text/css'], ['app.js', 'application/javascript'], ['clock.js', 'application/javascript'], ['clock.css', 'text/css'],
+  ['subpages.css', 'text/css'], ['season.js', 'application/javascript'], ['season.css', 'text/css'], ['app.js', 'application/javascript'], ['clock.js', 'application/javascript'], ['clock.css', 'text/css'],
   ['manifest.webmanifest', 'application/manifest+json'], ['icon-192.png', 'image/png'],
   ['icon-512.png', 'image/png'], ['favicon.ico','image/x-icon'], ['sw.js', 'application/javascript'], ['widget.js', 'application/javascript'],
 ].map(([file, type]) => {
@@ -47,6 +47,7 @@ const assets = new Map([
 const versioned = path => path + '?v=' + assets.get(path).version;
 const seasonHead = '<link rel="stylesheet" href="' + versioned('/season.css') +
   '"><script src="' + versioned('/season.js') + '" defer></script>';
+const subpageHead = '<link rel="stylesheet" href="' + versioned('/subpages.css') + '">';
 const template = readFileSync(resolve(root, 'index.html'), 'utf8')
   .replace(/\/app\.js(?:\?v=[a-zA-Z0-9_-]+)?(?=['"])/g, versioned('/app.js'))
   .replace(/\/clock\.js(?:\?v=[a-zA-Z0-9_-]+)?(?=['"])/g, versioned('/clock.js'))
@@ -155,28 +156,32 @@ function directory(path) {
   if (!route) return null;
   const [, lang, code, page] = route;
   const base = '/' + lang + '/places/', heading = directoryLabel[lang];
-  let title = heading, links;
+  let title = heading, links, next;
   if (code) {
     const country = code.toUpperCase(), regionPath = base + code + '/';
     title += ' · ' + countryName(country, lang);
     const rows = cache.regional(country, Number(page ?? 0), indexLimit, 101);
     if (!rows.length) return null;
     const items = rows.slice(0, 100);
-    links = getPlaces(items).map(p => [pathFor(p, lang), [nameFor(p, lang), p.region].filter(Boolean).join(' · ')]);
+    links = getPlaces(items).map(p => [pathFor(p, lang), nameFor(p, lang), p.region]);
     if (rows.length === 101) {
       const more = {ru:'Ещё города',en:'More cities',de:'Weitere Orte',nl:'Meer plaatsen',uk:'Ще міста',es:'Más ciudades',fr:'Plus de villes',pt:'Mais cidades'};
-      links.push([regionPath + items.at(-1).rank + '/', more[lang]]);
+      next = [regionPath + items.at(-1).rank + '/', more[lang]];
     }
   } else {
     links = cache.countries(indexLimit).map(({ country }) => [base + country.toLowerCase() + '/', countryName(country, lang)]);
     if (!links.length) return null;
   }
-  const anchor = ([href, label]) => '<a href="' + E(href) + '">' + E(label) + '</a>';
+  const anchor = ([href,label,extra]) => '<a href="' + E(href) + '"><span class="mf-catalog-label">' + E(label) +
+    (extra?'<small>'+E(extra)+'</small>':'') + '</span><span class="mf-chevron" aria-hidden="true">›</span></a>';
   const list = links.map(item => '<li>' + anchor(item) + '</li>').join('');
+  const nav = widgetLink(lang) + footerPeriodLink(lang);
   return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-    '<title>' + E(title) + ' | Meteofact</title><style>body{font:1rem/1.65 system-ui;color:#172432;margin:2rem auto;max-width:48rem;padding:0 1rem}a{color:#165e97}h1{line-height:1.2}.brand svg{vertical-align:middle;margin-right:6px}</style>' + seasonHead + '</head><body>' +
-    '<main><nav>' + '<a class="brand" href="/">' + seasonalBrand + 'Meteofact</a>' + (code ? ' · ' + anchor([base, heading]) : '') + '</nav><h1>' + E(title) +
-    '</h1><ul>' + list + '</ul></main></body></html>';
+    '<title>' + E(title) + ' | Meteofact</title><link rel="icon" href="/favicon.ico">' + seasonHead + subpageHead +
+    '</head><body class="mf-subpage"><main class="mf-page-shell"><header class="mf-page-bar"><a class="brand" href="/">' +
+    seasonalBrand + 'meteofact.ru</a></header>' + (code?'<a class="mf-back" href="'+E(base)+'"><span aria-hidden="true">‹</span>'+E(heading)+'</a>':'') +
+    '<h1 class="mf-page-title">' + E(code?countryName(code.toUpperCase(),lang):heading) + '</h1><ul class="mf-catalog-list">' + list + '</ul>' +
+    (next?'<div class="mf-catalog-more">'+anchor(next)+'</div>':'') + '<footer class="mf-page-nav">' + nav + '</footer></main></body></html>';
 }
 
 const server = createServer(async (req, res) => {
@@ -196,7 +201,7 @@ const server = createServer(async (req, res) => {
       if(!landing[3])return send(req,res,301,TXT,'Moved',{Location:path+'/'+url.search});
       const [,lang,slug]=landing;
       const ids=[...new Set([524901,498817,701404,...cache.popular(indexLimit,6).map(p=>p.id)])];
-      return send(req,res,200,HTML,renderPeriodLanding(lang==='ru'?home:brandHome(templates[lang]).replace('<!-- MF_DIRECTORY -->',directoryLink(lang)).replace('<!-- MF_WIDGET -->',widgetLink(lang)),slug,ids.map(getPlace).filter(Boolean).slice(0,6),lang));
+      return send(req,res,200,HTML,renderPeriodLanding(lang==='ru'?home:brandHome(templates[lang]).replace('<!-- MF_DIRECTORY -->',directoryLink(lang)).replace('<!-- MF_WIDGET -->',widgetLink(lang)),slug,ids.map(getPlace).filter(Boolean).slice(0,6),lang,subpageHead));
     }
     if (path === '/index.html') return send(req,res,301,TXT,'Moved',{Location:'/' + url.search});
     if (/^\/(?:ru|en|de|nl|uk|es|fr|pt)\/widget$/.test(path) || path === '/widget') {
@@ -228,7 +233,7 @@ const server = createServer(async (req, res) => {
     if (builder) {
       const id = url.searchParams.get('city');
       const place = (idPattern.test(id) ? getPlace(Number(id)) : null) || getPlace(701404);
-      return place ? send(req,res,200,HTML,builderPage(builder[1],place,versioned('/widget.js'),seasonHead,seasonalBrand),{
+      return place ? send(req,res,200,HTML,builderPage(builder[1],place,versioned('/widget.js'),seasonHead,seasonalBrand,subpageHead),{
         ...(INDEX_LANGS.includes(builder[1]) ? {} : noindex),
         'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'",
       }) : send(req,res,503,TXT,'Temporarily unavailable',retry);

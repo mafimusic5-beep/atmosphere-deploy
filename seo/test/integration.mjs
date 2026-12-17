@@ -368,6 +368,18 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   assert.doesNotMatch(await (await get('/sitemaps/en-1.xml')).text(), /melitopol-3\//);
   assert.match(await (await get('/en/places/ua/')).text(), /melitopol-701404/);
   const themedDirectory = await (await get('/en/places/ua/')).text();
+  assert.match(themedDirectory,/class="mf-catalog-list"/);
+  assert.match(themedDirectory,/class="mf-back" href="\/en\/places\//);
+  assert.match(themedDirectory,/href="\/en\/widget\//);
+  const styledBuilder = await (await get('/en/widget/')).text();
+  assert.match(styledBuilder,/class="mf-subpage"/);
+  assert.match(styledBuilder,/href="\/en\/places\//);
+  for(const path of ['/en/widget/','/en/places/ua/','/en/weather/tomorrow/']){
+    const html=await (await get(path)).text();
+    assert.match(html,/\/subpages\.css\?v=[a-f0-9]{16}/,path);
+  }
+  assert.doesNotMatch(shell,/subpages\.css/);
+
   assert.match(themedDirectory,/season\.js/);
   assert.match(themedDirectory,/mf-winter-cap/);
 

@@ -1,4 +1,4 @@
-import { E, LANGS, INDEX_LANGS, ORIGIN, nameFor, countryName, pathFor } from './core.mjs';
+import { E, LANGS, INDEX_LANGS, ORIGIN, nameFor, countryName, pathFor, directoryLabel, footerPeriodLink } from './core.mjs';
 
 export const widgetSizes = {
   compact:{ width:300, height:172 }, standard:{ width:420, height:212 }, wide:{ width:620, height:212 }, extended:{ width:420, height:330 },
@@ -108,7 +108,7 @@ main{max-width:1060px}.brand{display:inline-flex;align-items:center;gap:7px;colo
 @media(max-width:740px){.studio-layout{grid-template-columns:1fr;gap:16px}.settings{padding:14px}.preview{padding:8px}}@media(max-width:350px){.settings{grid-template-columns:1fr}}
 `;
 
-export function builderPage(lang, place, asset, seasonHead='', seasonalBrand=brandMark) {
+export function builderPage(lang, place, asset, seasonHead='', seasonalBrand=brandMark, subpageHead='') {
   const t = copy[lang], x = studio[lang], title = t.title + ' | Meteofact';
   const paths = INDEX_LANGS.includes(lang) ? INDEX_LANGS.map(l => '<link rel="alternate" hreflang="' + l + '" href="' + ORIGIN + builderPath(l) + '">').join('') + '<link rel="alternate" hreflang="x-default" href="' + ORIGIN + builderPath('en') + '">' : '<meta name="robots" content="noindex,follow">';
   const languages = LANGS.map(l => '<a href="' + builderPath(l) + (place.id === 701404 ? '' : '?city=' + place.id) +
@@ -117,8 +117,8 @@ export function builderPage(lang, place, asset, seasonHead='', seasonalBrand=bra
   const src = framePath(place.id,lang,'light','standard'), frameTitle = 'Meteofact · ' + nameFor(place,lang);
   return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<title>' + E(title) + '</title><meta name="description" content="' + E(t.description) + '"><link rel="canonical" href="' +
-    ORIGIN + builderPath(lang) + '">' + paths + '<style>' + builderCSS + '</style>' + seasonHead + '</head><body><main><nav><a class="brand" href="/">' + seasonalBrand + 'meteofact.ru</a><div class="languages">' + languages +
-    '</div></nav><h1>' + E(t.title) + '</h1><p class="description">' + E(t.description) + '</p>' +
+    ORIGIN + builderPath(lang) + '">' + paths + '<style>' + builderCSS + '</style>' + seasonHead + subpageHead + '<link rel="icon" href="/favicon.ico"></head><body class="mf-subpage"><main class="mf-page-shell"><nav class="mf-page-bar"><a class="brand" href="/">' + seasonalBrand + 'meteofact.ru</a><div class="languages">' + languages +
+    '</div></nav><h1 class="mf-page-title">' + E(t.title) + '</h1><p class="description">' + E(t.description) + '</p>' +
     '<div class="studio-layout"><section class="settings"><div class="city"><label class="field" for="widget-city">' + E(t.city) +
     '<input id="widget-city" type="search" autocomplete="off" maxlength="120" placeholder="' + E(t.search) + '" value="' + E(cityName) +
     '"></label><p id="widget-search-status" class="status" role="status"></p><ul id="widget-results" class="results" hidden></ul></div>' +
@@ -135,7 +135,7 @@ export function builderPage(lang, place, asset, seasonHead='', seasonalBrand=bra
     E(embedCode(ORIGIN + src,widgetSizes.standard,frameTitle)) + '</textarea><div class="copy"><button type="button" id="widget-copy">' +
     E(t.copy) + '</button><span class="status" id="widget-copy-status" role="status"></span></div></section></div><p class="install">' + E(x[12]) + '</p><p class="credit">' +
     E(t.terms) + ' <a href="https://open-meteo.com/en/terms">Open-Meteo</a> · <a href="https://www.geonames.org/">GeoNames</a> · ' +
-    '<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p></main>' +
+    '<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p><footer class="mf-page-nav"><a href="/' + lang + '/places/">' + E(directoryLabel[lang]) + '</a>' + footerPeriodLink(lang) + '</footer></main>' +
     '<script type="application/json" id="widget-config">' + scriptData({
       origin:ORIGIN, lang, id:place.id, label:nameFor(place,lang), sizes:widgetSizes,
       text:{copied:t.copied,fallback:t.fallback,select:t.select,none:t.none,error:t.error},

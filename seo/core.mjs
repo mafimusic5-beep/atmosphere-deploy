@@ -17,6 +17,7 @@ const periodStrings={
 const periodKeys=Object.keys(periodPages);
 const labelForPeriod=(slug,lang)=>periodStrings[lang][periodKeys.indexOf(slug)+1];
 const landingPath=(slug,lang)=>'/'+lang+'/weather/'+slug+'/';
+const footerPeriodLink=lang=>'<a href="'+landingPath('tomorrow',lang)+'">'+E(periodStrings[lang][0]+' '+labelForPeriod('tomorrow',lang))+'</a>';
 const parsePeriodPage = path => {
   const match=path.match(/^\/(ru|en|de|nl|uk|es|fr|pt)\/weather\/(?:[a-z0-9-]{1,100}-)?([1-9]\d{0,11})\/(tomorrow|day-after-tomorrow|7-days|14-days|30-days)\/?$/);
   return match && {lang:match[1],id:Number(match[2]),slug:match[3]};
@@ -24,7 +25,7 @@ const parsePeriodPage = path => {
 const periodPagePaths=(place,monthly,lang='ru')=>periodKeys
   .filter(key=>key!=='30-days'||monthly).map(key=>pathFor(place,lang)+key+'/');
 const periodLandingPaths=()=>LANGS.flatMap(lang=>periodKeys.map(slug=>landingPath(slug,lang)));
-function renderPeriodLanding(home, slug, places, lang) {
+function renderPeriodLanding(home, slug, places, lang, subpageHead='') {
   const preset=periodPages[slug];
   const copy=periodStrings[lang], title=copy[0]+' '+labelForPeriod(slug,lang);
   const path=landingPath(slug,lang);
@@ -40,7 +41,6 @@ function renderPeriodLanding(home, slug, places, lang) {
     (cities?'<nav aria-label="'+E(copy[8])+'"><span>'+E(copy[8])+':</span> '+cities+'</nav>':'')+
     '<nav aria-label="'+E(copy[9])+'"><span>'+E(copy[10])+':</span> '+alternatives+'</nav>'+
     '<noscript><a href="/'+lang+'/places/">'+E(directoryLabel[lang])+'</a></noscript></section>';
-  const styles='<style>.mf-local-period{padding:10px 0 20px}.mf-local-period h1{font-size:clamp(24px,5vw,36px);line-height:1.15;margin:0 0 10px}.mf-local-period p{margin:8px 0;color:var(--muted)}.mf-local-period nav,.mf-local-actions{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:12px}.mf-local-period nav span{color:var(--muted)}.mf-local-period nav a{color:var(--blue)}.mf-local-period nav [aria-current]{color:var(--ink);font-weight:650}.mf-local-actions button{min-height:44px;border-radius:10px;padding:8px 13px;background:var(--blue-soft);color:#1456b3;font-weight:650}.mf-local-actions button+button{background:var(--soft);color:var(--ink)}#landingCity[hidden],.mf-local-actions button[hidden]{display:none}</style>';
   return home.replace(/<script type="application\/ld\+json">[^<]*<\/script>/,'')
     .replace(/<html lang="[^"]+">/,'<html lang="'+lang+'">')
     .replace('window.mfSeoEnabled=true;','window.mfSeoEnabled=true;window.mfLocalPeriod='+json({slug,lang,...preset})+';')
@@ -55,7 +55,7 @@ function renderPeriodLanding(home, slug, places, lang) {
     .replace('<div id="skeleton" class="skeleton">','<div id="skeleton" class="skeleton" hidden>')
     .replace(/<noscript><p>Метеофакт показывает[\s\S]*?<\/noscript>/,'')
     .replace(/<meta property="og:locale" content="[^"]*">/,'<meta property="og:locale" content="'+copy[18]+'">')
-    .replace('</head>',alternates+styles+'</head>');
+    .replace('</head>',alternates+subpageHead+'</head>');
 }
 
 const LANGS = ['ru', 'en', 'de', 'nl', 'uk', 'es', 'fr', 'pt'];
@@ -341,5 +341,5 @@ function sitemap(rows, l, extra = []) {
   return xml + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
     paths.map(path => '<url><loc>' + E(ORIGIN + path) + '</loc></url>').join('') + '</urlset>';
 }
-export { LANGS, INDEX_LANGS, ORIGIN, E, pathFor, parsePath, nameFor, metadata, validForecast, forecastExpiry, forecastDayEnd, forecastURL, forecastUnits, parsePeriodPage, periodPagePaths, periodLandingPaths, renderPeriodLanding,
+export { LANGS, INDEX_LANGS, ORIGIN, E, pathFor, parsePath, nameFor, metadata, validForecast, forecastExpiry, forecastDayEnd, forecastURL, forecastUnits, parsePeriodPage, periodPagePaths, periodLandingPaths, renderPeriodLanding, footerPeriodLink,
   brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, searchTerms, searchDays, searchDayOffset, searchLanding, countryName, directoryLabel, directoryLink };
