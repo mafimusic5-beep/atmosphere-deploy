@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { setInterval } from 'node:timers';
 import {
-  LANGS, INDEX_LANGS, ORIGIN, E, parsePath, pathFor, nameFor, brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, parsePeriodPage, periodPagePaths, periodLandingPaths, renderPeriodLanding, footerPeriodLink,
-  searchTerms, searchDays, searchDayOffset, searchLanding, countryName, directoryLabel, directoryLink,
+  LANGS, INDEX_LANGS, ORIGIN, E, parsePath, pathFor, nameFor, brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, parsePeriodPage, periodPagePaths, periodLandingPaths, renderPeriodLanding,
+  searchTerms, searchDays, searchDayOffset, searchLanding, countryName, directoryLabel, footerSources,
 } from './core.mjs';
 import { parsePeriod, periodRows } from './periods.mjs';
 import { openCache } from './forecast-cache.mjs';
@@ -58,7 +58,7 @@ const template = readFileSync(resolve(root, 'index.html'), 'utf8')
 const seasonalBrand = template.match(/<div class="brand">(<svg[\s\S]*?<\/svg>)meteofact\.ru<\/div>/)?.[1] || '';
 const templates = prepareTemplates(template);
 const home = brandHome(template)
-  .replace('<!-- MF_DIRECTORY -->', directoryLink('ru'))
+  .replace('<!-- MF_DIRECTORY -->', footerSources)
   .replace('<!-- MF_WIDGET -->',widgetLink('ru'));
 let release = '';
 try {
@@ -175,7 +175,7 @@ function directory(path) {
   const anchor = ([href,label,extra]) => '<a href="' + E(href) + '"><span class="mf-catalog-label">' + E(label) +
     (extra?'<small>'+E(extra)+'</small>':'') + '</span><span class="mf-chevron" aria-hidden="true">›</span></a>';
   const list = links.map(item => '<li>' + anchor(item) + '</li>').join('');
-  const nav = widgetLink(lang) + footerPeriodLink(lang);
+  const nav = widgetLink(lang);
   return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<title>' + E(title) + ' | Meteofact</title><link rel="icon" href="/favicon.ico">' + seasonHead + subpageHead +
     '</head><body class="mf-subpage"><main class="mf-page-shell"><header class="mf-page-bar"><a class="brand" href="/">' +
@@ -192,16 +192,13 @@ const server = createServer(async (req, res) => {
       const canonical = path === '/index.html' ? '/' : path;
       return send(req,res,301,TXT,'Moved',{Location:ORIGIN + canonical + url.search});
     }
-    if (path === '/') {
-      const link='<a class="footer-credit" href="/ru/weather/tomorrow/">Погода на завтра</a>';
-      return send(req, res, 200, HTML, homePage().replace(directoryLink('ru'),link+directoryLink('ru')));
-    }
+    if (path === '/') return send(req, res, 200, HTML, homePage());
     const landing=path.match(/^\/(ru|en|de|nl|uk|es|fr|pt)\/weather\/(tomorrow|day-after-tomorrow|7-days|14-days|30-days)(\/?)$/);
     if(landing){
       if(!landing[3])return send(req,res,301,TXT,'Moved',{Location:path+'/'+url.search});
       const [,lang,slug]=landing;
       const ids=[...new Set([524901,498817,701404,...cache.popular(indexLimit,6).map(p=>p.id)])];
-      return send(req,res,200,HTML,renderPeriodLanding(lang==='ru'?home:brandHome(templates[lang]).replace('<!-- MF_DIRECTORY -->',directoryLink(lang)).replace('<!-- MF_WIDGET -->',widgetLink(lang)),slug,ids.map(getPlace).filter(Boolean).slice(0,6),lang,subpageHead));
+      return send(req,res,200,HTML,renderPeriodLanding(lang==='ru'?home:brandHome(templates[lang]).replace('<!-- MF_DIRECTORY -->',footerSources).replace('<!-- MF_WIDGET -->',widgetLink(lang)),slug,ids.map(getPlace).filter(Boolean).slice(0,6),lang,subpageHead));
     }
     if (path === '/index.html') return send(req,res,301,TXT,'Moved',{Location:'/' + url.search});
     if (/^\/(?:ru|en|de|nl|uk|es|fr|pt)\/widget$/.test(path) || path === '/widget') {

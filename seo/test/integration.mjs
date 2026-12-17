@@ -218,7 +218,12 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   }
   const genericPeriods=['tomorrow','day-after-tomorrow','7-days','14-days','30-days'];
   const homeMap=await (await get('/sitemaps/home.xml')).text();
-  assert.ok(shell.includes('href="/ru/weather/tomorrow/"'));
+  const cleanFooter=html=>{
+    const foot=html.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)?.[0]||'';
+    assert.doesNotMatch(foot,/href="[^"]*(?:\/places\/|\/weather\/tomorrow\/)/);
+  };
+  cleanFooter(shell);
+  assert.match(shell,/href="https:\/\/www\.geonames\.org\/"/);
   for(const key of genericPeriods){
     const path='/ru/weather/'+key+'/';
     const response=await get(path,{redirect:'manual'});
@@ -373,10 +378,12 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   assert.match(themedDirectory,/href="\/en\/widget\//);
   const styledBuilder = await (await get('/en/widget/')).text();
   assert.match(styledBuilder,/class="mf-subpage"/);
-  assert.match(styledBuilder,/href="\/en\/places\//);
+  cleanFooter(styledBuilder);
+  cleanFooter(themedDirectory);
   for(const path of ['/en/widget/','/en/places/ua/','/en/weather/tomorrow/']){
     const html=await (await get(path)).text();
     assert.match(html,/\/subpages\.css\?v=[a-f0-9]{16}/,path);
+    cleanFooter(html);
   }
   assert.doesNotMatch(shell,/subpages\.css/);
 

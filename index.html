@@ -202,11 +202,6 @@ window.mfStatic=function(){
  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let node;
  while(node=walker.nextNode()){if(node.parentElement.closest('script,style,select,textarea'))continue;const raw=node.nodeValue,trim=raw.trim();if(trim&&Object.prototype.hasOwnProperty.call(mfDict,trim))node.nodeValue=raw.replace(trim,mfT(trim))}
  for(const el of document.querySelectorAll('[aria-label],[title],[placeholder],meta[name="description"]'))for(const attr of ['aria-label','title','placeholder','content']){const v=el.getAttribute(attr);if(v&&Object.prototype.hasOwnProperty.call(mfDict,v))el.setAttribute(attr,mfT(v))}
- const catalog=document.getElementById('mfCatalog');
- if(catalog){
-  catalog.href='/'+mfLang+'/places/';
-  catalog.textContent={ru:'Прогнозы по странам',en:'Forecasts by country',de:'Wetter nach Land',nl:'Weer per land',uk:'Прогнози за країнами',es:'Pronósticos por país',fr:'Prévisions par pays',pt:'Previsões por país'}[mfLang];
- }
  const popular=document.getElementById('mfPopular');
  if(popular&&mfLang!=='ru'){
   popular.querySelector('summary').textContent={en:'City forecasts',de:'Wettervorhersagen für Städte',nl:'Weer per plaats',uk:'Прогнози для міст',es:'Pronósticos por ciudad',fr:'Prévisions par ville',pt:'Previsões por cidade'}[mfLang];

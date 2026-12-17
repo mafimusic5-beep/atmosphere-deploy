@@ -1,4 +1,4 @@
-import { E, LANGS, INDEX_LANGS, ORIGIN, nameFor, countryName, pathFor, directoryLabel, footerPeriodLink } from './core.mjs';
+import { E, LANGS, INDEX_LANGS, ORIGIN, nameFor, countryName, pathFor } from './core.mjs';
 
 export const widgetSizes = {
   compact:{ width:300, height:172 }, standard:{ width:420, height:212 }, wide:{ width:620, height:212 }, extended:{ width:420, height:330 },
@@ -135,7 +135,7 @@ export function builderPage(lang, place, asset, seasonHead='', seasonalBrand=bra
     E(embedCode(ORIGIN + src,widgetSizes.standard,frameTitle)) + '</textarea><div class="copy"><button type="button" id="widget-copy">' +
     E(t.copy) + '</button><span class="status" id="widget-copy-status" role="status"></span></div></section></div><p class="install">' + E(x[12]) + '</p><p class="credit">' +
     E(t.terms) + ' <a href="https://open-meteo.com/en/terms">Open-Meteo</a> · <a href="https://www.geonames.org/">GeoNames</a> · ' +
-    '<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p><footer class="mf-page-nav"><a href="/' + lang + '/places/">' + E(directoryLabel[lang]) + '</a>' + footerPeriodLink(lang) + '</footer></main>' +
+    '<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p></main>' +
     '<script type="application/json" id="widget-config">' + scriptData({
       origin:ORIGIN, lang, id:place.id, label:nameFor(place,lang), sizes:widgetSizes,
       text:{copied:t.copied,fallback:t.fallback,select:t.select,none:t.none,error:t.error},

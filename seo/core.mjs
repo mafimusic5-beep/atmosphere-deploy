@@ -17,7 +17,6 @@ const periodStrings={
 const periodKeys=Object.keys(periodPages);
 const labelForPeriod=(slug,lang)=>periodStrings[lang][periodKeys.indexOf(slug)+1];
 const landingPath=(slug,lang)=>'/'+lang+'/weather/'+slug+'/';
-const footerPeriodLink=lang=>'<a href="'+landingPath('tomorrow',lang)+'">'+E(periodStrings[lang][0]+' '+labelForPeriod('tomorrow',lang))+'</a>';
 const parsePeriodPage = path => {
   const match=path.match(/^\/(ru|en|de|nl|uk|es|fr|pt)\/weather\/(?:[a-z0-9-]{1,100}-)?([1-9]\d{0,11})\/(tomorrow|day-after-tomorrow|7-days|14-days|30-days)\/?$/);
   return match && {lang:match[1],id:Number(match[2]),slug:match[3]};
@@ -263,7 +262,7 @@ function renderPage(templates, p, l, c, eligible, related = [], pilot = null) {
     (eligible ? (c ? alternatives : '') : '<meta name="robots" content="noindex,follow">'));
   patch(/<h1><button class="city-title" id="city"><\/button><\/h1>/,
     '<h1 class="mf-city-heading"><button class="city-title" id="city">' + E(m.heading) + '</button></h1>');
-  patch(/<!-- MF_DIRECTORY -->/, directoryLink(l));
+  patch(/<!-- MF_DIRECTORY -->/, footerSources);
   if(preset){
     const base=pathFor(p,l);
     const links=periodKeys.map(k=>'<a href="'+E(base+k+'/')+'"'+(pilot?.slug===k?' aria-current="page"':'')+'>'+E(labelForPeriod(k,l))+'</a>');
@@ -329,8 +328,7 @@ const dateFormats = Object.fromEntries(LANGS.map(lang => [lang,
   new Intl.DateTimeFormat(lang, {timeZone:'UTC', weekday:'short', day:'numeric', month:'short'})]));
 const numberFormats = Object.fromEntries(LANGS.map(lang => [lang, new Intl.NumberFormat(lang,{maximumFractionDigits:1})]));
 const percent = value => Number.isFinite(value) ? Math.round(value) + '%' : '—';
-const directoryLink = l => '<a class="footer-credit" id="mfCatalog" href="/' + l + '/places/">' + E(directoryLabel[l]) +
-  '</a><a class="footer-credit" href="https://www.geonames.org/">GeoNames</a>' +
+const footerSources = '<a class="footer-credit" href="https://www.geonames.org/">GeoNames</a>' +
   '<a class="footer-credit" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>';
 const xml = '<?xml version="1.0" encoding="UTF-8"?>';
 const sitemapIndex = shards => xml + '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
@@ -341,5 +339,5 @@ function sitemap(rows, l, extra = []) {
   return xml + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
     paths.map(path => '<url><loc>' + E(ORIGIN + path) + '</loc></url>').join('') + '</urlset>';
 }
-export { LANGS, INDEX_LANGS, ORIGIN, E, pathFor, parsePath, nameFor, metadata, validForecast, forecastExpiry, forecastDayEnd, forecastURL, forecastUnits, parsePeriodPage, periodPagePaths, periodLandingPaths, renderPeriodLanding, footerPeriodLink,
-  brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, searchTerms, searchDays, searchDayOffset, searchLanding, countryName, directoryLabel, directoryLink };
+export { LANGS, INDEX_LANGS, ORIGIN, E, pathFor, parsePath, nameFor, metadata, validForecast, forecastExpiry, forecastDayEnd, forecastURL, forecastUnits, parsePeriodPage, periodPagePaths, periodLandingPaths, renderPeriodLanding,
+  brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, searchTerms, searchDays, searchDayOffset, searchLanding, countryName, directoryLabel, footerSources };
