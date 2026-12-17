@@ -230,7 +230,7 @@ const server = createServer(async (req, res) => {
       const place = (idPattern.test(id) ? getPlace(Number(id)) : null) || getPlace(701404);
       return place ? send(req,res,200,HTML,builderPage(builder[1],place,versioned('/widget.js'),seasonHead,seasonalBrand),{
         ...(INDEX_LANGS.includes(builder[1]) ? {} : noindex),
-        'Content-Security-Policy':"default-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'",
+        'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'",
       }) : send(req,res,503,TXT,'Temporarily unavailable',retry);
     }
     if (path.startsWith('/embed/weather/')) {

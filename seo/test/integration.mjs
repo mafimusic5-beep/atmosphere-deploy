@@ -84,6 +84,7 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   }
   const seasonSource = await (await get('/season.js')).text();
   const seasonCss = await (await get('/season.css')).text();
+  assert.match((await get("/ru/widget/")).headers.get("content-security-policy"), /style-src .self./);
   assert.match(seasonCss,/prefers-reduced-motion:no-preference/);
   const scene=(lat,initialMonth,extra={})=>{
     const season=new Date(2026,initialMonth-1,12);
