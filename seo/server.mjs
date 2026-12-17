@@ -57,9 +57,12 @@ const template = readFileSync(resolve(root, 'index.html'), 'utf8')
   .replace('<meta charset="UTF-8">', '<meta charset="UTF-8"><link rel="preload" as="script" href="' + versioned('/app.js') + '">');
 const seasonalBrand = template.match(/<div class="brand">(<svg[\s\S]*?<\/svg>)meteofact\.ru<\/div>/)?.[1] || '';
 const templates = prepareTemplates(template);
+// Keep the widget code recoverable, but do not serve it unless explicitly enabled.
+const widgetsEnabled = process.env.MF_WIDGETS_ENABLED === '1';
+const widgetFooter = (lang,id) => widgetsEnabled ? widgetLink(lang,id) : '';
 const home = brandHome(template)
   .replace('<!-- MF_DIRECTORY -->', footerSources)
-  .replace('<!-- MF_WIDGET -->',widgetLink('ru'));
+  .replace('<!-- MF_WIDGET -->',widgetFooter('ru'));
 let release = '';
 try {
   release = readFileSync(resolve(root, '.mf-release'), 'utf8').trim();
@@ -175,13 +178,13 @@ function directory(path) {
   const anchor = ([href,label,extra]) => '<a href="' + E(href) + '"><span class="mf-catalog-label">' + E(label) +
     (extra?'<small>'+E(extra)+'</small>':'') + '</span><span class="mf-chevron" aria-hidden="true">›</span></a>';
   const list = links.map(item => '<li>' + anchor(item) + '</li>').join('');
-  const nav = widgetLink(lang);
+  const nav = widgetFooter(lang);
   return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<title>' + E(title) + ' | Meteofact</title><link rel="icon" href="/favicon.ico">' + seasonHead + subpageHead +
     '</head><body class="mf-subpage"><main class="mf-page-shell"><header class="mf-page-bar"><a class="brand" href="/">' +
     seasonalBrand + 'meteofact.ru</a></header>' + (code?'<a class="mf-back" href="'+E(base)+'"><span aria-hidden="true">‹</span>'+E(heading)+'</a>':'') +
     '<h1 class="mf-page-title">' + E(code?countryName(code.toUpperCase(),lang):heading) + '</h1><ul class="mf-catalog-list">' + list + '</ul>' +
-    (next?'<div class="mf-catalog-more">'+anchor(next)+'</div>':'') + '<footer class="mf-page-nav">' + nav + '</footer></main></body></html>';
+    (next?'<div class="mf-catalog-more">'+anchor(next)+'</div>':'') + (nav?'<footer class="mf-page-nav">' + nav + '</footer>':'') + '</main></body></html>';
 }
 
 const server = createServer(async (req, res) => {
@@ -192,13 +195,17 @@ const server = createServer(async (req, res) => {
       const canonical = path === '/index.html' ? '/' : path;
       return send(req,res,301,TXT,'Moved',{Location:ORIGIN + canonical + url.search});
     }
+    if (!widgetsEnabled && (path === '/widget.js' || /^\/(?:[a-z]{2}\/)?widget\/?$/.test(path) ||
+      /^\/embed\/weather(?:\/|$)/.test(path) || /^\/api\/widget(?:\/|$)/.test(path))) {
+      return send(req,res,410,TXT,'Weather widgets are no longer available.',noindex);
+    }
     if (path === '/') return send(req, res, 200, HTML, homePage());
     const landing=path.match(/^\/(ru|en|de|nl|uk|es|fr|pt)\/weather\/(tomorrow|day-after-tomorrow|7-days|14-days|30-days)(\/?)$/);
     if(landing){
       if(!landing[3])return send(req,res,301,TXT,'Moved',{Location:path+'/'+url.search});
       const [,lang,slug]=landing;
       const ids=[...new Set([524901,498817,701404,...cache.popular(indexLimit,6).map(p=>p.id)])];
-      return send(req,res,200,HTML,renderPeriodLanding(lang==='ru'?home:brandHome(templates[lang]).replace('<!-- MF_DIRECTORY -->',footerSources).replace('<!-- MF_WIDGET -->',widgetLink(lang)),slug,ids.map(getPlace).filter(Boolean).slice(0,6),lang,subpageHead));
+      return send(req,res,200,HTML,renderPeriodLanding(lang==='ru'?home:brandHome(templates[lang]).replace('<!-- MF_DIRECTORY -->',footerSources).replace('<!-- MF_WIDGET -->',widgetFooter(lang)),slug,ids.map(getPlace).filter(Boolean).slice(0,6),lang,subpageHead));
     }
     if (path === '/index.html') return send(req,res,301,TXT,'Moved',{Location:'/' + url.search});
     if (/^\/(?:ru|en|de|nl|uk|es|fr|pt)\/widget$/.test(path) || path === '/widget') {
@@ -218,7 +225,7 @@ const server = createServer(async (req, res) => {
     }
     if (path === '/robots.txt') return send(req, res, 200, TXT, 'User-agent: *\nAllow: /\nSitemap: ' + ORIGIN + '/sitemap.xml\n');
     if (path === '/sitemap.xml') return send(req, res, 200, XML, sitemapIndex(cache.shards(indexLimit)));
-    if (path === '/sitemaps/home.xml') return send(req,res,200,XML,sitemap([],undefined,[...INDEX_LANGS.map(builderPath),...periodLandingPaths(),...initialPeriodCities.flatMap(id=>INDEX_LANGS.flatMap(lang=>periodSitemapPaths(getPlace(id),lang)))]));
+    if (path === '/sitemaps/home.xml') return send(req,res,200,XML,sitemap([],undefined,[...(widgetsEnabled ? INDEX_LANGS.map(builderPath) : []),...periodLandingPaths(),...initialPeriodCities.flatMap(id=>INDEX_LANGS.flatMap(lang=>periodSitemapPaths(getPlace(id),lang)))]));
     const map = path.match(/^\/sitemaps\/(ru|en|de|nl|uk|es|fr|pt)-([1-9]\d{0,3})\.xml$/);
     if (map && INDEX_LANGS.includes(map[1])) {
       const rows = getPlaces(cache.shard(Number(map[2]), indexLimit));
@@ -317,7 +324,7 @@ const server = createServer(async (req, res) => {
       const ready=!!fresh&&(slug!=='30-days'||!!periodRows(fresh,extended,30));
       const eligible=ready&&INDEX_LANGS.includes(lang)&&eligiblePeriodCity(place);
       const body=renderPage(templates,place,lang,fresh,eligible,[],{slug,extended})
-        .replace('<!-- MF_WIDGET -->',widgetLink(lang,place.id));
+        .replace('<!-- MF_WIDGET -->',widgetFooter(lang,place.id));
       return send(req,res,ready?200:503,HTML,body,ready?(eligible?{}:noindex):retry);
     }
     // Other previously published period URLs still consolidate into the city page.
@@ -339,7 +346,7 @@ const server = createServer(async (req, res) => {
       const related = fresh && eligible && /^[A-Z]{2}$/.test(place.country) ?
         getPlaces(cache.regional(place.country, 0, indexLimit, 7)).filter(item => item.id !== place.id).slice(0,6) : [];
       const body = renderPage(templates, place, route.lang, fresh, eligible, related)
-        .replace('<!-- MF_WIDGET -->',widgetLink(route.lang,place.id));
+        .replace('<!-- MF_WIDGET -->',widgetFooter(route.lang,place.id));
       const headers = eligible ? {} : {...noindex};
       if (!fresh) headers['Retry-After'] = '60';
       return send(req, res, fresh ? 200 : 503, HTML, body, headers);

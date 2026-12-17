@@ -24,10 +24,10 @@ const at = time => writeFileSync(clock, String(time));
 const countCalls = () => readFileSync(clock + '.calls', 'utf8').trim().split('\n').length;
 let server, origin;
 
-async function start() {
+async function start(widgets=true) {
   server = spawn(process.execPath, ['--import', './seo/test/provider.mjs', 'seo/server.mjs'], {
     cwd:root, env:{ ...process.env, MF_DATA:dir, MF_CATALOG:join(dir,'places.sqlite'), MF_TEST_CLOCK:clock,
-      MF_INDEX_LIMIT:'2', MF_BACKGROUND:'0', PORT:'0', MF_HOST:'127.0.0.1' },
+      MF_INDEX_LIMIT:'2', MF_BACKGROUND:'0', MF_WIDGETS_ENABLED:widgets?'1':'', PORT:'0', MF_HOST:'127.0.0.1' },
   });
   const errors = [];
   server.stderr.on('data', data => errors.push(data.toString()));
@@ -72,6 +72,22 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   execFileSync('python3', ['seo/import_geonames.py', '--places', join(dir,'all.zip'), '--names', join(dir,'names.zip'),
     '--out', join(dir,'places.sqlite')], { cwd:root });
   at(started);
+  await start(false);
+  for(const path of ['/widget','/widget/','/ru/widget/','/pt/widget?city=701404','/widget.js?v=old',
+    '/embed/weather/701404/ru/light/standard/','/api/widget/places?q=Melitopol&lang=en']){
+    const response=await get(path,{redirect:'manual'});
+    assert.equal(response.status,410,path);
+    assert.match(response.headers.get('x-robots-tag'),/noindex/,path);
+    assert.equal(response.headers.get('cache-control'),'no-store',path);
+  }
+  for(const path of ['/','/en/weather/tomorrow/','/sitemaps/home.xml']){
+    const response=await get(path);
+    assert.equal(response.status,200,path);
+    const text=await response.text();
+    assert.doesNotMatch(text,/(?:href="|<loc>)[^"<>]*\/widget\/|id="mfWidget"/,path);
+    if(path.endsWith('.xml'))assert.match(text,/\/ru\/weather\/tomorrow\//);
+  }
+  await stop();
   await start();
   assert.equal((await get('/healthz')).status, 200);
   const shell = await (await get('/')).text();
