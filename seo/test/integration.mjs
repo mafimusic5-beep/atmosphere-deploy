@@ -74,6 +74,38 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   await start();
   assert.equal((await get('/healthz')).status, 200);
   const shell = await (await get('/')).text();
+  const seasonSource = await (await get('/season.js')).text();
+  const seasonCss = await (await get('/season.css')).text();
+  assert.match(seasonCss,/prefers-reduced-motion:no-preference/);
+  const scene=(lat,initialMonth,extra={})=>{
+    const season=new Date(2026,initialMonth-1,12);
+    class Clock extends Date{constructor(...a){super(...(a.length?a:[season]))}static now(){return season.getTime()}}
+    const dataset = {}, window = {mfPage:extra.page};
+    runInContext(seasonSource,createContext({window,document:{documentElement:{dataset}},Date:Clock,
+      localStorage:{getItem:()=>JSON.stringify({latitude:lat})},
+      Intl:{DateTimeFormat:()=>({resolvedOptions:()=>({timeZone:extra.zone})})},
+      clearTimeout(){},setTimeout(){}}));
+    return {dataset, season:window.mfSeason, now:season.getTime()};
+  };
+  assert.equal(scene(55,12).dataset.mfSeason,'winter');
+  assert.equal(scene(55,6).dataset.mfSeason,undefined);
+  assert.equal(scene(-35,12).dataset.mfSeason,undefined);
+  assert.equal(scene(-35,6).dataset.mfSeason,'winter');
+  assert.equal(scene(12,12).dataset.mfSeason,undefined);
+  assert.equal(scene(undefined,12,{zone:'Europe/Paris'}).dataset.mfSeason,'winter');
+  assert.equal(scene(55,12,{page:{place:{latitude:-35}}}).dataset.mfSeason,undefined);
+  const snow=scene(55,12);
+  snow.season.apply(55,{month:12,code:73,at:snow.now});
+  assert.equal(snow.dataset.mfSnow,'true');
+  snow.season.apply(55,{month:12,code:73,at:snow.now-900000});
+  assert.equal(snow.dataset.mfSnow,undefined);
+  for(const path of ['/','/ru/weather/7-days/','/fr/widget/']){
+    const html=await (await get(path)).text();
+    assert.match(html,/\/season\.js\?v=[a-f0-9]{16}/,path);
+    assert.match(html,/\/season\.css\?v=[a-f0-9]{16}/,path);
+    assert.match(html,/class="mf-winter-cap"/,path);
+  }
+
   // Exercise the production startup policy with simulated browser permission states.
   const app = await (await get('/app.js')).text();
   const geoStartup = app.slice(app.indexOf('function startLocationOrForecast(){'),app.indexOf("$('loc').onclick=",app.indexOf('function startLocationOrForecast(){')));
@@ -273,6 +305,7 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.match(frame.headers.get('content-security-policy'), /frame-ancestors \*/);
     assert.match(frame.headers.get('cache-control'), /max-age=\d+/);
     const body = await frame.text();
+    assert.doesNotMatch(body,/season\.(?:js|css)|mf-winter-cap/);
     assert.match(body, /class="dark compact"/);
     assert.match(body, /class="now">20°/);
     assert.match(body, /rel="nofollow noopener noreferrer"/);
@@ -323,6 +356,10 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   assert.equal(ukrainianResult.name,'Мелітополь');
   assert.doesNotMatch(await (await get('/sitemaps/en-1.xml')).text(), /melitopol-3\//);
   assert.match(await (await get('/en/places/ua/')).text(), /melitopol-701404/);
+  const themedDirectory = await (await get('/en/places/ua/')).text();
+  assert.match(themedDirectory,/season\.js/);
+  assert.match(themedDirectory,/mf-winter-cap/);
+
 
   const neighbor = await get('/en/weather/mykolaiv-700569/');
   assert.match(await neighbor.text(), /href="\/en\/weather\/melitopol-701404\/"/);

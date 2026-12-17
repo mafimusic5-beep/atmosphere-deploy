@@ -36,7 +36,7 @@ cache.useCatalog(catalogStat.mtimeMs);
 let indexLimit = cache.cohort(indexFloor, indexCeiling);
 
 const assets = new Map([
-  ['app.js', 'application/javascript'], ['clock.js', 'application/javascript'], ['clock.css', 'text/css'],
+  ['season.js', 'application/javascript'], ['season.css', 'text/css'], ['app.js', 'application/javascript'], ['clock.js', 'application/javascript'], ['clock.css', 'text/css'],
   ['manifest.webmanifest', 'application/manifest+json'], ['icon-192.png', 'image/png'],
   ['icon-512.png', 'image/png'], ['favicon.ico','image/x-icon'], ['sw.js', 'application/javascript'], ['widget.js', 'application/javascript'],
 ].map(([file, type]) => {
@@ -45,11 +45,16 @@ const assets = new Map([
   return ['/' + file, { type, body, version }];
 }));
 const versioned = path => path + '?v=' + assets.get(path).version;
+const seasonHead = '<link rel="stylesheet" href="' + versioned('/season.css') +
+  '"><script src="' + versioned('/season.js') + '" defer></script>';
 const template = readFileSync(resolve(root, 'index.html'), 'utf8')
   .replace(/\/app\.js(?:\?v=[a-zA-Z0-9_-]+)?(?=['"])/g, versioned('/app.js'))
   .replace(/\/clock\.js(?:\?v=[a-zA-Z0-9_-]+)?(?=['"])/g, versioned('/clock.js'))
+  .replace("'/season.js'", "'" + versioned('/season.js') + "'")
+  .replace('href="/season.css"', 'href="' + versioned('/season.css') + '"')
   .replace('href="/clock.css"', 'href="' + versioned('/clock.css') + '"')
   .replace('<meta charset="UTF-8">', '<meta charset="UTF-8"><link rel="preload" as="script" href="' + versioned('/app.js') + '">');
+const seasonalBrand = template.match(/<div class="brand">(<svg[\s\S]*?<\/svg>)meteofact\.ru<\/div>/)?.[1] || '';
 const templates = prepareTemplates(template);
 const home = brandHome(template)
   .replace('<!-- MF_DIRECTORY -->', directoryLink('ru'))
@@ -168,10 +173,10 @@ function directory(path) {
   }
   const anchor = ([href, label]) => '<a href="' + E(href) + '">' + E(label) + '</a>';
   const list = links.map(item => '<li>' + anchor(item) + '</li>').join('');
-  return '<!doctype html><html lang="' + lang + '"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-    '<title>' + E(title) + ' | Meteofact</title><style>body{font:1rem/1.65 system-ui;color:#172432;margin:2rem auto;max-width:48rem;padding:0 1rem}a{color:#165e97}h1{line-height:1.2}</style>' +
-    '<main><nav>' + anchor(['/', 'Meteofact']) + (code ? ' · ' + anchor([base, heading]) : '') + '</nav><h1>' + E(title) +
-    '</h1><ul>' + list + '</ul></main></html>';
+  return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<title>' + E(title) + ' | Meteofact</title><style>body{font:1rem/1.65 system-ui;color:#172432;margin:2rem auto;max-width:48rem;padding:0 1rem}a{color:#165e97}h1{line-height:1.2}.brand svg{vertical-align:middle;margin-right:6px}</style>' + seasonHead + '</head><body>' +
+    '<main><nav>' + '<a class="brand" href="/">' + seasonalBrand + 'Meteofact</a>' + (code ? ' · ' + anchor([base, heading]) : '') + '</nav><h1>' + E(title) +
+    '</h1><ul>' + list + '</ul></main></body></html>';
 }
 
 const server = createServer(async (req, res) => {
@@ -223,7 +228,7 @@ const server = createServer(async (req, res) => {
     if (builder) {
       const id = url.searchParams.get('city');
       const place = (idPattern.test(id) ? getPlace(Number(id)) : null) || getPlace(701404);
-      return place ? send(req,res,200,HTML,builderPage(builder[1],place,versioned('/widget.js')),{
+      return place ? send(req,res,200,HTML,builderPage(builder[1],place,versioned('/widget.js'),seasonHead,seasonalBrand),{
         ...(INDEX_LANGS.includes(builder[1]) ? {} : noindex),
         'Content-Security-Policy':"default-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'",
       }) : send(req,res,503,TXT,'Temporarily unavailable',retry);

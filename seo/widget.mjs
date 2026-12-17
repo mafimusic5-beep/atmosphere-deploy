@@ -108,7 +108,7 @@ main{max-width:1060px}.brand{display:inline-flex;align-items:center;gap:7px;colo
 @media(max-width:740px){.studio-layout{grid-template-columns:1fr;gap:16px}.settings{padding:14px}.preview{padding:8px}}@media(max-width:350px){.settings{grid-template-columns:1fr}}
 `;
 
-export function builderPage(lang, place, asset) {
+export function builderPage(lang, place, asset, seasonHead='', seasonalBrand=brandMark) {
   const t = copy[lang], x = studio[lang], title = t.title + ' | Meteofact';
   const paths = INDEX_LANGS.includes(lang) ? INDEX_LANGS.map(l => '<link rel="alternate" hreflang="' + l + '" href="' + ORIGIN + builderPath(l) + '">').join('') + '<link rel="alternate" hreflang="x-default" href="' + ORIGIN + builderPath('en') + '">' : '<meta name="robots" content="noindex,follow">';
   const languages = LANGS.map(l => '<a href="' + builderPath(l) + (place.id === 701404 ? '' : '?city=' + place.id) +
@@ -117,7 +117,7 @@ export function builderPage(lang, place, asset) {
   const src = framePath(place.id,lang,'light','standard'), frameTitle = 'Meteofact · ' + nameFor(place,lang);
   return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<title>' + E(title) + '</title><meta name="description" content="' + E(t.description) + '"><link rel="canonical" href="' +
-    ORIGIN + builderPath(lang) + '">' + paths + '<style>' + builderCSS + '</style></head><body><main><nav><a class="brand" href="/">' + brandMark + 'meteofact.ru</a><div class="languages">' + languages +
+    ORIGIN + builderPath(lang) + '">' + paths + '<style>' + builderCSS + '</style>' + seasonHead + '</head><body><main><nav><a class="brand" href="/">' + seasonalBrand + 'meteofact.ru</a><div class="languages">' + languages +
     '</div></nav><h1>' + E(t.title) + '</h1><p class="description">' + E(t.description) + '</p>' +
     '<div class="studio-layout"><section class="settings"><div class="city"><label class="field" for="widget-city">' + E(t.city) +
     '<input id="widget-city" type="search" autocomplete="off" maxlength="120" placeholder="' + E(t.search) + '" value="' + E(cityName) +
