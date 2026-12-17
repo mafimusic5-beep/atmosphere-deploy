@@ -241,9 +241,9 @@ const server = createServer(async (req, res) => {
       if (entry?.until > Date.now()) return sendFrame(req,res,entry);
       const forecast = req.method === 'HEAD' ? cache.cached(place) : await cache.widget(place);
       if (!forecast || forecast.expires <= Date.now()) {
-        return send(req,res,503,HTML,framePage(place,options,null),{...iframeHeaders,'Retry-After':'60'});
+        return send(req,res,503,HTML,framePage(place,options,null,seasonalBrand),{...iframeHeaders,'Retry-After':'60'});
       }
-      const value = {body:framePage(place,options,forecast),until:Math.min(forecast.expires,Date.now()+60_000)};
+      const value = {body:framePage(place,options,forecast,seasonalBrand),until:Math.min(forecast.expires,Date.now()+60_000)};
       frameBodies.delete(path);
       if (frameBodies.size >= 256) frameBodies.delete(frameBodies.keys().next().value);
       frameBodies.set(path,value);

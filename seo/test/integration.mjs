@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createContext, runInContext } from 'node:vm';
 import { DatabaseSync } from 'node:sqlite';
+import { framePage } from '../widget.mjs';
 import { periodRows, seasonalExpiry, seasonalURL } from '../periods.mjs';
 import { searchTerms, searchDays, searchDayOffset } from '../core.mjs';
 import { nextCohort } from '../quota.mjs';
@@ -74,6 +75,13 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   await start();
   assert.equal((await get('/healthz')).status, 200);
   const shell = await (await get('/')).text();
+  const widgetWinter=(latitude,month,theme='dark')=>framePage({latitude,name:'Example',id:123,country:'UA'},
+    {lang:'en',theme,size:'standard'},null,undefined,Date.UTC(2026,month-1,15));
+  assert.match(widgetWinter(50,12),/<html[^>]+class="dark standard" data-mf-season="winter"/);
+  assert.match(widgetWinter(-35,7,'transparent'),/<html[^>]+class="transparent standard" data-mf-season="winter"/);
+  for(const [lat,month] of [[50,7],[-35,12],[12,12],[-12,7]]){
+    assert.doesNotMatch(widgetWinter(lat,month),/<html[^>]+data-mf-season=/);
+  }
   const seasonSource = await (await get('/season.js')).text();
   const seasonCss = await (await get('/season.css')).text();
   assert.match(seasonCss,/prefers-reduced-motion:no-preference/);
@@ -305,7 +313,9 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.match(frame.headers.get('content-security-policy'), /frame-ancestors \*/);
     assert.match(frame.headers.get('cache-control'), /max-age=\d+/);
     const body = await frame.text();
-    assert.doesNotMatch(body,/season\.(?:js|css)|mf-winter-cap/);
+    assert.doesNotMatch(body,/season\.(?:js|css)|<script/);
+    assert.match(body,/<html[^>]+data-mf-season="winter"/);
+    assert.match(body,/class="mf-winter-cap"/);
     assert.match(body, /class="dark compact"/);
     assert.match(body, /class="now">20°/);
     assert.match(body, /rel="nofollow noopener noreferrer"/);

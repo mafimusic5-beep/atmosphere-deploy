@@ -156,6 +156,12 @@ a{color:var(--link)}.compact .wind,.compact .place,.compact .forecast>div:nth-ch
 :root{--bg:#fff;--line:#d8e5f1;--link:#2268a5}.card{border-radius:14px;padding:9px 12px}.blue{--bg:#e8f3ff;--line:#b8d5ef}.transparent{--bg:transparent}.square .card{border-radius:0}
 @media(prefers-color-scheme:dark){:root.auto{color-scheme:dark;color:#edf4f9;--bg:#172837;--muted:#b9ccda;--line:#3b5365;--link:#a9ddff}}
 .now{display:flex;align-items:center;gap:6px;min-height:38px;letter-spacing:-.04em}.temp-unit{font-size:.52em;font-weight:600;align-self:center;margin-left:-5px}.now small{letter-spacing:0;line-height:1.15}.weather-icon{width:36px;height:36px;flex-shrink:0}.forecast .weather-icon{width:21px;height:21px;display:block;margin:2px 0}.forecast b{font-weight:600}.links{align-items:center;margin-top:5px;font-size:.72rem}.links a:first-child{display:inline-flex;align-items:center;gap:3px;text-decoration:none;font-weight:650}.links a:first-child svg{width:14px;height:14px}.links a:last-child{text-decoration:none}.full-label{font-weight:400}.compact .full-label{display:none}.extended .forecast{grid-template-columns:1fr;gap:0}.extended .forecast>div{display:grid;grid-template-columns:minmax(0,1fr) 25px auto;align-items:center;gap:6px;border-bottom:1px solid var(--line);min-height:31px}.extended .forecast>div:last-child{border-bottom:0}.extended .now{font-size:2.6rem;min-height:48px}.extended .now .weather-icon{width:48px;height:48px}
+/* Winter treatment keeps the selected color mode and transparent background. */
+:root[data-mf-season="winter"]{--line:#9cc6e8}
+:root[data-mf-season="winter"]:not(.transparent) .card{background:linear-gradient(140deg,#98cfff26,transparent 80px),var(--bg)}
+:root[data-mf-season="winter"].dark{--line:#5b88ac}
+@media(prefers-color-scheme:dark){:root[data-mf-season="winter"].auto{--line:#5b88ac}}
+.mf-snow-particles{display:none}
 @media(max-width:260px){.full-label{display:none}.card{padding:8px}.now{font-size:1.65rem}.links{font-size:.68rem}}
 `;
 const dateFormats = Object.fromEntries(LANGS.map(lang=>[lang,new Intl.DateTimeFormat(lang,{ timeZone:'UTC', weekday:'short' })]));
@@ -186,8 +192,13 @@ function condition(code, lang) {
     (code >= 71 && code <= 77) || (code >= 85 && code <= 86) ? 5 : code < 95 ? 4 : 6;
   return conditions[lang][index];
 }
-export function framePage(place,{lang,theme,size,unit='c',shape='round'},forecast) {
+export function framePage(place,{lang,theme,size,unit='c',shape='round'},forecast,seasonalBrand=brandMark,now=Date.now()) {
   const t = copy[lang], city = nameFor(place,lang);
+  const date = new Date(now);
+  let month = date.getUTCMonth()+1;
+  const zone = forecast?.data?.timezone || place.timezone;
+  if(zone){try{month=Number(new Intl.DateTimeFormat('en-US',{timeZone:zone,month:'numeric'}).format(date))}catch{}}
+  const winter = place.latitude>=23.5?[12,1,2].includes(month):place.latitude<=-23.5?[6,7,8].includes(month):false;
   const context = [place.region,countryName(place.country,lang)].filter(Boolean).join(' · ');
   let details = '<p class="unavailable">' + E(t.unavailable) + '</p>';
   if (forecast) {
@@ -200,10 +211,10 @@ export function framePage(place,{lang,theme,size,unit='c',shape='round'},forecas
       E(condition(current.weather_code,lang)) + '</small></p><div class="wind">' + E(t.wind + ' ' + wind) +
       '</div><div class="forecast">' + days.join('') + '</div>';
   }
-  return '<!doctype html><html lang="' + lang + '" class="' + theme + ' ' + size + (shape==='square'?' square':'') + '"><head><meta charset="utf-8">' +
+  return '<!doctype html><html lang="' + lang + '" class="' + theme + ' ' + size + (shape==='square'?' square':'') + '"' + (winter?' data-mf-season="winter"':'') + '><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,follow"><title>Meteofact · ' +
     E(city) + '</title><style>' + frameCSS + '</style></head><body><main class="card"><h1>' + E(city) +
     '</h1><div class="place">' + E(context) + '</div>' + details + '<p class="links"><a href="' + E(ORIGIN + pathFor(place,lang)) +
-    '" target="_blank" rel="nofollow noopener noreferrer">' + brandMark + 'Meteofact <span class="full-label">· ' + E(studio[lang][11]) + '</span></a><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>' +
+    '" target="_blank" rel="nofollow noopener noreferrer">' + (winter?seasonalBrand:brandMark) + 'Meteofact <span class="full-label">· ' + E(studio[lang][11]) + '</span></a><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>' +
     '</p></main></body></html>';
 }
