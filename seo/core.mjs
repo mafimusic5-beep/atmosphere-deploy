@@ -18,10 +18,10 @@ const periodKeys=Object.keys(periodPages);
 const labelForPeriod=(slug,lang)=>periodStrings[lang][periodKeys.indexOf(slug)+1];
 const landingPath=(slug,lang)=>'/'+lang+'/weather/'+slug+'/';
 function tomorrowLink(lang, cityPath) {
-  const title = l => periodStrings[l][0] + ' ' + labelForPeriod('tomorrow',l);
+  const title = l => pageLabels[l][3];
   const href = cityPath ? cityPath + 'tomorrow/' : landingPath('tomorrow',lang);
   const labels = cityPath ? '' : ' data-labels="' + E(json(Object.fromEntries(LANGS.map(l => [l,title(l)])))) + '"';
-  return '<a class="mf-tomorrow-link" href="' + E(href) + '"' + labels + '>' + E(title(lang)) + '</a>';
+  return '<a class="mf-tomorrow-link" href="' + E(href) + '" data-day-offset="1" aria-current="false"' + labels + '>' + E(title(lang)) + '</a>';
 }
 const parsePeriodPage = path => {
   const match=path.match(/^\/(ru|en|de|nl|uk|es|fr|pt)\/weather\/(?:[a-z0-9-]{1,100}-)?([1-9]\d{0,11})\/(tomorrow|day-after-tomorrow|7-days|14-days|30-days)\/?$/);
@@ -276,7 +276,10 @@ function renderPage({pages, translate}, p, l, c, eligible, related = [], pilot =
   patch(/<h1><button class="city-title" id="city"><\/button><\/h1>/,
     '<h1 class="mf-city-heading"><button class="city-title" id="city">' + E(m.heading) + '</button></h1>');
   patch(/<!-- MF_DIRECTORY -->/, footerSources);
-  if(!preset)patch(/<!-- MF_TOMORROW -->/,tomorrowLink(l,pathFor(p,l)));
+  if(!preset){
+    patch(/<!-- MF_TOMORROW --><button type="button" data-day-offset="1" aria-pressed="false">[^<]*<\/button>/,tomorrowLink(l,pathFor(p,l)));
+    patch(/id="periodControls" hidden>/,'id="periodControls">');
+  }
   if(preset){
     const base=pathFor(p,l);
     const links=periodKeys.map(k=>'<a href="'+E(base+k+'/')+'"'+(pilot?.slug===k?' aria-current="page"':'')+'>'+E(labelForPeriod(k,l))+'</a>');

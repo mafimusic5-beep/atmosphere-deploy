@@ -202,7 +202,7 @@ function periodControls(rows){
   picker.hidden=false;
  }
  if($('periodLabel'))$('periodLabel').textContent=formatPeriod(period>14?rows.length:period);
- document.querySelectorAll('#periodControls [data-day-offset]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.dayOffset)===selected)));
+ document.querySelectorAll('#periodControls [data-day-offset]').forEach(b=>b.setAttribute(b.tagName==='A'?'aria-current':'aria-pressed',String(Number(b.dataset.dayOffset)===selected)));
  document.querySelectorAll('#periodControls [data-days],#periodPicker [data-days]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.days)===period)));
  const status=$('periodStatus');let messages=[];
  if(period>14){
@@ -219,7 +219,7 @@ function chooseDay(index,scroll=false){
  selected=i;render();mfReveal($('current'),180,2);mfReveal($('hours'),180,2);
  if(scroll)$('hourSection').scrollIntoView({block:'start',behavior:mfMotionPreference.matches?'instant':'smooth'});
 }
-$('periodControls')?.addEventListener('click',e=>{const day=e.target.closest('[data-day-offset]'),b=e.target.closest('[data-days]');if(day)chooseDay(day.dataset.dayOffset);else if(b)choosePeriod(b.dataset.days)});
+$('periodControls')?.addEventListener('click',e=>{const day=e.target.closest('[data-day-offset]'),b=e.target.closest('[data-days]');if(day){if(day.tagName==='A'){if(!data||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;e.preventDefault()}chooseDay(day.dataset.dayOffset)}else if(b)choosePeriod(b.dataset.days)});
 $('periodSelect')?.addEventListener('change',e=>choosePeriod(e.target.value));
 $('periodPicker')?.addEventListener('click',e=>{const b=e.target.closest('[data-days]');if(b)choosePeriod(b.dataset.days)});
 $('periodRetry')?.addEventListener('click',()=>void maybeExtended(true));

@@ -240,6 +240,8 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   };
   cleanFooter(shell);
   assert.match(shell, /class="mf-tomorrow-link" href="\/ru\/weather\/tomorrow\/"/);
+  assert.match(shell, /id="periodControls">[^]*?<a class="mf-tomorrow-link" href="\/ru\/weather\/tomorrow\/" data-day-offset="1"/);
+  assert.equal((shell.match(/data-day-offset="1"/g)||[]).length,1);
   for(const [lang,q] of [['ru','погода сегодня'],['uk','погода сьогодні'],['en','weather today']]){
     const response=await get('/api/places?'+new URLSearchParams({q,lang}));
     const {results,landing}=await response.json();
@@ -570,6 +572,8 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   assert.match(city,/<title>Погода в Мелитополе.*14 дней/);
   assert.doesNotMatch(city,/<title>[^<]*30 дней/);
   assert.match(city,/class="mf-tomorrow-link" href="\/ru\/weather\/melitopol-701404\/tomorrow\/"/);
+  assert.match(city,/id="periodControls">[^]*?<a class="mf-tomorrow-link" href="\/ru\/weather\/melitopol-701404\/tomorrow\/" data-day-offset="1"/);
+  assert.equal((city.match(/data-day-offset="1"/g)||[]).length,1);
   assert.match(city,/Давление на уровне моря · \d{2}:\d{2}<\/div><div class="metric-val">15 мм рт\. ст\.<\/div>/);
   assert.match(city,/<time datetime="[^"]+">Послезавтра<\/time>/);
   for(const [q,lang,offset] of [
