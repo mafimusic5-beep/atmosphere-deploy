@@ -121,7 +121,8 @@ function periodSitemapPaths(place,lang='ru') {
 }
 const homepage = home
   .replace('<main class="wrap" id="main">','<main class="wrap mf-home" id="main">')
-  .replace('<!-- MF_TOMORROW -->',tomorrowLink('ru'));
+  .replace(/<!-- MF_TOMORROW --><button type="button" data-day-offset="1" aria-pressed="false">[^<]*<\/button>/,tomorrowLink('ru'))
+  .replace('id="periodControls" hidden>','id="periodControls">');
 function homePage() {
   const places = getPlaces(cache.popular(indexLimit,6));
   if (!places.length) return homepage;
