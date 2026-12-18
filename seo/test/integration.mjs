@@ -239,6 +239,13 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.doesNotMatch(foot,/href="[^"]*(?:\/places\/|\/weather\/tomorrow\/)/);
   };
   cleanFooter(shell);
+  assert.match(shell, /class="mf-tomorrow-link" href="\/ru\/weather\/tomorrow\/"/);
+  for(const [lang,q] of [['ru','погода сегодня'],['uk','погода сьогодні'],['en','weather today']]){
+    const response=await get('/api/places?'+new URLSearchParams({q,lang}));
+    const {results,landing}=await response.json();
+    assert.equal(landing.href,'/',q);
+    assert.deepEqual(results,[],q);
+  }
   assert.match(shell,/href="https:\/\/www\.geonames\.org\/"/);
   for(const key of genericPeriods){
     const path='/ru/weather/'+key+'/';
@@ -560,10 +567,13 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.doesNotMatch(html,/\.mf-period-presets:not\(\[hidden\]\)\{[^}]*flex:1 0 100%/);
     assert.doesNotMatch(html,/href="[^"]+\/\d+-days\//);
   }
-  assert.match(city,/<title>Погода в Мелитополе.*30 дней/);
+  assert.match(city,/<title>Погода в Мелитополе.*14 дней/);
+  assert.doesNotMatch(city,/<title>[^<]*30 дней/);
+  assert.match(city,/class="mf-tomorrow-link" href="\/ru\/weather\/melitopol-701404\/tomorrow\/"/);
+  assert.match(city,/Давление на уровне моря · \d{2}:\d{2}<\/div><div class="metric-val">15 мм рт\. ст\.<\/div>/);
   assert.match(city,/<time datetime="[^"]+">Послезавтра<\/time>/);
   for(const [q,lang,offset] of [
-    ['погода в Мелитополе завтра','ru',1],['погода в Мелитополе на завтра','ru',1],['погода в Мелитополе послезавтра','ru',2],
+    ['погода в Мелитополе сегодня','ru',0],['погода в Мелитополе завтра','ru',1],['погода в Мелитополе на завтра','ru',1],['погода в Мелитополе послезавтра','ru',2],
     ['погода в Мелітополі післязавтра','uk',2],['Melitopol weather day after tomorrow','en',2],
     ['Wetter in Melitopol übermorgen','de',2],['weer in Melitopol overmorgen','nl',2]
   ]){
@@ -615,7 +625,10 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
       const amount=[7,14,30][i-2];
       assert.equal(boot.days,amount);
       assert.equal((html.match(/class="day-row mf-day/g)||[]).length,amount,path);
-      if(amount===30)assert.match(html,/class="rain">30 мм<\/span>/);
+      if(amount===30){
+        assert.match(html,/class="rain">30 мм<\/span>/);
+        assert.match(html,/id="periodStatus" role="status">После 14-го дня прогноз ориентировочный\./);
+      }
     }
   }
   const intlCity=await get('/en/weather/melitopol-701404/7-days/',{redirect:'manual'});
@@ -657,7 +670,13 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   runInContext(source.slice(source.indexOf('function formatPeriod('),source.indexOf('function chooseDay('))+'\nperiodControls(Array(30));',labelContext);
   assert.deepEqual(buttons.map(b=>b.textContent),['7 днів','14 днів','30 днів']);
   assert.deepEqual(buttons.map(b=>b['aria-pressed']),['false','false','true']);
-  assert.equal(elements.periodStatus.hidden,true);
+  assert.equal(elements.periodStatus.textContent,'После 14-го дня прогноз ориентировочный.');
+  for(const available of [14,19]){
+    labelContext.extendedFailed=available===14;
+    runInContext('periodControls(Array('+available+'));',labelContext);
+    assert.equal(elements.periodLabel.textContent,available+' днів');
+    assert.match(elements.periodStatus.textContent,new RegExp('Доступно '+available+' из 30 дней'));
+  }
   const logic=source.slice(source.indexOf('function periodDisplayRows('),source.indexOf('function resetExtended('));
   const short=(await (await get('/api/forecast?id=701404')).json()).data.daily;
   const long=(await (await get(extended)).json()).data.daily;
@@ -691,6 +710,17 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.equal(longCalls,10,'seasonal requests have independent hourly limits');
     assert.ok(await longCache.get({latitude:1,longitude:10}),'standard forecast remains available');
   } finally { longCache.close(); }
+  for(const [i,available] of [19,14].entries()){
+    at(started+(i+3)*86400000);
+    writeFileSync(clock+'.seasonal-days',String(available));
+    const partial=await get(base+'30-days/');
+    const html=await partial.text();
+    assert.equal(partial.status,503);
+    assert.match(partial.headers.get('x-robots-tag'),/noindex/);
+    assert.equal((html.match(/class="day-row mf-day/g)||[]).length,available);
+    assert.match(html,new RegExp('role="status">Доступно '+available+' из 30 дней\.'));
+    assert.ok(!(await (await get('/sitemaps/home.xml')).text()).includes(base+'30-days/'));
+  }
   console.log('Integration passed: inline period controls, seasonal cache and quota, redirects, canonical and sitemap;');
   console.log('Integration passed: widgets, cache and quota, regional search, SSR, backoff, sitemap and expiry');
 } finally {

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { setInterval } from 'node:timers';
 import {
-  LANGS, INDEX_LANGS, ORIGIN, E, parsePath, pathFor, nameFor, brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, parsePeriodPage, periodPagePaths, periodLandingPaths, renderPeriodLanding,
+  LANGS, INDEX_LANGS, ORIGIN, E, parsePath, pathFor, nameFor, brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, parsePeriodPage, periodPagePaths, periodLandingPaths, renderPeriodLanding, tomorrowLink,
   searchTerms, searchDays, searchDayOffset, searchLanding, countryName, directoryLabel, footerSources,
 } from './core.mjs';
 import { parsePeriod, periodRows } from './periods.mjs';
@@ -54,7 +54,8 @@ const template = readFileSync(resolve(root, 'index.html'), 'utf8')
   .replace("'/season.js'", "'" + versioned('/season.js') + "'")
   .replace('href="/season.css"', 'href="' + versioned('/season.css') + '"')
   .replace('href="/clock.css"', 'href="' + versioned('/clock.css') + '"')
-  .replace('<meta charset="UTF-8">', '<meta charset="UTF-8"><link rel="preload" as="script" href="' + versioned('/app.js') + '">');
+  .replace('<meta charset="UTF-8">', '<meta charset="UTF-8">' +
+    ['/season.js','/app.js'].map(path => '<link rel="preload" as="script" href="' + versioned(path) + '">').join(''));
 const seasonalBrand = template.match(/<div class="brand">(<svg[\s\S]*?<\/svg>)meteofact\.ru<\/div>/)?.[1] || '';
 const templates = prepareTemplates(template);
 // Keep the widget code recoverable, but do not serve it unless explicitly enabled.
@@ -118,15 +119,18 @@ function periodSitemapPaths(place,lang='ru') {
   const monthly=short?.expires>Date.now()&&!!periodRows(short,cache.cachedSeasonal(place),30);
   return periodPagePaths(place,monthly,lang);
 }
+const homepage = home
+  .replace('<main class="wrap" id="main">','<main class="wrap mf-home" id="main">')
+  .replace('<!-- MF_TOMORROW -->',tomorrowLink('ru'));
 function homePage() {
   const places = getPlaces(cache.popular(indexLimit,6));
-  if (!places.length) return home;
+  if (!places.length) return homepage;
   const items = places.map(place => {
     const names = Object.fromEntries(LANGS.map(lang=>[lang,nameFor(place,lang)]));
     return '<li><a href="' + E(pathFor(place,'ru')) + '" data-names="' + E(JSON.stringify(names)) + '">' +
       E(names.ru) + '</a></li>';
   });
-  return home.replace('<!-- MF_RELATED -->', '<details class="mf-related" id="mfPopular"><summary>Прогнозы для городов</summary><ul>' +
+  return homepage.replace('<!-- MF_RELATED -->', '<details class="mf-related" id="mfPopular"><summary>Прогнозы для городов</summary><ul>' +
     items.join('') + '</ul></details>');
 }
 function search(query, lang) {
@@ -205,7 +209,7 @@ const server = createServer(async (req, res) => {
       if(!landing[3])return send(req,res,301,TXT,'Moved',{Location:path+'/'+url.search});
       const [,lang,slug]=landing;
       const ids=[...new Set([524901,498817,701404,...cache.popular(indexLimit,6).map(p=>p.id)])];
-      return send(req,res,200,HTML,renderPeriodLanding(lang==='ru'?home:brandHome(templates[lang]).replace('<!-- MF_DIRECTORY -->',footerSources).replace('<!-- MF_WIDGET -->',widgetFooter(lang)),slug,ids.map(getPlace).filter(Boolean).slice(0,6),lang,subpageHead));
+      return send(req,res,200,HTML,renderPeriodLanding(lang==='ru'?home:brandHome(templates.pages[lang]).replace('<!-- MF_DIRECTORY -->',footerSources).replace('<!-- MF_WIDGET -->',widgetFooter(lang)),slug,ids.map(getPlace).filter(Boolean).slice(0,6),lang,subpageHead));
     }
     if (path === '/index.html') return send(req,res,301,TXT,'Moved',{Location:'/' + url.search});
     if (/^\/(?:ru|en|de|nl|uk|es|fr|pt)\/widget$/.test(path) || path === '/widget') {

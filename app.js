@@ -201,14 +201,15 @@ function periodControls(rows){
   }
   picker.hidden=false;
  }
- if($('periodLabel'))$('periodLabel').textContent=formatPeriod(period);
+ if($('periodLabel'))$('periodLabel').textContent=formatPeriod(period>14?rows.length:period);
  document.querySelectorAll('#periodControls [data-day-offset]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.dayOffset)===selected)));
  document.querySelectorAll('#periodControls [data-days],#periodPicker [data-days]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.days)===period)));
  const status=$('periodStatus');let messages=[];
  if(period>14){
   if(extendedPending)messages.push(mfT("Загружаем долгосрочный прогноз…"));
   else if(extendedFailed)messages.push(mfT("Долгосрочный прогноз временно недоступен."));
-  else if(rows.length<period)messages.push(mfT("Доступно {n} из {total} дней.").replace('{n}',rows.length).replace('{total}',period));
+  if(rows.length<period)messages.push(mfT("Доступно {n} из {total} дней.").replace('{n}',rows.length).replace('{total}',period));
+  if(rows.length>14)messages.push(mfT("После 14-го дня прогноз ориентировочный."));
  }
  status.textContent=messages.join(' ');status.hidden=!messages.length;
  $('periodRetry').hidden=!(period>14&&extendedFailed);
@@ -260,7 +261,7 @@ function renderDays(){
  }
  periodControls(rows);
 }
-function renderSide(){const d=data.daily,h=data.hourly,c=data.current,day=d.time[selected],idx=dayIndices(day);const representative=selected===0?currentIndex():idx.find(i=>clock(h.time[i])==='12:00')??idx[0];const val=selected===0?c:Object.fromEntries(['apparent_temperature','relative_humidity_2m','pressure_msl','wind_speed_10m'].map(k=>[k,h[k][representative]]));$('metricTitle').textContent=selected===0?mfT("Сейчас в деталях"):mfT("Около 12:00 · ")+date(day,{day:'numeric',month:'short'});$('metrics').replaceChildren();for(const [label,ic,value] of [[mfT("Ощущается"),'thermo',t(val.apparent_temperature)],[mfT("Влажность"),'drop',pct(val.relative_humidity_2m)],[mfT("Давление"),'pressure',press(val.pressure_msl)+mfT(" мм")],[mfT("Ветер"),'wind',unit(val.wind_speed_10m,mfT("м/с"),1)]]){let box=n('div','metric-item'),l=n('div','metric-label');l.append(svg(ic,16),n('span','',label));box.append(l,n('div','metric-val',value));$('metrics').append(box)}
+function renderSide(){const d=data.daily,h=data.hourly,c=data.current,day=d.time[selected],idx=dayIndices(day);const representative=selected===0?currentIndex():idx.find(i=>clock(h.time[i])==='12:00')??idx[0];const val=selected===0?c:Object.fromEntries(['apparent_temperature','relative_humidity_2m','pressure_msl','wind_speed_10m'].map(k=>[k,h[k][representative]]));$('metricTitle').textContent=selected===0?mfT("Сейчас в деталях"):mfT("Около 12:00 · ")+date(day,{day:'numeric',month:'short'});$('metrics').replaceChildren();for(const [label,ic,value] of [[mfT("Ощущается"),'thermo',t(val.apparent_temperature)],[mfT("Влажность"),'drop',pct(val.relative_humidity_2m)],[mfT("Давление на уровне моря")+' · '+clock(selected===0?c.time:h.time[representative]),'pressure',Number.isFinite(val.pressure_msl)?press(val.pressure_msl)+' '+mfT("мм рт. ст."):'—'],[mfT("Ветер"),'wind',unit(val.wind_speed_10m,mfT("м/с"),1)]]){let box=n('div','metric-item'),l=n('div','metric-label');l.append(svg(ic,16),n('span','',label));box.append(l,n('div','metric-val',value));$('metrics').append(box)}
 $('summaryTitle').textContent=selected===0?mfT("Сегодня"):cap(date(day,{weekday:'long',day:'numeric',month:'long'}));const w=peak(idx.map(i=>h.wind_speed_10m[i])),p=d.precipitation_probability_max[selected];$('summary').textContent=weather(d.weather_code[selected])[0]+mfT(". Температура от ")+t(d.temperature_2m_min[selected])+mfT(" до ")+t(d.temperature_2m_max[selected])+'. '+(p==null?'': mfT("Вероятность осадков до ")+pct(p)+'. ')+(w==null?'':mfT("Ветер до ")+unit(w,mfT("м/с"),1)+'.');
 const rise=d.sunrise[selected],set=d.sunset[selected],toM=s=>s?+s.slice(11,13)*60 + +s.slice(14,16):NaN,rm=toM(rise),sm=toM(set),duration=sm-rm;const labels=n('div','sun-labels');for(const [label,v] of [[mfT("Восход"),clock(rise)],[mfT("Закат"),clock(set)]]){const x=n('div');x.append(n('span','',label),n('b','',v));labels.append(x)}const track=n('div','sun-track');if(Number.isFinite(duration)&&duration>=0){let bar=n('i');bar.style.left=100*rm/1440+'%';bar.style.width=100*duration/1440+'%';track.append(bar);if(selected===0){const now=toM(c.time);if(Number.isFinite(now)){let dot=n('em');dot.style.left=100*now/1440+'%';track.append(dot)}}}$('sun').replaceChildren(labels,track,n('p','sun-caption',Number.isFinite(duration)&&duration>=0?mfT("Световой день ")+Math.floor(duration/60)+mfT(" ч ")+duration%60+mfT(" мин"):mfT("Время светового дня недоступно")))}
 function mfApplySeason(){
@@ -273,10 +274,33 @@ function scrollControls(){let el=$('hourScroll');$('prev').disabled=el.scrollLef
 $('hourScroll').addEventListener('scroll',scrollControls,{passive:true});addEventListener('resize',scrollControls);if(window.visualViewport)window.visualViewport.addEventListener('resize',scrollControls,{passive:true});for(const [id,d] of [['prev',-1],['next',1]])$(id).onclick=()=>{$('hourScroll').scrollBy({left:d*Math.max(160,$('hourScroll').clientWidth*.8),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})};
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b||!data)return;mode=b.dataset.mode;document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderHours(false);mfReveal($('hours'),180,2)});$('detailsToggle').onclick=()=>{if(!data)return;details=!details;renderDetail(hourIndices(),false)};$('refresh').onclick=()=>load(place,true);$('retry').onclick=()=>load(pendingPlace,true);
 function addRecent(p){let list=storage('atmosphere.recent')||[];if(!Array.isArray(list))list=[];list=[p,...list.filter(x=>validPlace(x)&&key(x)!==key(p))].slice(0,5);storage('atmosphere.recent',list)}
-function select(p,hint=''){if(p.periodLanding){location.assign(p.periodLanding);return}if(localPeriod&&p.href){location.assign('/'+localPeriod.lang+'/weather/'+p.id+'/'+localPeriod.slug+'/');return}const slug=p.dayOffset===1?'tomorrow':p.dayOffset===2?'day-after-tomorrow':[7,14,30].includes(p.days)?p.days+'-days':null;if(!localPeriod&&p.href&&slug){location.assign('/'+mfLang+'/weather/'+p.id+'/'+slug+'/');return}if(localPeriod){p={...p,days:localPeriod.days,dayOffset:localPeriod.offset};}++locRequest;locationHint=hint;const {dayOffset,...recentPlace}=p;addRecent(recentPlace);rememberDayIntent(p);if($('dialog').open)$('dialog').close();if(Number.isInteger(p.days)&&p.days>=1&&p.days<=46){period=p.days;rememberPeriod(period)}if(window.mfSeoEnabled&&p.href){storage('atmosphere.place',p);if(Number.isInteger(dayOffset)&&data&&key(p)===key(place)){takeDayIntent(p);chooseDay(dayOffset);return}location.assign('/'+mfLang+'/weather/'+p.id+'/');return}if(window.mfPage){storage('atmosphere.place',p);location.assign('/');return}load(p)}
+function select(p,hint=''){
+ if(p.periodLanding==='/'){
+  if(location.pathname==='/')openSearch();
+  else location.assign('/#headerQuery');
+  return;
+ }
+ if(p.periodLanding){location.assign(p.periodLanding);return}
+ const {dayOffset,...recentPlace}=p;
+ const slug=localPeriod?.slug??(dayOffset===1?'tomorrow':dayOffset===2?'day-after-tomorrow':[7,14,30].includes(p.days)?p.days+'-days':null);
+ if(p.href&&slug){location.assign(p.href+slug+'/');return}
+ if(localPeriod)p={...p,days:localPeriod.days,dayOffset:localPeriod.offset};
+ ++locRequest;locationHint=hint;
+ addRecent(recentPlace);rememberDayIntent(p);
+ if($('dialog').open)$('dialog').close();
+ if(Number.isInteger(p.days)&&p.days>=1&&p.days<=46){period=p.days;rememberPeriod(period)}
+ if(window.mfSeoEnabled&&p.href){
+  storage('atmosphere.place',p);
+  if(dayOffset===0&&location.pathname===p.href&&data){takeDayIntent(p);chooseDay(0);return}
+  location.assign(p.href);
+  return;
+ }
+ if(window.mfPage){storage('atmosphere.place',p);location.assign('/');return}
+ load(p);
+}
 function citySearchOptions(r){
  const l=r.landing;
- if(l&&typeof l.name==='string'&&/^\/(ru|en|de|nl|uk|es|fr|pt)\/weather\/(tomorrow|day-after-tomorrow|7-days|14-days|30-days)\/$/.test(l.href))return [{name:l.name,periodLanding:l.href}];
+ if(l&&typeof l.name==='string'&&(l.href==='/'||/^\/(ru|en|de|nl|uk|es|fr|pt)\/weather\/(tomorrow|day-after-tomorrow|7-days|14-days|30-days)\/$/.test(l.href)))return [{name:l.name,periodLanding:l.href}];
  return (r.results||[]).filter(validPlace);
 }
 function results(list,label){const out=$('results');out.replaceChildren(n('div','results-label',label));for(const p of list){const b=n('button','result');b.type='button';b.append(n('strong','',p.name),n('small','',[p.admin1,p.country].filter(Boolean).join(' · ')));b.onclick=()=>select(p);out.append(b)}}
@@ -341,4 +365,7 @@ function startLocationOrForecast(){
 $('loc').onclick=()=>locate();$('dialogLoc').onclick=()=>locate();window.addEventListener('online',()=>{if((!localPeriod||loadedAt)&&!$('refresh').disabled&&(!loadedAt||Date.now()-loadedAt>900000))load(pendingPlace,true)});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!$('refresh').disabled&&loadedAt&&Date.now()-loadedAt>900000&&navigator.onLine!==false)load(pendingPlace,true)});if(window.mfPage?.forecast&&Number.isFinite(window.mfPage.at)){
  const p=window.mfPage.place,d=window.mfPage.forecast,at=window.mfPage.at;
  pendingPlace=p;forecastExpires=window.mfPage.expires;storage(key(p),{data:d,at,expires:forecastExpires});use(p,d,at)
+}else if(location.hash==='#headerQuery'&&!localPeriod){
+ $('headerQuery').focus();
+ void load(place);
 }else startLocationOrForecast();

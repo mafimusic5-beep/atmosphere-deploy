@@ -17,6 +17,12 @@ const periodStrings={
 const periodKeys=Object.keys(periodPages);
 const labelForPeriod=(slug,lang)=>periodStrings[lang][periodKeys.indexOf(slug)+1];
 const landingPath=(slug,lang)=>'/'+lang+'/weather/'+slug+'/';
+function tomorrowLink(lang, cityPath) {
+  const title = l => periodStrings[l][0] + ' ' + labelForPeriod('tomorrow',l);
+  const href = cityPath ? cityPath + 'tomorrow/' : landingPath('tomorrow',lang);
+  const labels = cityPath ? '' : ' data-labels="' + E(json(Object.fromEntries(LANGS.map(l => [l,title(l)])))) + '"';
+  return '<a class="mf-tomorrow-link" href="' + E(href) + '"' + labels + '>' + E(title(lang)) + '</a>';
+}
 const parsePeriodPage = path => {
   const match=path.match(/^\/(ru|en|de|nl|uk|es|fr|pt)\/weather\/(?:[a-z0-9-]{1,100}-)?([1-9]\d{0,11})\/(tomorrow|day-after-tomorrow|7-days|14-days|30-days)\/?$/);
   return match && {lang:match[1],id:Number(match[2]),slug:match[3]};
@@ -121,10 +127,14 @@ function searchLanding(input,lang) {
   const full=normalizeName(input);
   const day=searchDayOffset(full), duration=periodIntent(full);
   const slug=day===1?'tomorrow':day===2?'day-after-tomorrow':[7,14,30].includes(duration?.days)?duration.days+'-days':null;
-  if(!slug)return null;
-  const prefix=(day>0?full.replace(relativeDays[day],''):duration.city)
+  if(day!==0&&!slug)return null;
+  const prefix=(day!==null?full.replace(relativeDays[day],''):duration.city)
     .trim().replace(/(?:^| )(?:на|for|für|voor|para|pour|de|por|à|the)$/u,'').trim();
   const candidates=[lang,...LANGS.filter(l=>l!==lang)].filter(l=>Object.hasOwn(commonWeatherWords,l));
+  if(day===0){
+    const locale=prefix?candidates.find(l=>commonWeatherWords[l].includes(prefix)):lang;
+    return locale?{href:'/',name:periodStrings[locale][0]+' '+pageLabels[locale][2].toLocaleLowerCase(locale)}:null;
+  }
   const offsetMatch=l=>normalizeName(labelForPeriod(slug,l))===full||
     (day>0&&normalizeName(labelForPeriod(slug,l)).endsWith(full));
   const locale=prefix?candidates.find(l=>commonWeatherWords[l].includes(prefix)):
@@ -152,18 +162,18 @@ function metadata(p, l) {
     en: 'Weather in ' + n, de: 'Wetter in ' + n, nl: 'Weer in ' + n, uk: 'Погода: ' + n, es:'Tiempo en ' + n, fr:'Météo à ' + n, pt:'Tempo em ' + n,
   }[l];
   const period = {
-    ru: 'сегодня, завтра, на 7, 14 и 30 дней', en: 'today, tomorrow, 7, 14 and 30 days',
-    de: 'heute, morgen, 7, 14 und 30 Tage', nl: 'vandaag, morgen, 7, 14 en 30 dagen', uk: 'сьогодні, завтра, на 7, 14 і 30 днів', es:'hoy, mañana, 7, 14 y 30 días',fr:'aujourd’hui, demain, 7, 14 et 30 jours',pt:'hoje, amanhã, 7, 14 e 30 dias',
+    ru: 'сегодня, завтра, на 7 и 14 дней', en: 'today, tomorrow, 7 and 14 days',
+    de: 'heute, morgen, 7 und 14 Tage', nl: 'vandaag, morgen, 7 en 14 dagen', uk: 'сьогодні, завтра, на 7 і 14 днів', es:'hoy, mañana, 7 y 14 días',fr:'aujourd’hui, demain, 7 et 14 jours',pt:'hoje, amanhã, 7 e 14 dias',
   }[l];
   const description = {
-    ru: 'Погода сегодня, завтра и послезавтра по часам, прогноз на неделю, 14 и 30 дней. Долгосрочный прогноз ориентировочный. Температура, вероятность осадков, ветер и влажность.',
-    en: 'Hourly weather today, tomorrow and the day after, plus weekly, 14-day and approximate 30-day forecasts with temperatures, chance of rain, wind and humidity.',
-    de: 'Wetter pro Stunde, für 7 und 14 Tage und eine ungefähre 30-Tage-Prognose. Temperatur, Regenwahrscheinlichkeit, Wind und Luftfeuchtigkeit.',
-    nl: 'Weer per uur, voor een week en 14 dagen, met een indicatie voor 30 dagen. Temperatuur, neerslagkans, wind en luchtvochtigheid.',
-    uk: 'Погода сьогодні, завтра та післязавтра за годинами, прогноз на тиждень, 14 днів та орієнтовно на 30 днів. Температура, ймовірність опадів, вітер і вологість.',
-    es:'Pronóstico por horas, semanal, de 14 días y aproximado de 30 días. Temperatura, probabilidad de precipitación, viento y humedad.',
-    fr:'Prévisions horaires, à 7 et 14 jours et tendance à 30 jours. Température, probabilité de précipitations, vent et humidité.',
-    pt:'Previsão horária, semanal, para 14 dias e tendência a 30 dias. Temperatura, probabilidade de precipitação, vento e humidade.',
+    ru: 'Погода сегодня, завтра и послезавтра по часам, прогноз на неделю и 14 дней. Температура, вероятность осадков, ветер и влажность.',
+    en: 'Hourly weather today, tomorrow and the day after, plus 7- and 14-day forecasts with temperatures, chance of rain, wind and humidity.',
+    de: 'Wetter pro Stunde, für 7 und 14 Tage. Temperatur, Regenwahrscheinlichkeit, Wind und Luftfeuchtigkeit.',
+    nl: 'Weer per uur, voor een week en 14 dagen. Temperatuur, neerslagkans, wind en luchtvochtigheid.',
+    uk: 'Погода сьогодні, завтра та післязавтра за годинами, прогноз на тиждень і 14 днів. Температура, ймовірність опадів, вітер і вологість.',
+    es:'Pronóstico por horas, a 7 y 14 días. Temperatura, probabilidad de precipitación, viento y humedad.',
+    fr:'Prévisions horaires, à 7 et 14 jours. Température, probabilité de précipitations, vent et humidité.',
+    pt:'Previsão horária, semanal, para 14 dias. Temperatura, probabilidade de precipitação, vento e humidade.',
   }[l];
   return {
     heading, where, title: heading + (where ? ' (' + where + ')' : '') + ' — ' + period + ' | Meteofact',
@@ -201,7 +211,9 @@ function forecastURL(p){const u=new URL('https://api.open-meteo.com/v1/forecast'
 function localize(h,dict,l){const i=LANGS.indexOf(l)-1;if(i<0)return h;const tr=s=>{const k=s.trim();return Object.hasOwn(dict,k)&&dict[k]?.[i]?s.replace(k,()=>E(dict[k][i])):s};return h.split(/(<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>)/gi).map((p,i)=>i%2?p:p.replace(/>([^<>]+)(?=<)/g,(_,s)=>'>'+tr(s)).replace(/\b(aria-label|title|placeholder)="([^"]*)"/g,(_,k,v)=>k+'="'+tr(v)+'"')).join('')}
 function prepareTemplates(template) {
   const dict = JSON.parse(template.match(/window\.mfDict=(\{[^\n]*\});/)[1]);
-  return Object.fromEntries(LANGS.map(lang => [lang, localize(template, dict, lang)]));
+  const pages = Object.fromEntries(LANGS.map(lang => [lang, localize(template,dict,lang)]));
+  const translate = (lang, key) => Object.hasOwn(dict,key) ? dict[key][LANGS.indexOf(lang)-1] || key : key;
+  return {pages, translate};
 }
 const pageLabels = {
   ru: ['Ощущается', 'Обновлено', 'Сегодня', 'Завтра', 'Влажность', 'Ветер', 'м/с', 'Прогноз на 14 дней', 'Другие города страны'],
@@ -228,7 +240,7 @@ function brandHome(template) {
     .replace('Получаем актуальный прогноз…</div>', 'Получаем актуальный прогноз…</div><noscript><p>Метеофакт показывает почасовую погоду и прогноз на 14 дней. Откройте <a href="/ru/places/">прогнозы по странам</a>.</p></noscript>');
 }
 
-function renderPage(templates, p, l, c, eligible, related = [], pilot = null) {
+function renderPage({pages, translate}, p, l, c, eligible, related = [], pilot = null) {
   const m = metadata(p, l), n = nameFor(p, l);
   const preset=periodPages[pilot?.slug], offset=preset?.offset??0, count=preset?.days??14;
   if(preset){
@@ -238,7 +250,8 @@ function renderPage(templates, p, l, c, eligible, related = [], pilot = null) {
     m.canonical+=pilot.slug+'/';
     m.alternates=Object.fromEntries(INDEX_LANGS.map(lang=>[lang,ORIGIN+pathFor(p,lang)+pilot.slug+'/']));
   }
-  let h = templates[l];
+  let h = pages[l];
+  const tr = key => translate(l,key);
   const patch = (re, value) => {
     if (!re.test(h)) throw Error('Template mismatch: ' + re);
     h = h.replace(re, () => value);
@@ -263,6 +276,7 @@ function renderPage(templates, p, l, c, eligible, related = [], pilot = null) {
   patch(/<h1><button class="city-title" id="city"><\/button><\/h1>/,
     '<h1 class="mf-city-heading"><button class="city-title" id="city">' + E(m.heading) + '</button></h1>');
   patch(/<!-- MF_DIRECTORY -->/, footerSources);
+  if(!preset)patch(/<!-- MF_TOMORROW -->/,tomorrowLink(l,pathFor(p,l)));
   if(preset){
     const base=pathFor(p,l);
     const links=periodKeys.map(k=>'<a href="'+E(base+k+'/')+'"'+(pilot?.slug===k?' aria-current="page"':'')+'>'+E(labelForPeriod(k,l))+'</a>');
@@ -306,16 +320,32 @@ function renderPage(templates, p, l, c, eligible, related = [], pilot = null) {
   patch(/<div class="day-list" id="days"><\/div>/,
     '<div class="day-list" id="days">' + (preset?.days?days.concat(extendedRows).join(''):days.slice(0,4).join('') +
     '<details class="mf-ssr-days"><summary>' + E(fortnight) + '</summary>' + days.slice(4).join('') + '</details>')+'</div>');
-  if(preset?.days)patch(/<span id="periodLabel"[^>]*>[^<]*<\/span>/, '<span id="periodLabel" class="mf-period-count">'+E(new Intl.NumberFormat(l,{style:'unit',unit:'day',unitDisplay:'long'}).format(count))+'</span>');
+  const available = days.length + extendedRows.length;
+  if(preset?.days)patch(/<span id="periodLabel"[^>]*>[^<]*<\/span>/, '<span id="periodLabel" class="mf-period-count">'+E(new Intl.NumberFormat(l,{style:'unit',unit:'day',unitDisplay:'long'}).format(available))+'</span>');
+  if(count===30){
+    const status = [
+      available<count && tr('Доступно {n} из {total} дней.').replace('{n}',available).replace('{total}',count),
+      available>14 && tr('После 14-го дня прогноз ориентировочный.'),
+    ].filter(Boolean).join(' ');
+    patch(/<p class="mf-period-status" id="periodStatus" role="status" hidden><\/p>/,
+      '<p class="mf-period-status" id="periodStatus" role="status">'+E(status)+'</p>');
+  }
   if(offset)patch(/<h2 id="hourTitle">[^<]*<\/h2><span class="sub" id="hourSubtitle">[^<]*<\/span>/,
     '<h2 id="hourTitle">'+E(offset===1?pageLabels[l][3]:periodStrings[l][16])+(l==='ru'?' по часам':'')+'</h2><span class="sub" id="hourSubtitle">'+E(date.format(new Date(d.daily.time[offset]+'T12:00Z')))+'</span>');
-  const windSpeed = Number.isFinite(d.current.wind_speed_10m) ? numberFormats[l].format(d.current.wind_speed_10m) + ' ' + unit : '—';
-  const metrics = [[humidity, percent(d.current.relative_humidity_2m)], [wind, windSpeed]];
+  const hour = new Date(c.at + d.utc_offset_seconds * 1000).toISOString().slice(0, 13);
+  const start = Math.max(0, d.hourly.time.findIndex(value => offset?value.startsWith(d.daily.time[offset]):value >= hour + ':00'));
+  const midday = offset ? d.hourly.time.indexOf(d.daily.time[offset]+'T12:00') : -1;
+  const representative = midday >= 0 ? midday : start;
+  const conditions = offset ? Object.fromEntries(['wind_speed_10m','relative_humidity_2m','pressure_msl','time']
+    .map(key => [key, d.hourly[key][representative]])) : d.current;
+  const windSpeed = Number.isFinite(conditions.wind_speed_10m) ? numberFormats[l].format(conditions.wind_speed_10m) + ' ' + unit : '—';
+  const pressure = Number.isFinite(conditions.pressure_msl) ?
+    numberFormats[l].format(Math.round(conditions.pressure_msl * 0.7500617)) + ' ' + tr('мм рт. ст.') : '—';
+  const metrics = [[humidity, percent(conditions.relative_humidity_2m)], [wind, windSpeed],
+    [tr('Давление на уровне моря') + ' · ' + conditions.time.slice(11,16), pressure]];
   patch(/<div class="metrics" id="metrics"><\/div>/, '<div class="metrics" id="metrics">' +
     metrics.map(([label,value]) => '<div class="metric-item"><div class="metric-label">' + E(label) +
       '</div><div class="metric-val">' + E(value) + '</div></div>').join('') + '</div>');
-  const hour = new Date(c.at + d.utc_offset_seconds * 1000).toISOString().slice(0, 13);
-  const start = Math.max(0, d.hourly.time.findIndex(value => offset?value.startsWith(d.daily.time[offset]):value >= hour + ':00'));
   const hourRows=offset?d.hourly.time.slice(start).slice(0,26).filter(v=>v.startsWith(d.daily.time[offset])):d.hourly.time.slice(start,start+24);
   patch(/<div class="hour-strip" id="hours"><\/div>/, '<div class="hour-strip" id="hours">' +
     hourRows.map((value, i) =>
@@ -339,5 +369,5 @@ function sitemap(rows, l, extra = []) {
   return xml + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
     paths.map(path => '<url><loc>' + E(ORIGIN + path) + '</loc></url>').join('') + '</urlset>';
 }
-export { LANGS, INDEX_LANGS, ORIGIN, E, pathFor, parsePath, nameFor, metadata, validForecast, forecastExpiry, forecastDayEnd, forecastURL, forecastUnits, parsePeriodPage, periodPagePaths, periodLandingPaths, renderPeriodLanding,
+export { LANGS, INDEX_LANGS, ORIGIN, E, pathFor, parsePath, nameFor, metadata, validForecast, forecastExpiry, forecastDayEnd, forecastURL, forecastUnits, parsePeriodPage, periodPagePaths, periodLandingPaths, renderPeriodLanding, tomorrowLink,
   brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap, searchTerms, searchDays, searchDayOffset, searchLanding, countryName, directoryLabel, footerSources };
