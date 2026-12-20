@@ -12,15 +12,11 @@ export function forecastResponse(url, now) {
     if(url.searchParams.get('models')!=='ecmwf_ec46_ensemble_mean')throw Error('wrong seasonal model');
     return Response.json({utc_offset_seconds:0,timezone:'GMT',daily:{time:daily,...fields('daily',daily.map(()=>30))}});
   }
-  const dailyValues = fields('daily',daily.map(() => 20));
-  for (const [field,time] of [['sunrise','08:00'],['sunset','16:00']]){
-    if(field in dailyValues)dailyValues[field]=daily.map(date=>date+'T'+time);
-  }
   return Response.json({
     utc_offset_seconds:0, timezone:'GMT',
     current:{ time:timestamp, ...fields('current', 20) },
     hourly:{ time:hourly, ...fields('hourly', hourly.map(() => 20)) },
-    daily:{ time:daily, ...dailyValues },
+    daily:{ time:daily, ...fields('daily', daily.map(() => 20)) },
   });
 }
 const clock = process.env.MF_TEST_CLOCK;
@@ -33,12 +29,6 @@ if (clock) {
       return new Response('', { status:429, headers:{ 'Retry-After':'240' } });
     }
     if (url.searchParams.get('latitude') === '12') return Response.json({});
-    const response = forecastResponse(url, Date.now());
-    if (url.hostname!=='seasonal-api.open-meteo.com'||!existsSync(clock+'.seasonal-days'))return response;
-    const days = Number(readFileSync(clock+'.seasonal-days','utf8'));
-    if(days<=14)return new Response('',{status:503});
-    const forecast = await response.json();
-    for(const field of Object.keys(forecast.daily))forecast.daily[field]=forecast.daily[field].slice(0,days);
-    return Response.json(forecast);
+    return forecastResponse(url, Date.now());
   };
 }

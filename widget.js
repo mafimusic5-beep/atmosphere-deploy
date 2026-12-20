@@ -17,7 +17,6 @@ function update() {
   frame.height = height;
   frame.style.width = '100%';
   frame.style.maxWidth = width + 'px';
-  frame.style.colorScheme = theme.value==='auto' ? 'light dark' : theme.value==='dark' ? 'dark' : 'light';
   frame.title = title;
   if (frame.getAttribute('src') !== url) frame.src = url;
   code.value = '<iframe src="' + config.origin + url + '" title="' + escapeHTML(title) + '" width="' + width +

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { createContext, runInContext } from 'node:vm';
 import { DatabaseSync } from 'node:sqlite';
-import { framePage } from '../widget.mjs';
 import { periodRows, seasonalExpiry, seasonalURL } from '../periods.mjs';
 import { searchTerms, searchDays, searchDayOffset } from '../core.mjs';
 import { nextCohort } from '../quota.mjs';
@@ -24,10 +23,10 @@ const at = time => writeFileSync(clock, String(time));
 const countCalls = () => readFileSync(clock + '.calls', 'utf8').trim().split('\n').length;
 let server, origin;
 
-async function start(widgets=true) {
+async function start() {
   server = spawn(process.execPath, ['--import', './seo/test/provider.mjs', 'seo/server.mjs'], {
     cwd:root, env:{ ...process.env, MF_DATA:dir, MF_CATALOG:join(dir,'places.sqlite'), MF_TEST_CLOCK:clock,
-      MF_INDEX_LIMIT:'2', MF_BACKGROUND:'0', MF_WIDGETS_ENABLED:widgets?'1':'', PORT:'0', MF_HOST:'127.0.0.1' },
+      MF_INDEX_LIMIT:'2', MF_BACKGROUND:'0', PORT:'0', MF_HOST:'127.0.0.1' },
   });
   const errors = [];
   server.stderr.on('data', data => errors.push(data.toString()));
@@ -72,97 +71,9 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   execFileSync('python3', ['seo/import_geonames.py', '--places', join(dir,'all.zip'), '--names', join(dir,'names.zip'),
     '--out', join(dir,'places.sqlite')], { cwd:root });
   at(started);
-  await start(false);
-  for(const path of ['/widget','/widget/','/ru/widget/','/pt/widget?city=701404','/widget.js?v=old',
-    '/embed/weather/701404/ru/light/standard/','/api/widget/places?q=Melitopol&lang=en']){
-    const response=await get(path,{redirect:'manual'});
-    assert.equal(response.status,410,path);
-    assert.match(response.headers.get('x-robots-tag'),/noindex/,path);
-    assert.equal(response.headers.get('cache-control'),'no-store',path);
-  }
-  for(const path of ['/','/en/weather/tomorrow/','/sitemaps/home.xml']){
-    const response=await get(path);
-    assert.equal(response.status,200,path);
-    const text=await response.text();
-    assert.doesNotMatch(text,/(?:href="|<loc>)[^"<>]*\/widget\/|id="mfWidget"/,path);
-    if(path.endsWith('.xml'))assert.match(text,/\/ru\/weather\/tomorrow\//);
-  }
-  await stop();
   await start();
   assert.equal((await get('/healthz')).status, 200);
   const shell = await (await get('/')).text();
-  const widgetWinter=(latitude,month,theme='dark')=>framePage({latitude,name:'Example',id:123,country:'UA'},
-    {lang:'en',theme,size:'standard'},null,undefined,Date.UTC(2026,month-1,15));
-  assert.match(widgetWinter(50,12),/<html[^>]+class="dark standard" data-mf-season="winter"/);
-  assert.match(widgetWinter(-35,7,'transparent'),/<html[^>]+class="transparent standard" data-mf-season="winter"/);
-  for(const [lat,month] of [[50,7],[-35,12],[12,12],[-12,7]]){
-    assert.doesNotMatch(widgetWinter(lat,month),/<html[^>]+data-mf-season=/);
-  }
-  const seasonSource = await (await get('/season.js')).text();
-  const seasonCss = await (await get('/season.css')).text();
-  assert.match((await get("/ru/widget/")).headers.get("content-security-policy"), /style-src .self./);
-  assert.match(seasonCss,/prefers-reduced-motion:no-preference/);
-  const scene=(lat,initialMonth,extra={})=>{
-    const season=new Date(2026,initialMonth-1,12);
-    class Clock extends Date{constructor(...a){super(...(a.length?a:[season]))}static now(){return season.getTime()}}
-    const dataset = {}, window = {mfPage:extra.page};
-    runInContext(seasonSource,createContext({window,document:{documentElement:{dataset}},Date:Clock,
-      localStorage:{getItem:()=>JSON.stringify({latitude:lat})},
-      Intl:{DateTimeFormat:()=>({resolvedOptions:()=>({timeZone:extra.zone})})},
-      clearTimeout(){},setTimeout(){}}));
-    return {dataset, season:window.mfSeason, now:season.getTime()};
-  };
-  assert.equal(scene(55,12).dataset.mfSeason,'winter');
-  assert.equal(scene(55,6).dataset.mfSeason,undefined);
-  assert.equal(scene(-35,12).dataset.mfSeason,undefined);
-  assert.equal(scene(-35,6).dataset.mfSeason,'winter');
-  assert.equal(scene(12,12).dataset.mfSeason,undefined);
-  assert.equal(scene(undefined,12,{zone:'Europe/Paris'}).dataset.mfSeason,'winter');
-  assert.equal(scene(55,12,{page:{place:{latitude:-35}}}).dataset.mfSeason,undefined);
-  const snow=scene(55,12);
-  snow.season.apply(55,{month:12,code:73,at:snow.now});
-  assert.equal(snow.dataset.mfSnow,'true');
-  snow.season.apply(55,{month:12,code:73,at:snow.now-900000});
-  assert.equal(snow.dataset.mfSnow,undefined);
-  for(const path of ['/','/ru/weather/7-days/','/fr/widget/']){
-    const html=await (await get(path)).text();
-    assert.match(html,/\/season\.js\?v=[a-f0-9]{16}/,path);
-    assert.match(html,/\/season\.css\?v=[a-f0-9]{16}/,path);
-    assert.match(html,/class="mf-winter-cap"/,path);
-  }
-
-  // Exercise the production startup policy with simulated browser permission states.
-  const app = await (await get('/app.js')).text();
-  const geoStartup = app.slice(app.indexOf('function startLocationOrForecast(){'),app.indexOf("$('loc').onclick=",app.indexOf('function startLocationOrForecast(){')));
-  async function checkGeo({landing=false,city=false,saved=false,secure=true,permission='prompt',seen=false,interaction=false}, expected) {
-    const calls=[], state=new Map(seen ? [['meteofact.locationPrompted','1']] : []);
-    const context=createContext({
-      window:{mfPage:city},localPeriod:landing,last:saved,validPlace:p=>p,place:'home',isSecureContext:secure,
-      locRequest:0,request:0,
-      navigator:{geolocation:{},permissions:permission==='unsupported'?undefined:{
-        query:async({name})=>{assert.equal(name,'geolocation');if(interaction)context.locRequest++;if(permission==='error')throw Error('not supported');return {state:permission};}
-      }},
-      sessionStorage:{getItem:k=>state.get(k),setItem:(k,v)=>state.set(k,v)},
-      load:()=>calls.push('forecast'),locate:quiet=>{assert.equal(quiet,true);calls.push('home-location')},
-      locateForPeriod:()=>calls.push('period-location')
-    });
-    await runInContext(geoStartup+'\nstartLocationOrForecast()',context);
-    assert.deepEqual(calls,expected);
-    if(permission!=='granted'&&expected.some(c=>c.endsWith('location')))assert.equal(state.get('meteofact.locationPrompted'),'1');
-  }
-  await checkGeo({},['home-location']);
-  await checkGeo({landing:true},['period-location']);
-  await checkGeo({landing:true,permission:'denied'},[]);
-  await checkGeo({permission:'denied'},['forecast']);
-  await checkGeo({landing:true,seen:true},[]);
-  await checkGeo({landing:true,seen:true,permission:'granted'},['period-location']);
-  await checkGeo({saved:true},['forecast']);
-  await checkGeo({city:true},['forecast']);
-  await checkGeo({secure:false},['forecast']);
-  await checkGeo({landing:true,permission:'unsupported'},['period-location']);
-  await checkGeo({landing:true,permission:'error'},['period-location']);
-  await checkGeo({interaction:true},[]);
-
   // Run the actual inline locale implementation with simulated Cloudflare countries.
   const languageScript = shell.slice(shell.indexOf('const mfSupportedLanguages='),shell.indexOf('window.mfReady='));
   assert.ok(languageScript.includes('async function mfDetectLanguage()'));
@@ -232,56 +143,6 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     ['wetter cochem morgen stündlich','cochem'],['weer zutphen morgen per uur','zutphen']]) {
     assert.equal(searchTerms(q)[0],city);
   }
-  const genericPeriods=['tomorrow','day-after-tomorrow','7-days','14-days','30-days'];
-  const homeMap=await (await get('/sitemaps/home.xml')).text();
-  const cleanFooter=html=>{
-    const foot=html.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)?.[0]||'';
-    assert.doesNotMatch(foot,/href="[^"]*(?:\/places\/|\/weather\/tomorrow\/)/);
-  };
-  cleanFooter(shell);
-  assert.match(shell, /class="mf-tomorrow-link" href="\/ru\/weather\/tomorrow\/"/);
-  for(const [lang,q] of [['ru','погода сегодня'],['uk','погода сьогодні'],['en','weather today']]){
-    const response=await get('/api/places?'+new URLSearchParams({q,lang}));
-    const {results,landing}=await response.json();
-    assert.equal(landing.href,'/',q);
-    assert.deepEqual(results,[],q);
-  }
-  assert.match(shell,/href="https:\/\/www\.geonames\.org\/"/);
-  for(const key of genericPeriods){
-    const path='/ru/weather/'+key+'/';
-    const response=await get(path,{redirect:'manual'});
-    const html=await response.text();
-    assert.equal(response.status,200,path);
-    assert.ok(html.includes('rel="canonical" href="https://meteofact.ru'+path+'"'),path);
-    assert.equal((html.match(/<h1\b/g)||[]).length,1,path);
-    assert.ok(html.includes('id="localPeriodLocation" hidden'),path);
-    assert.ok(html.includes('id="localPeriodSearch" hidden'),path);
-    assert.ok(html.includes('href="/ru/weather/melitopol-701404/'+key+'/"'),path);
-    assert.ok(homeMap.includes('https://meteofact.ru'+path),path);
-    assert.ok(html.includes('window.mfLocalPeriod={"slug":"'+key+'"'),path);
-  }
-  assert.equal((await get('/ru/weather/tomorrow',{redirect:'manual'})).headers.get('location'),'/ru/weather/tomorrow/');
-  const langQueries={ru:'погода на завтра',en:'weather tomorrow',de:'Wetter morgen',nl:'weer morgen',
-    uk:'погода на завтра',es:'tiempo para mañana',fr:'météo demain',pt:'tempo amanhã'};
-  for(const [lang,q] of Object.entries(langQueries)){
-    const response=await get('/api/places?'+new URLSearchParams({q,lang}));
-    assert.equal((await response.json()).landing.href,'/'+lang+'/weather/tomorrow/',q);
-    for(const period of genericPeriods){
-      const path='/'+lang+'/weather/'+period+'/';
-      const landing=await get(path,{redirect:'manual'});
-      const markup=await landing.text();
-      assert.equal(landing.status,200,path);
-      assert.equal(landing.headers.get('x-robots-tag'),null,path);
-      assert.ok(markup.includes('<html lang="'+lang+'">'),path);
-      assert.ok(markup.includes('rel="canonical" href="https://meteofact.ru'+path+'"'),path);
-      for(const alt of Object.keys(langQueries))assert.ok(markup.includes('hreflang="'+alt+'" href="https://meteofact.ru/'+alt+'/weather/'+period+'/"'),path);
-      assert.ok(homeMap.includes('https://meteofact.ru'+path),path);
-    }
-  }
-  for(const [q,href] of [['weather tomorrow','/en/weather/tomorrow/'],['météo après-demain','/fr/weather/day-after-tomorrow/'],['Wetter für 7 Tage','/de/weather/7-days/'],['tempo para 30 dias','/pt/weather/30-days/']]){
-    const response=await get('/api/places?'+new URLSearchParams({q,lang:'ru'}));
-    assert.equal((await response.json()).landing.href,href,q);
-  }
   const assetPath = shell.match(/href="(\/app\.js\?v=[a-f0-9]{16})"/)[1];
   // The actual dynamic loader must use exactly the same content hash as preload.
   assert.deepEqual([...shell.matchAll(/\/app\.js\?v=[a-zA-Z0-9_-]+/g)].map(m=>m[0]),[assetPath,assetPath]);
@@ -342,9 +203,6 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.match(frame.headers.get('content-security-policy'), /frame-ancestors \*/);
     assert.match(frame.headers.get('cache-control'), /max-age=\d+/);
     const body = await frame.text();
-    assert.doesNotMatch(body,/season\.(?:js|css)|<script/);
-    assert.match(body,/<html[^>]+data-mf-season="winter"/);
-    assert.match(body,/class="mf-winter-cap"/);
     assert.match(body, /class="dark compact"/);
     assert.match(body, /class="now">20°/);
     assert.match(body, /rel="nofollow noopener noreferrer"/);
@@ -395,24 +253,6 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   assert.equal(ukrainianResult.name,'Мелітополь');
   assert.doesNotMatch(await (await get('/sitemaps/en-1.xml')).text(), /melitopol-3\//);
   assert.match(await (await get('/en/places/ua/')).text(), /melitopol-701404/);
-  const themedDirectory = await (await get('/en/places/ua/')).text();
-  assert.match(themedDirectory,/class="mf-catalog-list"/);
-  assert.match(themedDirectory,/class="mf-back" href="\/en\/places\//);
-  assert.match(themedDirectory,/href="\/en\/widget\//);
-  const styledBuilder = await (await get('/en/widget/')).text();
-  assert.match(styledBuilder,/class="mf-subpage"/);
-  cleanFooter(styledBuilder);
-  cleanFooter(themedDirectory);
-  for(const path of ['/en/widget/','/en/places/ua/','/en/weather/tomorrow/']){
-    const html=await (await get(path)).text();
-    assert.match(html,/\/subpages\.css\?v=[a-f0-9]{16}/,path);
-    cleanFooter(html);
-  }
-  assert.doesNotMatch(shell,/subpages\.css/);
-
-  assert.match(themedDirectory,/season\.js/);
-  assert.match(themedDirectory,/mf-winter-cap/);
-
 
   const neighbor = await get('/en/weather/mykolaiv-700569/');
   assert.match(await neighbor.text(), /href="\/en\/weather\/melitopol-701404\/"/);
@@ -555,25 +395,15 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.match(html,/data-day-offset="1"/);
     assert.match(html,/data-day-offset="2"/);
     assert.ok(html.indexOf('id="periodControls"')<html.indexOf('id="current"'));
-    const periodPicker=html.indexOf('id="periodPicker"'),forecastDays=html.indexOf('id="forecastDays"'),dailyList=html.indexOf('id="days"');
-    assert.ok(forecastDays<periodPicker && periodPicker<dailyList,'period buttons belong in the daily forecast header');
-    assert.match(html,/<h2>Ближайшие дни <span id="periodLabel"[^>]*>14 дней<\/span><\/h2>/);
-    assert.doesNotMatch(html,/<select id="periodSelect"/);
-    const group=html.match(/<div class="mf-period-presets"[^>]*>([\s\S]*?)<\/div>/)[1];
-    assert.deepEqual([...group.matchAll(/data-days="(\d+)"/g)].map(m=>Number(m[1])),[7,14,30]);
-    assert.match(group,/data-days="14" aria-pressed="true"/);
-    for(const n of [7,14,30])assert.match(group,new RegExp('data-days="'+n+'"[^>]*aria-label="'+n+' дней"[^>]*>'+n+' дней</button>'));
-    assert.match(html,/\.mf-forecast-head\{[^}]*flex-wrap:nowrap/);
-    assert.doesNotMatch(html,/\.mf-period-presets:not\(\[hidden\]\)\{[^}]*flex:1 0 100%/);
+    for(const n of [7,14,30])assert.match(html,new RegExp('<option value="'+n+'"'));
+    assert.match(html,/id="periodSelect"/);
+    assert.match(html,/<option value="46">46 дней<\/option>/);
     assert.doesNotMatch(html,/href="[^"]+\/\d+-days\//);
   }
-  assert.match(city,/<title>Погода в Мелитополе.*14 дней/);
-  assert.doesNotMatch(city,/<title>[^<]*30 дней/);
-  assert.match(city,/class="mf-tomorrow-link" href="\/ru\/weather\/melitopol-701404\/tomorrow\/"/);
-  assert.match(city,/Давление на уровне моря · \d{2}:\d{2}<\/div><div class="metric-val">15 мм рт\. ст\.<\/div>/);
+  assert.match(city,/<title>Погода в Мелитополе.*30 дней/);
   assert.match(city,/<time datetime="[^"]+">Послезавтра<\/time>/);
   for(const [q,lang,offset] of [
-    ['погода в Мелитополе сегодня','ru',0],['погода в Мелитополе завтра','ru',1],['погода в Мелитополе на завтра','ru',1],['погода в Мелитополе послезавтра','ru',2],
+    ['погода в Мелитополе завтра','ru',1],['погода в Мелитополе на завтра','ru',1],['погода в Мелитополе послезавтра','ru',2],
     ['погода в Мелітополі післязавтра','uk',2],['Melitopol weather day after tomorrow','en',2],
     ['Wetter in Melitopol übermorgen','de',2],['weer in Melitopol overmorgen','nl',2]
   ]){
@@ -584,7 +414,7 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.equal(results[0].href,'/'+lang+'/weather/melitopol-701404/');
   }
   assert.match(city,/rel="canonical" href="https:\/\/meteofact.ru\/ru\/weather\/melitopol-701404\/"/);
-  for(const path of ['26-days/','46-days/','forecast/?days=26']){
+  for(const path of ['7-days/','14-days/','26-days/','30-days/','46-days/','forecast/?days=26']){
     const redirect=await get(base+path,{redirect:'manual'});
     assert.equal(redirect.status,301);
     assert.equal(redirect.headers.get('location'),base);
@@ -602,81 +432,13 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.equal(json.data.daily.time.length,46);
   }
   assert.equal(countCalls(),initialCalls+1,'all extended horizons share one seasonal request');
-  const suffixes=['tomorrow','day-after-tomorrow','7-days','14-days','30-days'];
-  const pilotMap=await (await get('/sitemaps/home.xml')).text();
-  const regularMap=await (await get('/sitemaps/ru-1.xml')).text();
-  assert.ok(!regularMap.includes(base+'7-days/'),'pilot listed in only one sitemap');
-  for(const [i,suffix] of suffixes.entries()){
-    const path=base+suffix+'/';
-    const response=await get(path,{redirect:'manual'});
-    const html=await response.text();
-    assert.equal(response.status,200,path);
-    assert.equal(response.headers.get('x-robots-tag'),null,path);
-    assert.ok(html.includes('rel="canonical" href="https://meteofact.ru'+path+'"'),path);
-    assert.match(html,/<h1[^>]*><button[^>]*>Погода в Мелитополе на /);
-    assert.ok(pilotMap.includes('https://meteofact.ru'+path),path);
-    const boot=JSON.parse(html.match(/window\.mfPage=(\{[^\n]*?\});<\/script>/)[1]);
-    if(i<2){
-      assert.equal(boot.dayOffset,i+1);
-      const hourList=html.split('id="hours">')[1].split('</section>')[0];
-      assert.ok(hourList.includes('datetime="2026-12-'+(14+i)+'T00:00"'),path);
-      assert.equal((hourList.match(/class="hour"/g)||[]).length,24,path);
-    }else{
-      const amount=[7,14,30][i-2];
-      assert.equal(boot.days,amount);
-      assert.equal((html.match(/class="day-row mf-day/g)||[]).length,amount,path);
-      if(amount===30){
-        assert.match(html,/class="rain">30 мм<\/span>/);
-        assert.match(html,/id="periodStatus" role="status">После 14-го дня прогноз ориентировочный\./);
-      }
-    }
+  for(const path of ['/sitemaps/ru-1.xml','/sitemaps/home.xml']){
+    const text=await (await get(path)).text();
+    assert.doesNotMatch(text,/\/\d+-days\//);
   }
-  const intlCity=await get('/en/weather/melitopol-701404/7-days/',{redirect:'manual'});
-  assert.equal(intlCity.status,200);
-  assert.match(await intlCity.text(),/<title>Weather in Melitopol for 7 days/);
-  const cityUk=await get('/uk/weather/melitopol-701404/day-after-tomorrow/');
-  assert.equal(cityUk.status,200);
-  assert.match(cityUk.headers.get('x-robots-tag'),/noindex/);
-  assert.match(await cityUk.text(),/<title>Погода: Мелітополь на післязавтра/);
-  const another='/ru/weather/mykolaiv-700569/7-days/';
-  const otherCity=await get(another,{redirect:'manual'});
-  assert.equal(otherCity.status,200);
-  const otherHtml=await otherCity.text();
-  assert.ok(otherHtml.includes('rel="canonical" href="https://meteofact.ru'+another+'"'));
-  assert.equal((otherHtml.match(/class="day-row mf-day/g)||[]).length,7);
-  const offCohort=await get('/ru/weather/melitopol-3/7-days/',{redirect:'manual'});
-  assert.equal(offCohort.status,200);
-  assert.match(offCohort.headers.get('x-robots-tag'),/noindex/);
-  const afterCity=(await (await get('/sitemaps/ru-1.xml')).text());
-  if(!otherCity.headers.has('x-robots-tag')){
-    assert.ok(afterCity.includes(another));
-    assert.ok(!afterCity.includes('/ru/weather/mykolaiv-700569/30-days/'),'no seasonal forecast warmed by sitemap');
-  }
-  assert.equal((await get('/ru/weather/missing-99999/tomorrow/')).status,404);
-
   assert.equal((await get('/api/forecast/extended?id=99999')).status,404);
   // Execute the exact browser data selection logic in isolation.
   const source=await (await get(assetPath)).text();
-  const formatLogic=source.slice(source.indexOf('function formatPeriod('),source.indexOf('function periodControls('));
-  const formatContext=createContext({Intl,mfLocale:()=> 'ru-RU'});
-  runInContext(formatLogic,formatContext);
-  for(const n of [7,14,26,30])assert.equal(runInContext('formatPeriod('+n+')',formatContext),n+' дней');
-  const buttons=[7,14,30].map(days=>({dataset:{days},setAttribute(name,value){this[name]=value}}));
-  const picker={dataset:{},hidden:true,setAttribute(name,value){this[name]=value},querySelectorAll:()=>buttons};
-  const elements={periodPicker:picker,periodControls:{},periodLabel:{},periodStatus:{},periodRetry:{}};
-  const labelContext=createContext({Intl,mfLocale:()=> 'uk-UA',mfT:s=>s,period:30,selected:0,
-    extendedPending:false,extendedFailed:false,$:id=>elements[id],
-    document:{querySelectorAll:s=>s.includes('data-days')?buttons:[]}});
-  runInContext(source.slice(source.indexOf('function formatPeriod('),source.indexOf('function chooseDay('))+'\nperiodControls(Array(30));',labelContext);
-  assert.deepEqual(buttons.map(b=>b.textContent),['7 днів','14 днів','30 днів']);
-  assert.deepEqual(buttons.map(b=>b['aria-pressed']),['false','false','true']);
-  assert.equal(elements.periodStatus.textContent,'После 14-го дня прогноз ориентировочный.');
-  for(const available of [14,19]){
-    labelContext.extendedFailed=available===14;
-    runInContext('periodControls(Array('+available+'));',labelContext);
-    assert.equal(elements.periodLabel.textContent,available+' днів');
-    assert.match(elements.periodStatus.textContent,new RegExp('Доступно '+available+' из 30 дней'));
-  }
   const logic=source.slice(source.indexOf('function periodDisplayRows('),source.indexOf('function resetExtended('));
   const short=(await (await get('/api/forecast?id=701404')).json()).data.daily;
   const long=(await (await get(extended)).json()).data.daily;
@@ -710,17 +472,6 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.equal(longCalls,10,'seasonal requests have independent hourly limits');
     assert.ok(await longCache.get({latitude:1,longitude:10}),'standard forecast remains available');
   } finally { longCache.close(); }
-  for(const [i,available] of [19,14].entries()){
-    at(started+(i+3)*86400000);
-    writeFileSync(clock+'.seasonal-days',String(available));
-    const partial=await get(base+'30-days/');
-    const html=await partial.text();
-    assert.equal(partial.status,503);
-    assert.match(partial.headers.get('x-robots-tag'),/noindex/);
-    assert.equal((html.match(/class="day-row mf-day/g)||[]).length,available);
-    assert.match(html,new RegExp('role="status">Доступно '+available+' из 30 дней\.'));
-    assert.ok(!(await (await get('/sitemaps/home.xml')).text()).includes(base+'30-days/'));
-  }
   console.log('Integration passed: inline period controls, seasonal cache and quota, redirects, canonical and sitemap;');
   console.log('Integration passed: widgets, cache and quota, regional search, SSR, backoff, sitemap and expiry');
 } finally {
