@@ -94,11 +94,13 @@ const num=(v,d=0)=>Number.isFinite(v)?Number(v.toFixed(d)).toLocaleString(mfLoca
 function date(s,opts){return new Intl.DateTimeFormat(mfLocale(),{...opts,timeZone:'UTC'}).format(new Date(s.slice(0,10)+'T12:00:00Z'))}
 const clock=(s)=>s?.slice(11,16)||'—', cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 function storage(k,v){try{if(arguments.length>1){localStorage.setItem(k,JSON.stringify(v));return}return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}}
-let place=def,data=null,selected=0,mode='temp',details=false,request=0,searchRequest=0,locRequest=0,loadedAt=0,pendingPlace=def,locationHint='',timer,forecastExpires=0;
+let place=def,data=null,selected=0,mode='temp',details=false,request=0,locRequest=0,loadedAt=0,pendingPlace=def,locationHint='',forecastExpires=0;
 const key=p=>window.mfSeoEnabled?'atmosphere.forecast.v4.'+[p.latitude,p.longitude].join(','):
  'atmosphere.forecast.v3.'+Number(p.latitude).toFixed(2)+','+Number(p.longitude).toFixed(2);
 const validPlace=p=>p&&typeof p.name==='string'&&Number.isFinite(p.latitude)&&Number.isFinite(p.longitude);
-const last=storage('atmosphere.place');if(validPlace(window.mfPage?.place))place=window.mfPage.place;else if(validPlace(last))place=last;
+function cleanPlace({days,dayOffset,weekday,metric,...p}){return p}
+const lastStored=storage('atmosphere.place'),last=validPlace(lastStored)?cleanPlace(lastStored):null;
+if(validPlace(window.mfPage?.place))place=window.mfPage.place;else if(last)place=last;
 function timeFmt(ms,withDate=false){try{return new Intl.DateTimeFormat(mfLocale(),{timeZone:data?.timezone||'Europe/Moscow',...(withDate?{day:'numeric',month:'short'}:{}),hour:'2-digit',minute:'2-digit'}).format(new Date(ms))}catch{return '—'}}
 function title(){ $('city').replaceChildren(n('span','',window.mfPage?.heading||mfT(place.name)),svg('chev',19));if(window.mfPage)document.title=window.mfPage.title;else if(!window.mfSeoEnabled)document.title=mfT(place.name)+mfT(" — погода | meteofact.ru")}
 title();
@@ -124,17 +126,57 @@ function mfReveal(el,duration=240,offset=4){
 function savedPeriod(){try{const n=Number(sessionStorage.getItem('meteofact.period'));return Number.isInteger(n)&&n>=1&&n<=46?n:14}catch{return 14}}
 let period=savedPeriod(),periodToken=0,extendedForecast=null,extendedPending=false,extendedFailed=false;
 function rememberPeriod(value){try{sessionStorage.setItem('meteofact.period',String(value))}catch{}}
-let dayIntent=null;
-try{dayIntent=JSON.parse(sessionStorage.getItem('meteofact.dayIntent')||'null')}catch{}
-function rememberDayIntent(p){
- dayIntent=Number.isInteger(p.dayOffset)&&p.dayOffset>=0&&p.dayOffset<=2?{key:key(p),offset:p.dayOffset}:null;
- try{if(dayIntent)sessionStorage.setItem('meteofact.dayIntent',JSON.stringify(dayIntent));else sessionStorage.removeItem('meteofact.dayIntent')}catch{}
+const hourlyModes=new Set(['temp','rain','wind']);
+const detailMetrics=new Set(['pressure','humidity','feels']);
+function forecastIntent(values){
+ const {days,dayOffset,weekday,metric}=values||{},intent={};
+ if(Number.isInteger(days)&&days>=1&&days<=46)intent.days=days;
+ if(Number.isInteger(dayOffset)&&dayOffset>=0&&dayOffset<14)intent.dayOffset=dayOffset;
+ if(Number.isInteger(weekday)&&weekday>=0&&weekday<=6)intent.weekday=weekday;
+ if(hourlyModes.has(metric)||detailMetrics.has(metric)||metric==='sun')intent.metric=metric;
+ return intent;
 }
-function takeDayIntent(p){
- if(dayIntent?.key!==key(p))return null;
- const i=dayIntent.offset;dayIntent=null;
- try{sessionStorage.removeItem('meteofact.dayIntent')}catch{}
- return Number.isInteger(i)&&i>=0&&i<=2?i:null;
+function locationIntent(){
+ const params=new URLSearchParams(location.hash.slice(1));
+ if([...params.keys()].some(key=>!['days','dayOffset','weekday','metric'].includes(key)))return {};
+ const number=name=>/^\d{1,2}$/.test(params.get(name))?Number(params.get(name)):undefined;
+ const intent=forecastIntent({days:number('days'),dayOffset:number('dayOffset'),weekday:number('weekday'),metric:params.get('metric')});
+ if(Object.keys(intent).length)history.replaceState(history.state,'',location.pathname+location.search);
+ return intent;
+}
+function samePlace(a,b){return Number.isSafeInteger(a.id)&&Number.isSafeInteger(b.id)?a.id===b.id:key(a)===key(b)}
+let pendingIntent={intent:locationIntent()};
+function updateForecastIntent(intent){
+ if(intent.days!==undefined){period=intent.days;rememberPeriod(period)}
+ const offset=intent.dayOffset??(intent.weekday===undefined?undefined:
+  data.daily.time.findIndex(date=>new Date(date+'T12:00:00Z').getUTCDay()===intent.weekday));
+ if(offset>=0&&offset<data.daily.time.length)selected=offset;
+ if(hourlyModes.has(intent.metric)||detailMetrics.has(intent.metric))$('hourOptions').open=true;
+ if(hourlyModes.has(intent.metric))mode=intent.metric;
+ if(detailMetrics.has(intent.metric))details=true;
+}
+function revealForecastIntent({metric,days,dayOffset,weekday}){
+ const behavior=mfMotionPreference.matches?'instant':'smooth';
+ if(detailMetrics.has(metric)){
+  const label=$('detailTable').querySelector(`[data-metric="${metric}"] th`);
+  label?.focus({preventScroll:true});
+  label?.scrollIntoView({block:'nearest',inline:'start',behavior});
+ }else if(metric==='sun')$('sun').scrollIntoView({block:'start',behavior});
+ else if(metric)$('hourSection').scrollIntoView({block:'start',behavior});
+ else if(days!==undefined)$('forecastDays').scrollIntoView({block:'start',behavior});
+ else if(dayOffset!==undefined||weekday!==undefined)$('hourSection').scrollIntoView({block:'start',behavior});
+}
+function applyForecastIntent(intent){
+ if(!Object.keys(intent).length)return;
+ if(!data||(!samePlace(place,pendingPlace)&&$('main').classList.contains('loading'))){
+  pendingIntent={place:request?pendingPlace:place,intent};
+  if(!request)void load(place);
+  return;
+ }
+ updateForecastIntent(intent);
+ render();
+ void maybeExtended(intent.days!==undefined);
+ revealForecastIntent(intent);
 }
 
 function periodDisplayRows(d,extra,count){
@@ -204,7 +246,20 @@ function chooseDay(index,scroll=false){
 $('periodControls')?.addEventListener('click',e=>{const day=e.target.closest('[data-day-offset]'),b=e.target.closest('[data-days]');if(day)chooseDay(day.dataset.dayOffset);else if(b)choosePeriod(b.dataset.days)});
 $('periodSelect')?.addEventListener('change',e=>choosePeriod(e.target.value));
 $('periodRetry')?.addEventListener('click',()=>void maybeExtended(true));
-function use(p,d,at,cached=false){const first=!data,change=key(place)!==key(p);if(change||data?.daily?.time?.[0]!==d.daily.time[0])resetExtended();place=p;data=d;loadedAt=at;if(change){selected=0;mode='temp'}const intent=takeDayIntent(p);if(intent!==null)selected=intent;title();stamp(cached);$('skeleton').hidden=true;$('weatherBody').hidden=false;render();if(first||change){mfReveal($('current'),280,5);mfReveal($('hourSection'),280,3);mfReveal($('days'),260,3)}if(!window.mfPage)storage('atmosphere.place',p);void maybeExtended()}
+function use(p,d,at,cached=false){
+ const first=!data,change=!samePlace(place,p);
+ if(change||data?.daily?.time?.[0]!==d.daily.time[0])resetExtended();
+ place=p;data=d;loadedAt=at;
+ if(change){selected=0;mode='temp'}
+ const intent=pendingIntent&&(!pendingIntent.place||samePlace(pendingIntent.place,p))?pendingIntent.intent:null;
+ pendingIntent=null;
+ if(intent)updateForecastIntent(intent);
+ title();stamp(cached);$('skeleton').hidden=true;$('weatherBody').hidden=false;render();
+ if(first||change){mfReveal($('current'),280,5);mfReveal($('hourSection'),280,3);mfReveal($('days'),260,3)}
+ if(!window.mfPage)storage('atmosphere.place',p);
+ if(intent)revealForecastIntent(intent);
+ void maybeExtended();
+}
 async function load(p,force=false){if(!validPlace(p))return;pendingPlace=p;const id=++request;notice('');const c=storage(key(p));if(c?.data?.daily?.time?.length&&Number.isFinite(c.at)&&(!window.mfSeoEnabled||c.expires>Date.now())){forecastExpires=c.expires;use(p,c.data,c.at,Date.now()-c.at>900000);if(!force&&Date.now()-c.at<900000){$('main').classList.remove('loading');$('refresh').disabled=false;return}}$('main').classList.add('loading');$('refresh').disabled=true;if(!data){$('skeleton').hidden=false;$('timestamp').textContent=mfT("Загружаем прогноз…")}else $('timestamp').textContent=mfT("Обновляем прогноз…");try{const response=await get(forecastURL(p));if(id!==request)return;const d=window.mfSeoEnabled?response.data:response;if(!d.current||typeof d.current.time!=='string'||!d.hourly?.time?.length||!d.daily?.time?.length)throw Error('missing data');const at=window.mfSeoEnabled?response.at:Date.now();storage(key(p),{data:d,at,expires:response.expires});forecastExpires=response.expires;use(p,d,at);notice('')}catch(e){if(id!==request)return;if(data&&(!window.mfSeoEnabled||forecastExpires>Date.now())){stamp(true);notice(mfT("Не удалось обновить ")+p.name+mfT(". Показан прогноз для ")+place.name+mfT(" от ")+timeFmt(loadedAt,true)+'.')}else{data=null;$('weatherBody').hidden=true;$('skeleton').hidden=true;$('timestamp').textContent=mfT("Прогноз недоступен");notice(mfT("Не удалось получить прогноз. Проверьте подключение."))}}finally{if(id===request){$('main').classList.remove('loading');$('refresh').disabled=false}}}
 function currentIndex(){const v=data.current.time.slice(0,13);const i=data.hourly.time.findIndex(x=>x.startsWith(v));return Math.max(0,i)}
 function dayIndices(day){return data.hourly.time.map((x,i)=>x.startsWith(day)?i:-1).filter(x=>x>=0)}
@@ -222,7 +277,34 @@ function renderCurrent(){
 }
 function hourLabel(i){return selected===0&&i===currentIndex()?mfT("Сейчас"):clock(data.hourly.time[i])}
 function renderHours(reset=true){const h=data.hourly,idx=hourIndices(),day=data.daily.time[selected];$('hourTitle').textContent=selected===0?mfT("По часам"):cap(date(day,{weekday:'long',day:'numeric',month:'long'}));$('hourSubtitle').textContent=selected===0?mfT("Ближайшие 24 часа"):mfT("Прогноз на выбранный день");const strip=$('hours');strip.replaceChildren();let prevDate='';for(const i of idx){const dayKey=h.time[i].slice(0,10),active=selected===0&&i===currentIndex();const col=n('div','hour'+(active?' active':''));const time=n('div','hour-time',hourLabel(i));const label=dayKey!==prevDate&&prevDate?date(dayKey,{day:'numeric',month:'short'}):'';prevDate=dayKey;let val=mode==='temp'?t(h.temperature_2m[i]):mode==='rain'?pct(h.precipitation_probability[i]):unit(h.wind_speed_10m[i],mfT("м/с"),1);const secondary=mode==='temp'?pct(h.precipitation_probability[i]):mode==='rain'?t(h.temperature_2m[i]):'';col.append(time,wi(h.weather_code[i],h.is_day[i]),n('div','hour-value'+(mode==='temp'?'':' metric'),val),n('div','hour-secondary',secondary),n('div','hour-date',label));strip.append(col)}if(reset)$('hourScroll').scrollLeft=0;renderDetail(idx,reset);scrollControls()}
-function renderDetail(idx,reset){$('details').hidden=!details;$('detailsToggle').setAttribute('aria-expanded',String(details));$('detailsToggle').replaceChildren(n('span','',details?mfT("Свернуть"):mfT("Подробнее")),svg('chev',16));if(!details)return;const h=data.hourly,thead=n('thead'),tbody=n('tbody'),row=n('tr');row.append(n('th','',mfT("Местное время")));for(const i of idx)row.append(n('th',i===currentIndex()?'active':'',hourLabel(i)));thead.append(row);const rows=[[mfT("Температура"),i=>t(h.temperature_2m[i])],[mfT("Ощущается"),i=>t(h.apparent_temperature[i])],[mfT("Давление, мм рт. ст."),i=>press(h.pressure_msl[i])],[mfT("Влажность, %"),i=>num(h.relative_humidity_2m[i])],[mfT("Ветер, м/с"),i=>num(h.wind_speed_10m[i],1)],[mfT("Осадки, %"),i=>num(h.precipitation_probability[i])]];for(const [label,fn] of rows){let r=n('tr'),th=n('th','',label);th.scope='row';r.append(th);for(const i of idx)r.append(n('td',i===currentIndex()?'active':'',fn(i)));tbody.append(r)}$('detailTable').replaceChildren(thead,tbody);if(reset)$('details').scrollLeft=0}
+function renderDetail(idx,reset){
+ $('details').hidden=!details;
+ $('detailsToggle').setAttribute('aria-expanded',String(details));
+ $('detailsToggle').replaceChildren(n('span','',details?mfT("Свернуть"):mfT("Подробнее")),svg('chev',16));
+ if(!details)return;
+ const h=data.hourly,thead=n('thead'),tbody=n('tbody'),row=n('tr');
+ row.append(n('th','',mfT("Местное время")));
+ for(const i of idx)row.append(n('th',i===currentIndex()?'active':'',hourLabel(i)));
+ thead.append(row);
+ const rows=[
+  ['temp',mfT("Температура"),i=>t(h.temperature_2m[i])],
+  ['feels',mfT("Ощущается"),i=>t(h.apparent_temperature[i])],
+  ['pressure',mfT("Давление, мм рт. ст."),i=>press(h.pressure_msl[i])],
+  ['humidity',mfT("Влажность, %"),i=>num(h.relative_humidity_2m[i])],
+  ['wind',mfT("Ветер, м/с"),i=>num(h.wind_speed_10m[i],1)],
+  ['rain',mfT("Осадки, %"),i=>num(h.precipitation_probability[i])],
+ ];
+ for(const [metric,label,read] of rows){
+  const r=n('tr'),th=n('th','',label);
+  r.dataset.metric=metric;th.scope='row';
+  if(detailMetrics.has(metric))th.tabIndex=-1;
+  r.append(th);
+  for(const i of idx)r.append(n('td',i===currentIndex()?'active':'',read(i)));
+  tbody.append(r);
+ }
+ $('detailTable').replaceChildren(thead,tbody);
+ if(reset)$('details').scrollLeft=0;
+}
 function renderDays(){
  const rows=periodDisplayRows(data.daily,currentExtended(),period);
  const min=rows.length?Math.min(...rows.map(r=>r.lo)):0,max=rows.length?Math.max(...rows.map(r=>r.hi)):1,range=Math.max(max-min,1);
@@ -270,30 +352,123 @@ function scrollControls(){let el=$('hourScroll');$('prev').disabled=el.scrollLef
 $('hourScroll').addEventListener('scroll',scrollControls,{passive:true});addEventListener('resize',scrollControls);if(window.visualViewport)window.visualViewport.addEventListener('resize',scrollControls,{passive:true});for(const [id,d] of [['prev',-1],['next',1]])$(id).onclick=()=>{$('hourScroll').scrollBy({left:d*Math.max(160,$('hourScroll').clientWidth*.8),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})};
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b||!data)return;mode=b.dataset.mode;document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderHours(false);mfReveal($('hours'),180,2)});$('detailsToggle').onclick=()=>{if(!data)return;details=!details;renderDetail(hourIndices(),false)};$('refresh').onclick=()=>load(place,true);$('retry').onclick=()=>load(pendingPlace,true);
 function addRecent(p){let list=storage('atmosphere.recent')||[];if(!Array.isArray(list))list=[];list=[p,...list.filter(x=>validPlace(x)&&key(x)!==key(p))].slice(0,5);storage('atmosphere.recent',list)}
-function select(p,hint=''){++locRequest;locationHint=hint;const {dayOffset,...recentPlace}=p;addRecent(recentPlace);rememberDayIntent(p);if($('dialog').open)$('dialog').close();if(Number.isInteger(p.days)&&p.days>=1&&p.days<=46){period=p.days;rememberPeriod(period)}if(window.mfSeoEnabled&&p.href){storage('atmosphere.place',p);if(Number.isInteger(dayOffset)&&data&&key(p)===key(place)){takeDayIntent(p);chooseDay(dayOffset);return}location.assign('/'+mfLang+'/weather/'+p.id+'/');return}if(window.mfPage){storage('atmosphere.place',p);location.assign('/');return}load(p)}
-function results(list,label){const out=$('results');out.replaceChildren(n('div','results-label',label));for(const p of list){const b=n('button','result');b.type='button';b.append(n('strong','',p.name),n('small','',[p.admin1,p.country].filter(Boolean).join(' · ')));b.onclick=()=>select(p);out.append(b)}}
-function recentPlaces(){const a=storage('atmosphere.recent');const list=Array.isArray(a)?a.filter(validPlace):[];return {list:list.length?list:[def,{name:mfT("Москва"),latitude:55.7558,longitude:37.6176,country:mfT("Россия")},{name:mfT("Амстердам"),latitude:52.3676,longitude:4.9041,country:mfT("Нидерланды")}],label:list.length?mfT("Недавние"):mfT("Популярные города")}}
-function recent(){const r=recentPlaces();results(r.list,r.label)}
-function openSearch(event){++searchRequest;$('query').value='';$('locationNote').textContent=isSecureContext?mfT("Геолокация используется для прогноза погоды."):mfT("На HTTP город приблизительно определяется по IP через ipapi.co. Для точных координат нужен HTTPS.");recent();const dialog=$('dialog');if(!dialog.open)dialog.showModal();const touch=matchMedia('(pointer:coarse)').matches;if(!touch||event?.currentTarget?.id!=='city'){$('query').focus({preventScroll:true})}else{$('closeSearch').focus({preventScroll:true})}}
-$('city').onclick=openSearch;$('closeSearch').onclick=()=>$('dialog').close();$('dialog').addEventListener('close',()=>{++searchRequest;clearTimeout(timer)});$('dialog').addEventListener('click',e=>{if(e.target===$('dialog')){const r=$('dialog').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('dialog').close()}});
+function select(p,intent={}){
+ ++locRequest;
+ locationHint='';
+ p=cleanPlace(p);
+ addRecent(p);
+ if($('dialog').open)$('dialog').close();
+ if(window.mfPage&&samePlace(window.mfPage.place,p)){
+  applyForecastIntent(intent);
+  return;
+ }
+ const next=window.mfSeoEnabled&&p.href?p.href:window.mfPage?'/':'';
+ if(next){
+  const filters=new URLSearchParams(intent).toString();
+  storage('atmosphere.place',p);
+  location.assign(next+(filters?'#'+filters:''));
+  return;
+ }
+ pendingIntent={place:p,intent};
+ void load(p);
+}
+function selectSearchResult({place:city,intent,current}){
+ if(current){
+  ++locRequest;
+  if($('dialog').open)$('dialog').close();
+  applyForecastIntent(intent);
+ }else select(city,intent);
+}
+function recentPlaces(){
+ const a=storage('atmosphere.recent'),list=Array.isArray(a)?a.filter(validPlace).map(cleanPlace):[];
+ const cities=list.length?list:[def,{name:mfT("Москва"),latitude:55.7558,longitude:37.6176,country:mfT("Россия")},{name:mfT("Амстердам"),latitude:52.3676,longitude:4.9041,country:mfT("Нидерланды")}];
+ return {list:cities.map(place=>({place})),label:list.length?mfT("Недавние"):mfT("Популярные города")};
+}
 function findCities(q){if(window.mfSeoEnabled)return get('/api/places?'+new URLSearchParams({q,lang:mfLang}),8500);return get('https://geocoding-api.open-meteo.com/v1/search?'+new URLSearchParams({name:q,count:8,language:mfLang,format:'json'}),8000)}
-async function search(q,id){if(q.length<2){recent();return}$('results').replaceChildren(n('div','results-label',mfT("Ищем города…")));try{const r=await findCities(q);if(id!==searchRequest)return;results((r.results||[]).filter(validPlace),r.results?.length?mfT("Результаты"):mfT("Город не найден"))}catch{if(id===searchRequest)$('results').replaceChildren(n('div','results-label',mfT("Поиск недоступен. Попробуйте ещё раз.")))}}
-$('query').addEventListener('input',()=>{clearTimeout(timer);const id=++searchRequest,q=$('query').value.trim();timer=setTimeout(()=>search(q,id),300)});$('searchForm').onsubmit=e=>{e.preventDefault();clearTimeout(timer);search($('query').value.trim(),++searchRequest)};
+
+function forecastSearch(input,show,choose){
+ if(window.mfSeoEnabled){
+  const prompt={ru:'Город или погода',en:'City or weather',de:'Stadt oder Wetter',nl:'Plaats of weer',uk:'Місто або погода',es:'Ciudad o tiempo',fr:'Ville ou météo',pt:'Cidade ou meteorologia'}[mfLang];
+  input.placeholder=prompt;
+  input.setAttribute('aria-label',prompt);
+ }
+ let sequence=0,wait,query='',response,requested=false,submitted=false,composing=false;
+ function cancel(){++sequence;clearTimeout(wait);query='';response=null;requested=false;submitted=false}
+ const searching=()=>show([],mfT("Ищем города…"));
+ function commit(index=-1){
+  const choice=response.list[index]??(response.auto?response.list[0]:null);
+  if(choice)choose(choice);
+  return Boolean(choice);
+ }
+ async function run(id){
+  if(id!==sequence)return;
+  requested=true;
+  try{
+   const r=await findCities(query);
+   if(id!==sequence)return;
+   const intent=forecastIntent(r.intent);
+   const list=(r.results||[]).filter(validPlace).map(place=>({place,intent:{...forecastIntent(place),...intent}}));
+   if(!list.length&&r.cityRequested===false&&Object.keys(intent).length)list.push({place,intent,current:true});
+   response={list,auto:!r.ambiguous&&(list.length===1||r.exact)};
+   if(submitted&&commit())return;
+   show(list,mfT(r.ambiguous?"Выберите город":list.length?"Результаты":"Город не найден"));
+  }catch{
+   if(id!==sequence)return;
+   requested=false;
+   show([],mfT("Поиск недоступен. Попробуйте ещё раз."));
+  }
+ }
+ function update(){
+  cancel();
+  query=input.value.trim();
+  if(query.length<2){const r=recentPlaces();show(r.list,r.label);return}
+  searching();
+  const id=sequence;
+  wait=setTimeout(()=>void run(id),300);
+ }
+ function submit(index=-1){
+  if(composing)return;
+  if(input.value.trim()!==query){update();index=-1}
+  if(query.length<2)return;
+  if(response){commit(index);return}
+  submitted=true;
+  clearTimeout(wait);
+  if(!requested){searching();void run(sequence)}
+ }
+ input.addEventListener('input',()=>{if(!composing)update()});
+ input.addEventListener('compositionstart',()=>{composing=true;cancel();show([],'')});
+ input.addEventListener('compositionend',()=>{composing=false;update()});
+ return {cancel,update,submit};
+}
+
+const dialogSearch=forecastSearch($('query'),(list,label)=>{
+ const out=$('results');
+ out.replaceChildren(n('div','results-label',label));
+ for(const result of list){
+  const p=result.place,b=n('button','result');
+  b.type='button';
+  b.append(n('strong','',p.name),n('small','',[p.admin1,p.country].filter(Boolean).join(' · ')));
+  b.onclick=()=>selectSearchResult(result);
+  out.append(b);
+ }
+},selectSearchResult);
+function openSearch(event){$('query').value='';$('locationNote').textContent=isSecureContext?mfT("Геолокация используется для прогноза погоды."):mfT("На HTTP город приблизительно определяется по IP через ipapi.co. Для точных координат нужен HTTPS.");dialogSearch.update();const dialog=$('dialog');if(!dialog.open)dialog.showModal();const touch=matchMedia('(pointer:coarse)').matches;if(!touch||event?.currentTarget?.id!=='city'){$('query').focus({preventScroll:true})}else{$('closeSearch').focus({preventScroll:true})}}
+$('city').onclick=openSearch;$('closeSearch').onclick=()=>$('dialog').close();$('dialog').addEventListener('close',dialogSearch.cancel);$('dialog').addEventListener('click',e=>{if(e.target===$('dialog')){const r=$('dialog').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('dialog').close()}});
+$('searchForm').onsubmit=e=>{e.preventDefault();dialogSearch.submit()};
 
 (function initHeaderSearch(){
  const form=$('headerSearchForm'),input=$('headerQuery'),popup=$('headerSuggestions'),out=$('headerResults'),status=$('headerStatus'),clear=$('headerClear');
- let seq=0,wait,items=[],active=-1,composing=false;
+ let items=[],active=-1;
  function setActive(index){active=index;const children=Array.from(out.children);children.forEach((el,i)=>el.setAttribute('aria-selected',String(i===active)));if(active>=0&&children[active]){input.setAttribute('aria-activedescendant',children[active].id);children[active].scrollIntoView({block:'nearest'})}else input.removeAttribute('aria-activedescendant')}
- function show(list,label){items=list;out.replaceChildren();status.textContent=label;list.forEach((p,i)=>{const item=n('div','header-suggestion');item.id='header-option-'+i;item.setAttribute('role','option');item.setAttribute('aria-selected','false');item.append(n('strong','',mfT(p.name)),n('small','',[p.admin1,p.country].filter(Boolean).map(mfT).join(' · ')));item.addEventListener('click',()=>choose(p));out.append(item)});setActive(-1);popup.hidden=false;input.setAttribute('aria-expanded','true')}
- function close(){++seq;clearTimeout(wait);popup.hidden=true;items=[];out.replaceChildren();setActive(-1);input.setAttribute('aria-expanded','false')}
- function choose(p){input.value='';clear.hidden=true;close();input.blur();select(p)}
- async function searchHeader(q,id){if(id!==seq)return;show([],mfT("Ищем города…"));try{const r=await findCities(q);if(id!==seq)return;const list=(r.results||[]).filter(validPlace);show(list,list.length?mfT("Результаты"):mfT("Город не найден"))}catch{if(id===seq)show([],mfT("Поиск недоступен. Попробуйте ещё раз."))}}
- function schedule(immediate=false){clearTimeout(wait);const id=++seq,q=input.value.trim();clear.hidden=!input.value;if(q.length<2){const r=recentPlaces();show(r.list,r.label);return}show([],mfT("Ищем города…"));if(immediate)searchHeader(q,id);else wait=setTimeout(()=>searchHeader(q,id),300)}
- input.addEventListener('focus',()=>schedule());input.addEventListener('input',()=>{if(!composing)schedule()});input.addEventListener('compositionstart',()=>{composing=true});input.addEventListener('compositionend',()=>{composing=false;schedule()});
- clear.addEventListener('click',()=>{input.value='';input.focus();schedule()});
+ function show(list,label){items=list;out.replaceChildren();status.textContent=label;clear.hidden=!input.value;list.forEach((result,i)=>{const p=result.place,item=n('div','header-suggestion');item.id='header-option-'+i;item.setAttribute('role','option');item.setAttribute('aria-selected','false');item.append(n('strong','',mfT(p.name)),n('small','',[p.admin1,p.country].filter(Boolean).map(mfT).join(' · ')));item.addEventListener('click',()=>choose(result));out.append(item)});setActive(-1);popup.hidden=false;input.setAttribute('aria-expanded','true')}
+ function close(){search.cancel();popup.hidden=true;items=[];out.replaceChildren();setActive(-1);input.setAttribute('aria-expanded','false')}
+ function choose(result){input.value='';clear.hidden=true;close();input.blur();selectSearchResult(result)}
+ const search=forecastSearch(input,show,choose);
+ input.addEventListener('focus',search.update);
+ clear.addEventListener('click',()=>{input.value='';input.focus();search.update()});
  $('headerLoc').addEventListener('click',()=>{close();input.value='';clear.hidden=true;input.blur();locate()});
- form.addEventListener('submit',e=>{e.preventDefault();if(composing)return;if(items.length&&input.value.trim().length>=2)choose(items[active>=0?active:0]);else if(active>=0&&items[active])choose(items[active]);else schedule(true)});
- input.addEventListener('keydown',e=>{if(e.isComposing)return;if(e.key==='Escape'){close();return}if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(popup.hidden){schedule(true);return}if(items.length)setActive((active+(e.key==='ArrowDown'?1:active<0?0:-1)+items.length)%items.length)}if(e.key==='Tab')close()});
+ form.addEventListener('submit',e=>{e.preventDefault();if(input.value.trim().length<2&&items[active])choose(items[active]);else search.submit(active)});
+ input.addEventListener('keydown',e=>{if(e.isComposing)return;if(e.key==='Escape'){close();return}if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(popup.hidden){search.update();return}if(items.length)setActive((active+(e.key==='ArrowDown'?1:active<0?0:-1)+items.length)%items.length)}if(e.key==='Tab')close()});
  document.addEventListener('pointerdown',e=>{if(!form.contains(e.target)&&!popup.contains(e.target))close()});
 })();
 async function locate(quiet=false){const id=++locRequest;if(!quiet){$('loc').disabled=true;$('dialogLoc').disabled=true;$('headerLoc').disabled=true;$('headerLoc').setAttribute('aria-busy','true');$('locationNote').textContent=mfT("Определяем местоположение…")}try{let p;if(isSecureContext&&navigator.geolocation){const x=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,no,{timeout:8500,maximumAge:300000,enableHighAccuracy:false}));p={name:mfT("Моё местоположение"),latitude:+x.coords.latitude.toFixed(3),longitude:+x.coords.longitude.toFixed(3)};locationHint=mfT("По геолокации устройства")}else{if(quiet)return;const x=await get('https://ipapi.co/json/',4500);if(!Number.isFinite(x.latitude)||!Number.isFinite(x.longitude))throw Error();p={name:x.city||mfT("Моё местоположение"),latitude:x.latitude,longitude:x.longitude,country:x.country_name};locationHint=mfT("Приблизительно по IP")}if(id!==locRequest)return;if($('dialog').open)$('dialog').close();if(window.mfPage){storage('atmosphere.place',p);location.assign('/');return}load(p)}catch{if(id===locRequest&&quiet)return load(place);if(id===locRequest){$('locationNote').textContent=mfT("Не удалось определить город. Выберите его через поиск.");if(!$('dialog').open)notice(mfT("Геолокация недоступна. Выберите город через поиск."),false)}}finally{if(!quiet){$('loc').disabled=false;$('dialogLoc').disabled=false;$('headerLoc').disabled=false;$('headerLoc').removeAttribute('aria-busy')}}}

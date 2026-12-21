@@ -163,8 +163,8 @@ function mfClearLegacyLanguage(){
  for(const scope of ['localStorage','sessionStorage'])for(const key of ['meteofact.language','meteofact.autoLanguage','meteofact.autoLanguage.v2','meteofact.country'])try{window[scope].removeItem(key)}catch{}
 }
 function mfConsumeLanguage(){
- const match=location.hash.match(/^#mf-once-lang=(ru|en|de|nl|uk|es|fr|pt)$/);
- if(match||/^#mf-lang=(ru|en|de|nl|uk|es|fr|pt)$/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);
+ const match=location.hash.match(/^#mf-once-lang=(ru|en|de|nl|uk|es|fr|pt)(?:&(.+))?$/);
+ if(match||/^#mf-lang=(ru|en|de|nl|uk|es|fr|pt)$/.test(location.hash))history.replaceState(null,'',location.pathname+location.search+(match?.[2]?'#'+match[2]:''));
  return match?match[1]:'';
 }
 mfClearLegacyLanguage();
