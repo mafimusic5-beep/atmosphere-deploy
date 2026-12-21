@@ -437,6 +437,27 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.doesNotMatch(text,/\/\d+-days\//);
   }
   assert.equal((await get('/api/forecast/extended?id=99999')).status,404);
+  // Regression: brief ordinary fog must not describe a whole cloudy day.
+  const fogSource=await (await get(assetPath)).text();
+  const fogContext=createContext({assert});
+  runInContext(fogSource.slice(fogSource.indexOf('function dailyDisplayCondition('),fogSource.indexOf('function periodDisplayRows(')),fogContext);
+  runInContext(`
+    const day='2026-12-21';
+    const hourly={time:Array.from({length:24},(_,i)=>day+'T'+String(i).padStart(2,'0')+':00'),weather_code:Array(24).fill(3)};
+    hourly.weather_code[3]=45;
+    const brief=dailyDisplayCondition(45,day,hourly);
+    assert.equal(brief.code,3);
+    assert.equal(brief.fogHours.join(','),'03:00');
+    assert.equal(hourly.weather_code[3],45);
+    assert.equal(dailyDisplayCondition(48,day,hourly).code,48);
+    assert.equal(dailyDisplayCondition(95,day,hourly).code,95);
+    hourly.weather_code.fill(45,0,12);
+    assert.equal(dailyDisplayCondition(45,day,hourly).code,45);
+    hourly.weather_code.fill(3);hourly.weather_code[3]=45;hourly.weather_code[10]=95;
+    assert.equal(dailyDisplayCondition(45,day,hourly).code,45);
+    hourly.weather_code[10]=3;hourly.time.pop();
+    assert.equal(dailyDisplayCondition(45,day,hourly).code,45);
+  `,fogContext);
   // Execute the exact browser data selection logic in isolation.
   const source=await (await get(assetPath)).text();
   const logic=source.slice(source.indexOf('function periodDisplayRows('),source.indexOf('function resetExtended('));
