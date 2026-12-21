@@ -439,11 +439,30 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   assert.equal((await get('/api/forecast/extended?id=99999')).status,404);
   // Execute the exact browser data selection logic in isolation.
   const source=await (await get(assetPath)).text();
-  const logic=source.slice(source.indexOf('function periodDisplayRows('),source.indexOf('function resetExtended('));
+  const logic=source.slice(source.indexOf('function dailyDisplayCode('),source.indexOf('function resetExtended('));
   const short=(await (await get('/api/forecast?id=701404')).json()).data.daily;
   const long=(await (await get(extended)).json()).data.daily;
   const context=createContext({short,long});
   runInContext(logic,context);
+  const fogDay='2026-12-21';
+  const fogForecast={daily:{time:[fogDay,'2026-12-22'],weather_code:[45,48]},current:{time:fogDay+'T12:15',weather_code:3},hourly:{time:Array.from({length:24},(_,i)=>fogDay+'T'+String(i).padStart(2,'0')+':00'),weather_code:Array.from({length:24},(_,i)=>i<6?45:3)}};
+  context.fogForecast=fogForecast;
+  const displayed=()=>runInContext('dailyDisplayCode(fogForecast,0)',context);
+  assert.equal(displayed(),3,'past fog does not describe the remaining day');
+  assert.equal(runInContext('dailyDisplayCode(fogForecast,1)',context),48,'future daily forecast is unchanged');
+  fogForecast.hourly.weather_code[18]=45;
+  assert.equal(displayed(),45,'future fog remains visible');
+  fogForecast.hourly.weather_code[18]=3;
+  fogForecast.current.weather_code=48;
+  assert.equal(displayed(),45,'current fog remains visible');
+  fogForecast.current.weather_code=3;
+  fogForecast.hourly.weather_code[23]=null;
+  assert.equal(displayed(),45,'missing hours cannot disprove fog');
+  fogForecast.hourly.weather_code[23]=61;
+  assert.equal(displayed(),61,'remaining rain is preserved');
+  fogForecast.daily.weather_code[0]=75;
+  assert.equal(displayed(),75,'non-fog daily forecasts are untouched');
+
   for(const n of [1,7,14,26,30,46]){
     assert.equal(runInContext('periodDisplayRows(short,long,'+n+').length',context),n);
   }

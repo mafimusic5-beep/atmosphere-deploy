@@ -137,6 +137,26 @@ function takeDayIntent(p){
  return Number.isInteger(i)&&i>=0&&i<=2?i:null;
 }
 
+// A daily fog code can refer to an hour earlier in the day. Only adjust
+// today's summary when the remaining hourly forecast is complete and clear of fog.
+function dailyDisplayCode(forecast,index){
+ const daily=forecast.daily,code=daily.weather_code[index],current=forecast.current,h=forecast.hourly;
+ const isFog=c=>c===45||c===48;
+ if(index!==0||!isFog(code)||!current||isFog(current.weather_code)||!Number.isInteger(current.weather_code))return code;
+ const day=daily.time[index],hour=current.time?.slice(0,13);
+ if(!day||!hour||!hour.startsWith(day+'T')||!Array.isArray(h?.time)||!Array.isArray(h.weather_code))return code;
+ const from=Number(hour.slice(11,13));
+ if(!Number.isInteger(from)||from<0||from>23)return code;
+ const remaining=[current.weather_code];
+ for(let k=from;k<24;k++){
+  const stamp=day+'T'+String(k).padStart(2,'0')+':00',i=h.time.indexOf(stamp);
+  if(i<0||!Number.isInteger(h.weather_code[i]))return code;
+  remaining.push(h.weather_code[i]);
+ }
+ if(remaining.some(isFog))return code;
+ return Math.max(...remaining);
+}
+
 function periodDisplayRows(d,extra,count){
  const rows=[];
  for(let i=0;i<count;i++){
@@ -233,9 +253,10 @@ function renderDays(){
   const name=n('div','day-name',dayName(i,r.day));
   name.append(n('span','day-date',date(r.day,{day:'numeric',month:'short'})));
   const bar=n('span','range'),fill=n('i');fill.style.left=100*(r.lo-min)/range+'%';fill.style.width=Math.max(3,100*(r.hi-r.lo)/range)+'%';fill.style.background=r.hi<0?'#84aacb':r.lo>8?'#d8a66e':'#8fa6ba';bar.append(fill);
-  const desc=r.long?mfT("Ориентировочно"):weather(r.code)[0];
+  const code=r.long?null:dailyDisplayCode(data,r.index);
+   const desc=r.long?mfT("Ориентировочно"):weather(code)[0];
   const precipitation=r.long?unit(r.rain,mfT("мм"),1):pct(r.rain);
-  b.append(name,r.long?n('span'):wi(r.code),n('span','day-condition',desc),n('span','low',t(r.lo)),bar,n('span','high',t(r.hi)),n('span','rain',precipitation));
+  b.append(name,r.long?n('span'):wi(code),n('span','day-condition',desc),n('span','low',t(r.lo)),bar,n('span','high',t(r.hi)),n('span','rain',precipitation));
   b.setAttribute('aria-label',name.textContent+', '+desc+mfT(", минимум ")+t(r.lo)+mfT(", максимум ")+t(r.hi)+', '+precipitation);
   if(!r.long)b.onclick=()=>{selected=i;renderHours();renderDays();renderSide();mfReveal($('hours'),200,2);$('hourSection').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})};
   $('days').append(b)
@@ -243,7 +264,7 @@ function renderDays(){
  periodControls(rows);
 }
 function renderSide(){const d=data.daily,h=data.hourly,c=data.current,day=d.time[selected],idx=dayIndices(day);const representative=selected===0?currentIndex():idx.find(i=>clock(h.time[i])==='12:00')??idx[0];const val=selected===0?c:Object.fromEntries(['apparent_temperature','relative_humidity_2m','pressure_msl','wind_speed_10m'].map(k=>[k,h[k][representative]]));$('metricTitle').textContent=selected===0?mfT("Сейчас в деталях"):mfT("Около 12:00 · ")+date(day,{day:'numeric',month:'short'});$('metrics').replaceChildren();for(const [label,ic,value] of [[mfT("Ощущается"),'thermo',t(val.apparent_temperature)],[mfT("Влажность"),'drop',pct(val.relative_humidity_2m)],[mfT("Давление"),'pressure',press(val.pressure_msl)+mfT(" мм")],[mfT("Ветер"),'wind',unit(val.wind_speed_10m,mfT("м/с"),1)]]){let box=n('div','metric-item'),l=n('div','metric-label');l.append(svg(ic,16),n('span','',label));box.append(l,n('div','metric-val',value));$('metrics').append(box)}
-$('summaryTitle').textContent=selected===0?mfT("Сегодня"):cap(date(day,{weekday:'long',day:'numeric',month:'long'}));const w=peak(idx.map(i=>h.wind_speed_10m[i])),p=d.precipitation_probability_max[selected];$('summary').textContent=weather(d.weather_code[selected])[0]+mfT(". Температура от ")+t(d.temperature_2m_min[selected])+mfT(" до ")+t(d.temperature_2m_max[selected])+'. '+(p==null?'': mfT("Вероятность осадков до ")+pct(p)+'. ')+(w==null?'':mfT("Ветер до ")+unit(w,mfT("м/с"),1)+'.');
+$('summaryTitle').textContent=selected===0?mfT("Сегодня"):cap(date(day,{weekday:'long',day:'numeric',month:'long'}));const w=peak(idx.map(i=>h.wind_speed_10m[i])),p=d.precipitation_probability_max[selected];$('summary').textContent=weather(dailyDisplayCode(data,selected))[0]+mfT(". Температура от ")+t(d.temperature_2m_min[selected])+mfT(" до ")+t(d.temperature_2m_max[selected])+'. '+(p==null?'': mfT("Вероятность осадков до ")+pct(p)+'. ')+(w==null?'':mfT("Ветер до ")+unit(w,mfT("м/с"),1)+'.');
 const rise=d.sunrise[selected],set=d.sunset[selected],toM=s=>s?+s.slice(11,13)*60 + +s.slice(14,16):NaN,rm=toM(rise),sm=toM(set),duration=sm-rm;const labels=n('div','sun-labels');for(const [label,v] of [[mfT("Восход"),clock(rise)],[mfT("Закат"),clock(set)]]){const x=n('div');x.append(n('span','',label),n('b','',v));labels.append(x)}const track=n('div','sun-track');if(Number.isFinite(duration)&&duration>=0){let bar=n('i');bar.style.left=100*rm/1440+'%';bar.style.width=100*duration/1440+'%';track.append(bar);if(selected===0){const now=toM(c.time);if(Number.isFinite(now)){let dot=n('em');dot.style.left=100*now/1440+'%';track.append(dot)}}}$('sun').replaceChildren(labels,track,n('p','sun-caption',Number.isFinite(duration)&&duration>=0?mfT("Световой день ")+Math.floor(duration/60)+mfT(" ч ")+duration%60+mfT(" мин"):mfT("Время светового дня недоступно")))}
 // Meteorological winter in each hemisphere; no forced winter in the tropics.
 function mfIsWinter(latitude,month){
