@@ -1,0 +1,123 @@
+{"q":"Wetter für Berlin","tags":["city"],"expect":{"city":"Berlin"}}
+{"q":"Wie wird das Wetter in Frankfurt am Main, Hessen?","tags":["city"],"expect":{"city":"Frankfurt am Main Hessen"}}
+{"q":"Frankfurt (Oder), Brandenburg, Wetterbericht","tags":["city"],"expect":{"city":"Frankfurt Oder Brandenburg"}}
+{"q":"Freiburg im Breisgau, Baden-Württemberg, Vorhersage","tags":["city"],"expect":{"city":"Freiburg im Breisgau Baden-Württemberg"}}
+{"q":"Wetter in Köln, Nordrhein-Westfalen","tags":["city"],"expect":{"city":"Köln Nordrhein-Westfalen"}}
+{"q":"Schweiz, Bern, Wetter","tags":["city"],"expect":{"city":"Schweiz Bern"}}
+{"q":"Wettervorhersage für Disentis, Graubünden","tags":["city"],"expect":{"city":"Disentis Graubünden"}}
+{"q":"Wie ist das Wetter in New York?","tags":["city"],"expect":{"city":"New York"}}
+{"q":"Wetter für Bad Homburg vor der Höhe","tags":["city"],"expect":{"city":"Bad Homburg vor der Höhe"}}
+{"q":"Wetter in Schwäbisch Hall","tags":["city"],"expect":{"city":"Schwäbisch Hall"}}
+{"q":"Innsbruck, Österreich, stündlich","tags":["city"],"expect":{"city":"Innsbruck Österreich"}}
+{"q":"Wetter für Rothenburg ob der Tauber","tags":["city"],"expect":{"city":"Rothenburg ob der Tauber"}}
+{"q":"Wetter in Rain heute","tags":["city"],"expect":{"city":"Rain","dayOffset":0,"metric":null}}
+{"q":"Wettervorhersage in Den Haag, Niederlande","tags":["city"],"expect":{"city":"Den Haag Niederlande"}}
+{"q":"Zürich, Schweiz, Wetter","tags":["city"],"expect":{"city":"Zürich Schweiz"}}
+{"q":"Wettervorhersage in Valencia, Spanien","tags":["city"],"expect":{"city":"Valencia Spanien"}}
+{"q":"Linz, Oberösterreich","tags":["city"],"expect":{"city":"Linz Oberösterreich"}}
+{"q":"Hamburg","tags":["city"],"expect":{"city":"Hamburg"}}
+{"q":"Stündlich Wetter in Görlitz","tags":["city"],"expect":{"city":"Görlitz"}}
+{"q":"Sankt Peter-Ording Wetterprognose","tags":["city"],"expect":{"city":"Sankt Peter-Ording"}}
+{"q":"Wie sieht das Wetter gerade aus?","tags":["day","colloquial"],"expect":{"city":"","dayOffset":0}}
+{"q":"Wetter morgen früh für Füssen","tags":["day"],"expect":{"city":"Füssen","dayOffset":1}}
+{"q":"Wetter heute Abend in Leipzig","tags":["day"],"expect":{"city":"Leipzig","dayOffset":0}}
+{"q":"Lübeck Wetter übermorgen","tags":["day"],"expect":{"city":"Lübeck","dayOffset":2}}
+{"q":"Morgen, Wetter in Essen","tags":["day","order"],"expect":{"city":"Essen","dayOffset":1}}
+{"q":"Aktuelles Wetter in Salzburg","tags":["day"],"expect":{"city":"Salzburg","dayOffset":0}}
+{"q":"Bremen, Wetter am Montag","tags":["weekday"],"expect":{"city":"Bremen","weekday":1}}
+{"q":"Wetter in Passau am Dienstag","tags":["weekday"],"expect":{"city":"Passau","weekday":2}}
+{"q":"Wetter am nächsten Mittwoch für Trier","tags":["weekday"],"expect":{"city":"Trier","weekday":3}}
+{"q":"Wetter Kiel am Donnerstag","tags":["weekday"],"expect":{"city":"Kiel","weekday":4}}
+{"q":"Wetter am Freitag","tags":["weekday"],"expect":{"city":"","weekday":5}}
+{"q":"Weimar Wetter am Samstag","tags":["weekday"],"expect":{"city":"Weimar","weekday":6}}
+{"q":"Wetter in Augsburg am Sonntag","tags":["weekday"],"expect":{"city":"Augsburg","weekday":0}}
+{"q":"Wetter für Dresden am Sonnabend","tags":["weekday","synonym"],"expect":{"city":"Dresden","weekday":6}}
+{"q":"Wie wird das Wetter in drei Tagen in Jena?","tags":["day","number"],"expect":{"city":"Jena","dayOffset":3}}
+{"q":"Wetter in Kassel nach 4 Tagen","tags":["day","number"],"expect":{"city":"Kassel","dayOffset":4}}
+{"q":"Wetter in einer Woche","tags":["day","number"],"expect":{"city":"","dayOffset":7}}
+{"q":"In zehn Tagen Wetter für Potsdam","tags":["day","number"],"expect":{"city":"Potsdam","dayOffset":10}}
+{"q":"Vorhersage für Thun in dreizehn Tagen","tags":["day","number"],"expect":{"city":"Thun","dayOffset":13}}
+{"q":"Wetter in Osnabrück im Moment","tags":["day","current"],"expect":{"city":"Osnabrück","dayOffset":0}}
+{"q":"Wetter in Erfurt für einen Tag","tags":["period","number"],"expect":{"city":"Erfurt","days":1}}
+{"q":"Zeig mir die Vorhersage für drei Tage","tags":["period","number"],"expect":{"city":"","days":3}}
+{"q":"Bochum, 6 Tage Wetter","tags":["period","number"],"expect":{"city":"Bochum","days":6}}
+{"q":"Vorhersage für Ulm für acht Tage","tags":["period","number"],"expect":{"city":"Ulm","days":8}}
+{"q":"Einundzwanzig Tage Wetter für Hanau","tags":["period","number"],"expect":{"city":"Hanau","days":21}}
+{"q":"Wetter für fünfundzwanzig Tage in Bad Tölz","tags":["period","number"],"expect":{"city":"Bad Tölz","days":25}}
+{"q":"Wetter für neununddreißig Tage in Bern","tags":["period","number"],"expect":{"city":"Bern","days":39}}
+{"q":"Wetter in Meran für 46 Tage","tags":["period","number"],"expect":{"city":"Meran","days":46}}
+{"q":"Schwerin Sechzehn-Tage-Vorhersage","tags":["period","number"],"expect":{"city":"Schwerin","days":16}}
+{"q":"11-Tage-Wetter für Fulda","tags":["period","number"],"expect":{"city":"Fulda","days":11}}
+{"q":"Wetter Flensburg nächste Woche","tags":["period"],"expect":{"city":"Flensburg","days":7}}
+{"q":"Wetter in Luxemburg für zwei Wochen","tags":["period"],"expect":{"city":"Luxemburg","days":14}}
+{"q":"Zweiwöchige Vorhersage für Zürich","tags":["period"],"expect":{"city":"Zürich","days":14}}
+{"q":"Wetter für einen halben Monat in Brüssel","tags":["period"],"expect":{"city":"Brüssel","days":15}}
+{"q":"Wetter in Genf für einen Monat","tags":["period"],"expect":{"city":"Genf","days":30}}
+{"q":"Monatliche Vorhersage in Koblenz","tags":["period"],"expect":{"city":"Koblenz","days":30}}
+{"q":"Wetter für die nächsten vier Wochen in Regensburg","tags":["period"],"expect":{"city":"Regensburg","days":28}}
+{"q":"Vorhersage für sechs Wochen","tags":["period"],"expect":{"city":"","days":42}}
+{"q":"Für 14 Tage, Bonn, Wetter","tags":["period","order"],"expect":{"city":"Bonn","days":14}}
+{"q":"Sieben Tage Wetter in Düsseldorf","tags":["period","order"],"expect":{"city":"Düsseldorf","days":7}}
+{"q":"Windgeschwindigkeit Wismar","tags":["metric"],"expect":{"city":"Wismar","metric":"wind"}}
+{"q":"Windböen morgen in Rostock","tags":["metric"],"expect":{"city":"Rostock","metric":"wind","dayOffset":1}}
+{"q":"Windstärke in Bremerhaven heute","tags":["metric"],"expect":{"city":"Bremerhaven","metric":"wind","dayOffset":0}}
+{"q":"Wird es morgen in Eisenach regnen?","tags":["metric"],"expect":{"city":"Eisenach","metric":"rain","dayOffset":1}}
+{"q":"Regenwahrscheinlichkeit heute in Sonneberg","tags":["metric"],"expect":{"city":"Sonneberg","metric":"rain","dayOffset":0}}
+{"q":"Schnee für Winterberg","tags":["metric"],"expect":{"city":"Winterberg","metric":"rain"}}
+{"q":"Niederschlag in Garmisch-Partenkirchen am Sonntag","tags":["metric"],"expect":{"city":"Garmisch-Partenkirchen","metric":"rain","weekday":0}}
+{"q":"Luftdruck für Göttingen","tags":["metric"],"expect":{"city":"Göttingen","metric":"pressure"}}
+{"q":"Aktueller Barometerstand in Bamberg","tags":["metric"],"expect":{"city":"Bamberg","metric":"pressure","dayOffset":0}}
+{"q":"Luftfeuchtigkeit in Schaffhausen","tags":["metric"],"expect":{"city":"Schaffhausen","metric":"humidity"}}
+{"q":"Feuchtigkeit übermorgen in Meersburg","tags":["metric"],"expect":{"city":"Meersburg","metric":"humidity","dayOffset":2}}
+{"q":"Temperaturen für Landshut","tags":["metric"],"expect":{"city":"Landshut","metric":"temp"}}
+{"q":"Wie warm wird es in Stuttgart morgen?","tags":["metric"],"expect":{"city":"Stuttgart","metric":"temp","dayOffset":1}}
+{"q":"Wie kalt wird es übermorgen in Kempten?","tags":["metric"],"expect":{"city":"Kempten","metric":"temp","dayOffset":2}}
+{"q":"Gefühlte Temperatur in Mainz","tags":["metric"],"expect":{"city":"Mainz","metric":"feels"}}
+{"q":"Gefühlte Temperatur jetzt in Dortmund","tags":["metric"],"expect":{"city":"Dortmund","metric":"feels","dayOffset":0}}
+{"q":"Wann ist Sonnenaufgang in Vechta?","tags":["metric"],"expect":{"city":"Vechta","metric":"sun"}}
+{"q":"Sonnenuntergang am Freitag in Königswinter","tags":["metric"],"expect":{"city":"Königswinter","metric":"sun","weekday":5}}
+{"q":"Niederschlag für sieben Tage in Brandenburg an der Havel","tags":["metric"],"expect":{"city":"Brandenburg an der Havel","metric":"rain","days":7}}
+{"q":"Temperatur in Jülich für die nächsten zwei Wochen","tags":["metric","period"],"expect":{"city":"Jülich","metric":"temp","days":14}}
+{"q":"Weter in Berln morgen","tags":["typo"],"expect":{"city":"Berln","dayOffset":1}}
+{"q":"Luftdrck für Münster","tags":["typo"],"expect":{"city":"Münster","metric":"pressure"}}
+{"q":"Luftfeuchigkeit in Basel","tags":["typo"],"expect":{"city":"Basel","metric":"humidity"}}
+{"q":"Wetter für siebn Tage in Andernach","tags":["typo"],"expect":{"city":"Andernach","days":7}}
+{"q":"Wetter in Heidelberg uebermorgn","tags":["typo"],"expect":{"city":"Heidelberg","dayOffset":2}}
+{"q":"Wetter zavtra in Moskve","tags":["transliteration"],"expect":{"city":"Moskve","dayOffset":1}}
+{"q":"Pogoda v Sankt-Peterburge heute","tags":["transliteration"],"expect":{"city":"Sankt-Peterburge","dayOffset":0}}
+{"q":"Windstärke tomorrow in Braunschweig","tags":["mixed"],"expect":{"city":"Braunschweig","dayOffset":1,"metric":"wind"}}
+{"q":"Regenrisiko today in Aachen","tags":["mixed"],"expect":{"city":"Aachen","metric":"rain","dayOffset":0}}
+{"q":"Wetter in Groningen voor twee weken","tags":["mixed"],"expect":{"city":"Groningen","days":14}}
+{"q":"Météo morgen für Krakau","tags":["mixed"],"expect":{"city":"Krakau","dayOffset":1}}
+{"q":"Humidity am Mittwoch in Mailand","tags":["mixed"],"expect":{"city":"Mailand","metric":"humidity","weekday":3}}
+{"q":"Mannheim, Baden-Württemberg: heute Luftdruck","tags":["order"],"expect":{"city":"Mannheim Baden-Württemberg","dayOffset":0,"metric":"pressure"}}
+{"q":"Temperatur, Bayreuth, 30 Tage","tags":["order"],"expect":{"city":"Bayreuth","metric":"temp","days":30}}
+{"q":"DB Fahrkarte","tags":["negative"],"expect":{"city":"DB Fahrkarte","days":null,"dayOffset":null,"metric":null,"recognized":false}}
+{"q":"Speisekarte für München","tags":["negative"],"expect":{"city":"Speisekarte für München","days":null,"dayOffset":null,"metric":null,"recognized":false}}
+{"q":"Wkzzvqx","tags":["negative"],"expect":{"city":"Wkzzvqx","days":null,"dayOffset":null,"metric":null,"recognized":false}}
+{"q":"???","tags":["negative"],"expect":{"city":"???","days":null,"dayOffset":null,"metric":null,"recognized":false}}
+{"q":"Fahrradschlauch wechseln","tags":["negative"],"expect":{"city":"Fahrradschlauch wechseln","days":null,"dayOffset":null,"metric":null,"recognized":false}}
+{"q":"Wetter für 90 Tage in Berlin","tags":["negative"],"expect":{"days":null,"dayOffset":null}}
+{"q":"Wetter für null Tage in München","tags":["negative"],"expect":{"days":null,"dayOffset":null}}
+{"q":"Wetter für 1,5 Tage in Passau","tags":["negative"],"expect":{"days":null,"dayOffset":null}}
+{"q":"Wetter in Hamburg letzte Woche","tags":["negative"],"expect":{"days":null,"dayOffset":null}}
+{"q":"Wetter gestern in Aachen","tags":["negative"],"expect":{"dayOffset":null}}
+{"q":"Wetter für Heilbronn für sieben Tage oder zwei Wochen","tags":["conflict","negative"],"expect":{"city":"Heilbronn","days":null,"conflicts":["days"]}}
+{"q":"Wetter Kiel heute oder morgen","tags":["conflict","negative"],"expect":{"city":"Kiel","dayOffset":null,"conflicts":["dayOffset"]}}
+{"q":"Wetter in Jena am Mittwoch oder Donnerstag","tags":["conflict","negative"],"expect":{"city":"Jena","weekday":null,"conflicts":["weekday"]}}
+{"q":"Wind oder Regen in Würzburg","tags":["conflict","negative"],"expect":{"city":"Würzburg","metric":null,"conflicts":["metric"]}}
+{"q":"Wetter in Halle, nicht morgen","tags":["negative","negation"],"expect":{"city":"Halle","dayOffset":null}}
+{"q":"Wetter für Fürth, nächste Woche, sieben Tage","tags":["deduplication"],"expect":{"city":"Fürth","days":7}}
+{"q":"Wetter in Neustadt","tags":["city","ambiguous"],"expect":{"city":"Neustadt"}}
+{"q":"Wetter in Neustadt an der Weinstraße, Rheinland-Pfalz","tags":["city","ambiguous"],"expect":{"city":"Neustadt an der Weinstraße Rheinland-Pfalz"}}
+{"q":"Morgen Regenschirm in Heidelberg?","tags":["colloquial","metric"],"expect":{"city":"Heidelberg","metric":"rain","dayOffset":1}}
+{"q":"Heute gibt es Schauer in Münster?","tags":["colloquial","metric"],"expect":{"city":"Münster","metric":"rain","dayOffset":0}}
+{"q":"Wird es morgen in Köln schwül?","tags":["colloquial","metric"],"expect":{"city":"Köln","metric":"humidity","dayOffset":1}}
+{"q":"Übermorgen windig in Essen?","tags":["colloquial","metric"],"expect":{"city":"Essen","metric":"wind","dayOffset":2}}
+{"q":"Heute Frost in Wiesbaden?","tags":["colloquial","metric"],"expect":{"city":"Wiesbaden","metric":"temp","dayOffset":0}}
+{"q":"Platzregen zavtra in Odessa","tags":["mixed","transliteration","metric"],"expect":{"city":"Odessa","metric":"rain","dayOffset":1}}
+{"q":"Stuttgart Wetter für sieben Tage, morgen Windböen","tags":["metric","period","order"],"expect":{"city":"Stuttgart","days":7,"dayOffset":1,"metric":"wind"}}
+{"q":"Wetter in Berlin für sieben oder vierzehn Tage","tags":["conflict","negative"],"expect":{"city":"Berlin","days":null,"conflicts":["days"]}}
+{"q":"Wetter für 7 bis 14 Tage in Nürnberg","tags":["conflict","negative","range"],"expect":{"city":"Nürnberg","days":null,"conflicts":["days"]}}
+{"q":"Wetter für München für 7–14 Tage","tags":["conflict","negative","range"],"expect":{"city":"München","days":null,"conflicts":["days"]}}
+{"q":"Kein Regen, Wind in Bremen morgen","tags":["negative","negation"],"expect":{"city":"Bremen","dayOffset":1,"metric":"wind"}}

@@ -31,6 +31,28 @@ export function parsePeriod(path) {
   const m=path.match(/^\/(ru|en|de|nl|uk|es|fr|pt)\/weather\/(?:[a-z0-9-]{1,100}-)?([1-9]\d{0,11})\/(?:([1-9]|[1-3]\d|4[0-6])-days|forecast)\/?$/);
   return m ? {lang:m[1],id:Number(m[2]),days:m[3]?Number(m[3]):null} : null;
 }
+
+export function parsePeriodRedirect(path, searchParams) {
+  const period = parsePeriod(path);
+  const dated = path.match(/^\/(ru|en|de|nl|uk|es|fr|pt)\/weather\/(?:(?:[a-z0-9-]{1,100}-)?([1-9]\d{0,11})\/)?(tomorrow|day-after-tomorrow|7-days|14-days|30-days)\/?$/);
+  if (!period && (!dated || (dated[2] && dated[3].endsWith('-days')))) return null;
+
+  const lang = period?.lang ?? dated[1];
+  const id = period?.id ?? Number(dated[2] || 0);
+  const query = new URLSearchParams(searchParams);
+  const filters = new URLSearchParams();
+  if (!id) filters.set('mf-once-lang', lang);
+  if (period) {
+    const days = period.days ?? Number(query.get('days'));
+    if (Number.isInteger(days) && days >= 1 && days <= MAX_DAYS) filters.set('days', days);
+    query.delete('days');
+  } else if (dated[3].endsWith('-days')) {
+    filters.set('days', parseInt(dated[3], 10));
+  } else {
+    filters.set('dayOffset', dated[3] === 'tomorrow' ? '1' : '2');
+  }
+  return {lang, id, filters, query};
+}
 export function periodRows(short,long,days,allowPartial=false) {
   const a=short?.data?.daily, b=long?.data?.daily;
   if (!a || a.time.length<Math.min(days,SHORT_DAYS)) return null;

@@ -1,0 +1,116 @@
+{"q":"Quel temps fera-t-il demain ?","tags":["relative-day","colloquial"],"expect":{"city":"","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Après-demain, la météo pour Ajaccio ?","tags":["city","relative-day","reordered"],"expect":{"city":"Ajaccio","days":null,"dayOffset":2,"weekday":null,"metric":null}}
+{"q":"La météo aujourd’hui à Grenoble","tags":["city","relative-day"],"expect":{"city":"Grenoble","days":null,"dayOffset":0,"weekday":null,"metric":null}}
+{"q":"Demain matin à Dijon, les prévisions","tags":["city","relative-day","reordered"],"expect":{"city":"Dijon","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Ce soir, météo au Havre","tags":["city","relative-day","reordered"],"expect":{"city":"Havre","days":null,"dayOffset":0,"weekday":null,"metric":null}}
+{"q":"Quel temps fait-il ce matin à Rennes ?","tags":["city","relative-day","colloquial"],"expect":{"city":"Rennes","days":null,"dayOffset":0,"weekday":null,"metric":null}}
+{"q":"À Tours, la météo du moment","tags":["city","relative-day","colloquial","reordered"],"expect":{"city":"Tours","days":null,"dayOffset":0,"weekday":null,"metric":null}}
+{"q":"Météo à Vannes dans trois jours","tags":["city","relative-day","written-number"],"expect":{"city":"Vannes","days":null,"dayOffset":3,"weekday":null,"metric":null}}
+{"q":"Dans 5 jours, quelle météo à Colmar ?","tags":["city","relative-day","reordered"],"expect":{"city":"Colmar","days":null,"dayOffset":5,"weekday":null,"metric":null}}
+{"q":"À Brive-la-Gaillarde, météo dans une semaine","tags":["city","relative-day","written-number"],"expect":{"city":"Brive-la-Gaillarde","days":null,"dayOffset":7,"weekday":null,"metric":null}}
+{"q":"Quel temps à Biarritz dimanche ?","tags":["city","weekday","colloquial"],"expect":{"city":"Biarritz","days":null,"dayOffset":null,"weekday":0,"metric":null}}
+{"q":"Mardi, température à Clermont-Ferrand","tags":["city","weekday","metric","reordered"],"expect":{"city":"Clermont-Ferrand","days":null,"dayOffset":null,"weekday":2,"metric":"temp"}}
+{"q":"Prévisions pour jeudi à Nîmes","tags":["city","weekday"],"expect":{"city":"Nîmes","days":null,"dayOffset":null,"weekday":4,"metric":null}}
+{"q":"Vendredi à Nice on prévoit de la pluie ?","tags":["city","weekday","metric","colloquial","reordered"],"expect":{"city":"Nice","days":null,"dayOffset":null,"weekday":5,"metric":"rain"}}
+{"q":"Quel temps samedi pour Le Mans ?","tags":["city","weekday","literal"],"expect":{"city":"Le Mans","days":null,"dayOffset":null,"weekday":6,"metric":null}}
+{"q":"À quelle heure se couche le soleil lundi à Bordeaux ?","tags":["city","weekday","metric","colloquial"],"expect":{"city":"Bordeaux","days":null,"dayOffset":null,"weekday":1,"metric":"sun"}}
+{"q":"Mercredi à Orléans, des averses ?","tags":["city","weekday","metric","reordered"],"expect":{"city":"Orléans","days":null,"dayOffset":null,"weekday":3,"metric":"rain"}}
+{"q":"Les prévisions des sept prochains jours","tags":["duration","written-number"],"expect":{"city":"","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Météo à Montpellier sur deux semaines","tags":["city","duration","written-number"],"expect":{"city":"Montpellier","days":14,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Prévisions pour un mois à Toulouse","tags":["city","duration","written-number"],"expect":{"city":"Toulouse","days":30,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Quel temps à Strasbourg la semaine prochaine ?","tags":["city","duration","colloquial"],"expect":{"city":"Strasbourg","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Pour Grenoble, prévisions hebdomadaires","tags":["city","duration","inflection"],"expect":{"city":"Grenoble","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Une quinzaine de météo pour Limoges","tags":["city","duration","colloquial"],"expect":{"city":"Limoges","days":14,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Météo sur un demi-mois à Belfort","tags":["city","duration","colloquial"],"expect":{"city":"Belfort","days":15,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"À Nantes, prévisions sur 30 jours","tags":["city","duration","reordered"],"expect":{"city":"Nantes","days":30,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Météo pour vingt et un jours à Amiens","tags":["city","duration","written-number"],"expect":{"city":"Amiens","days":21,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Prévisions pour les quatorze jours qui viennent à Poitiers","tags":["city","duration","written-number","colloquial"],"expect":{"city":"Poitiers","days":14,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Trois semaines de météo à Annecy","tags":["city","duration","written-number","reordered"],"expect":{"city":"Annecy","days":21,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Prévisions météo pour quatre jours à Bourges","tags":["city","duration","written-number"],"expect":{"city":"Bourges","days":4,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Météo sur 46 jours à Valence","tags":["city","duration"],"expect":{"city":"Valence","days":46,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Besançon, prévisions sur dix-sept jours","tags":["city","duration","written-number","reordered"],"expect":{"city":"Besançon","days":17,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Je voudrais les prévisions pour la semaine à venir à Pau","tags":["city","duration","colloquial","written-number"],"expect":{"city":"Pau","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Une météo à vingt-six jours pour Brest","tags":["city","duration","written-number"],"expect":{"city":"Brest","days":26,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"La Rochelle : météo sur les six jours suivants","tags":["city","duration","written-number","reordered"],"expect":{"city":"La Rochelle","days":6,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Météo mensuelle pour Châteauroux","tags":["city","duration"],"expect":{"city":"Châteauroux","days":30,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Pression atmosphérique aujourd’hui à Paris","tags":["city","relative-day","metric"],"expect":{"city":"Paris","days":null,"dayOffset":0,"weekday":null,"metric":"pressure"}}
+{"q":"L’humidité à Quimper demain","tags":["city","relative-day","metric","inflection"],"expect":{"city":"Quimper","days":null,"dayOffset":1,"weekday":null,"metric":"humidity"}}
+{"q":"Combien de degrés demain à Perpignan ?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Perpignan","days":null,"dayOffset":1,"weekday":null,"metric":"temp"}}
+{"q":"On va avoir de la neige à Chambéry après-demain ?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Chambéry","days":null,"dayOffset":2,"weekday":null,"metric":"rain"}}
+{"q":"Rafales de vent sur 7 jours pour Dunkerque","tags":["city","duration","metric"],"expect":{"city":"Dunkerque","days":7,"dayOffset":null,"weekday":null,"metric":"wind"}}
+{"q":"Lever du soleil demain à Saint-Malo","tags":["city","relative-day","metric"],"expect":{"city":"Saint-Malo","days":null,"dayOffset":1,"weekday":null,"metric":"sun"}}
+{"q":"C’est quoi le ressenti à Briançon ?","tags":["city","metric","colloquial"],"expect":{"city":"Briançon","days":null,"dayOffset":null,"weekday":null,"metric":"feels"}}
+{"q":"À Saint-Nazaire, quelle sera la vitesse du vent ce soir ?","tags":["city","relative-day","metric","colloquial","reordered"],"expect":{"city":"Saint-Nazaire","days":null,"dayOffset":0,"weekday":null,"metric":"wind"}}
+{"q":"Vitesse du vent jeudi à Narbonne","tags":["city","weekday","metric"],"expect":{"city":"Narbonne","days":null,"dayOffset":null,"weekday":4,"metric":"wind"}}
+{"q":"Il va pleuvoir à Bayonne demain matin ?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Bayonne","days":null,"dayOffset":1,"weekday":null,"metric":"rain"}}
+{"q":"Sur deux semaines, précipitations à Mende","tags":["city","duration","metric","written-number","reordered"],"expect":{"city":"Mende","days":14,"dayOffset":null,"weekday":null,"metric":"rain"}}
+{"q":"Risque de pluie à Avignon vendredi","tags":["city","weekday","metric"],"expect":{"city":"Avignon","days":null,"dayOffset":null,"weekday":5,"metric":"rain"}}
+{"q":"Pression de l’air à Lille après-demain","tags":["city","relative-day","metric"],"expect":{"city":"Lille","days":null,"dayOffset":2,"weekday":null,"metric":"pressure"}}
+{"q":"En ce moment, humidité relative à Reims ?","tags":["city","relative-day","metric","colloquial","reordered"],"expect":{"city":"Reims","days":null,"dayOffset":0,"weekday":null,"metric":"humidity"}}
+{"q":"Coucher du soleil ce soir à Bastia","tags":["city","relative-day","metric"],"expect":{"city":"Bastia","days":null,"dayOffset":0,"weekday":null,"metric":"sun"}}
+{"q":"Montre-moi la pression pour la semaine à Metz","tags":["city","duration","metric","colloquial"],"expect":{"city":"Metz","days":7,"dayOffset":null,"weekday":null,"metric":"pressure"}}
+{"q":"Températures à Privas sur douze jours","tags":["city","duration","metric","written-number"],"expect":{"city":"Privas","days":12,"dayOffset":null,"weekday":null,"metric":"temp"}}
+{"q":"Ça souffle fort demain à Sète ?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Sète","days":null,"dayOffset":1,"weekday":null,"metric":"wind"}}
+{"q":"Ça va cailler demain à Chamonix ?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Chamonix","days":null,"dayOffset":1,"weekday":null,"metric":"temp"}}
+{"q":"Est-ce qu’il va pleuvoir demain au Croisic ?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Croisic","days":null,"dayOffset":1,"weekday":null,"metric":"rain"}}
+{"q":"Temps ressenti à Saint-Étienne aujourd’hui","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Saint-Étienne","days":null,"dayOffset":0,"weekday":null,"metric":"feels"}}
+{"q":"Météo par heure à Albi","tags":["city","metric"],"expect":{"city":"Albi","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true}}
+{"q":"Fait-il chaud à Salon-de-Provence aujourd’hui ?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Salon-de-Provence","days":null,"dayOffset":0,"weekday":null,"metric":"temp"}}
+{"q":"On va avoir des averses à Rouen après-demain ?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Rouen","days":null,"dayOffset":2,"weekday":null,"metric":"rain"}}
+{"q":"Le Puy-en-Velay","tags":["city","literal"],"expect":{"city":"Le Puy-en-Velay","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"Météo de Saintes-Maries-de-la-Mer","tags":["city","literal"],"expect":{"city":"Saintes-Maries-de-la-Mer","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true}}
+{"q":"Quel temps à Bruxelles, Belgique ?","tags":["city","country"],"expect":{"city":"Bruxelles, Belgique","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true}}
+{"q":"Paris, Texas, États-Unis : météo demain","tags":["city","relative-day","region","country","reordered"],"expect":{"city":"Paris, Texas, États-Unis","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Prévisions à London, Ontario, cette semaine","tags":["city","duration","region"],"expect":{"city":"London, Ontario","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Météo pour Valence, Espagne","tags":["city","country"],"expect":{"city":"Valence, Espagne","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true}}
+{"q":"Pression après-demain à Genève, Suisse","tags":["city","relative-day","metric","country","reordered"],"expect":{"city":"Genève, Suisse","days":null,"dayOffset":2,"weekday":null,"metric":"pressure"}}
+{"q":"Lisbonne, Portugal, températures pour un mois","tags":["city","duration","metric","country"],"expect":{"city":"Lisbonne, Portugal","days":30,"dayOffset":null,"weekday":null,"metric":"temp"}}
+{"q":"Demain pluie à Nice, Alpes-Maritimes ?","tags":["city","relative-day","metric","region","reordered"],"expect":{"city":"Nice, Alpes-Maritimes","days":null,"dayOffset":1,"weekday":null,"metric":"rain"}}
+{"q":"Prévisions pour La Chaux-de-Fonds","tags":["city","literal"],"expect":{"city":"La Chaux-de-Fonds","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true}}
+{"q":"Météo à Montréal, Québec, pour 21 jours","tags":["city","duration","region"],"expect":{"city":"Montréal, Québec","days":21,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Saint-Denis, La Réunion","tags":["city","region"],"expect":{"city":"Saint-Denis, La Réunion","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"Meteo a Dusseldorf demain","tags":["city","relative-day","transliteration"],"expect":{"city":"Dusseldorf","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Pression à Kyiv, Ukraine, demain","tags":["city","relative-day","metric","transliteration","country"],"expect":{"city":"Kyiv, Ukraine","days":null,"dayOffset":1,"weekday":null,"metric":"pressure"}}
+{"q":"Température à Tbilisi ce matin","tags":["city","relative-day","metric","transliteration"],"expect":{"city":"Tbilisi","days":null,"dayOffset":0,"weekday":null,"metric":"temp"}}
+{"q":"Météo pour Moskva sur deux semaines","tags":["city","duration","transliteration","written-number"],"expect":{"city":"Moskva","days":14,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Prévisions à London demain","tags":["city","relative-day","mixed"],"expect":{"city":"London","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Madrid — météo next week","tags":["city","duration","mixed","reordered"],"expect":{"city":"Madrid","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Demain humidity à Cork","tags":["city","relative-day","metric","mixed","reordered"],"expect":{"city":"Cork","days":null,"dayOffset":1,"weekday":null,"metric":"humidity"}}
+{"q":"Météo Friday à Oslo","tags":["city","weekday","mixed"],"expect":{"city":"Oslo","days":null,"dayOffset":null,"weekday":5,"metric":null}}
+{"q":"Risque de rain demain à Tallinn","tags":["city","relative-day","metric","mixed"],"expect":{"city":"Tallinn","days":null,"dayOffset":1,"weekday":null,"metric":"rain"}}
+{"q":"Tokyo — air pressure aujourd’hui","tags":["city","relative-day","metric","mixed","reordered"],"expect":{"city":"Tokyo","days":null,"dayOffset":0,"weekday":null,"metric":"pressure"}}
+{"q":"Séville, weather for a month","tags":["city","duration","mixed"],"expect":{"city":"Séville","days":30,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Wind à Gênes dans deux jours","tags":["city","relative-day","metric","mixed","written-number"],"expect":{"city":"Gênes","days":null,"dayOffset":2,"weekday":null,"metric":"wind"}}
+{"q":"Météo à Barcelone tomorow","tags":["city","relative-day","mixed","typo"],"expect":{"city":"Barcelone","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Melbourne demain, quelles prévisons ?","tags":["city","relative-day","typo","reordered"],"expect":{"city":"Melbourne","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Humidté à Nancy demain","tags":["city","relative-day","metric","typo"],"expect":{"city":"Nancy","days":null,"dayOffset":1,"weekday":null,"metric":"humidity"}}
+{"q":"Précipitatons à Agen aujourd’hui","tags":["city","relative-day","metric","typo"],"expect":{"city":"Agen","days":null,"dayOffset":0,"weekday":null,"metric":"rain"}}
+{"q":"Météo à Toulon pour quatorz jours","tags":["city","duration","typo","written-number"],"expect":{"city":"Toulon","days":14,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Après-demain, météo à Stanbourg","tags":["city","relative-day","typo","reordered"],"expect":{"city":"Stanbourg","days":null,"dayOffset":2,"weekday":null,"metric":null}}
+{"q":"Mtéo à Périgueux pour un mois","tags":["city","duration","typo"],"expect":{"city":"Périgueux","days":30,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Tempéarture à Troyes dans deux jours","tags":["city","relative-day","metric","typo","written-number"],"expect":{"city":"Troyes","days":null,"dayOffset":2,"weekday":null,"metric":"temp"}}
+{"q":"acheter des billets à Marseille","tags":["negative","off-topic"],"expect":{"days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"recette de la tarte tatin","tags":["negative","off-topic"],"expect":{"days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"code postal 67000","tags":["negative","literal"],"expect":{"days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"Comment renouveler mon passeport ?","tags":["negative","off-topic"],"expect":{"days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"2060 population estimée","tags":["negative","off-topic"],"expect":{"days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"adresse du musée à Roubaix","tags":["negative","off-topic"],"expect":{"days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"Météo pour 60 jours à Arles","tags":["city","negative","unsupported"],"expect":{"city":"Arles","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true,"blocked":["days"]}}
+{"q":"Prévisions sur zéro jour à Foix","tags":["city","negative","unsupported"],"expect":{"city":"Foix","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true,"blocked":["days"]}}
+{"q":"Météo à Dax sur 7 ou 14 jours","tags":["city","conflict","negative"],"expect":{"city":"Dax","days":null,"dayOffset":null,"weekday":null,"metric":null,"conflicts":["days"]}}
+{"q":"Météo demain ou après-demain à Épinal","tags":["city","conflict","negative"],"expect":{"city":"Épinal","days":null,"dayOffset":null,"weekday":null,"metric":null,"conflicts":["dayOffset"]}}
+{"q":"Prévisions à Évreux mercredi ou vendredi","tags":["city","conflict","negative"],"expect":{"city":"Évreux","days":null,"dayOffset":null,"weekday":null,"metric":null,"conflicts":["weekday"]}}
+{"q":"Pression ou humidité à Saint-Brieuc demain","tags":["city","relative-day","conflict","negative"],"expect":{"city":"Saint-Brieuc","days":null,"dayOffset":1,"weekday":null,"metric":null,"conflicts":["metric"]}}
+{"q":"Météo à Blois pour sept jours, une semaine","tags":["city","duration","equivalent","written-number"],"expect":{"city":"Blois","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Météo demain à Saint-Flour, tomorrow","tags":["city","relative-day","equivalent","mixed"],"expect":{"city":"Saint-Flour","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"La météo de la semaine passée à Lourdes","tags":["city","negative","past"],"expect":{"city":"Lourdes","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true,"blocked":["days"]}}
+{"q":"Météo à Pau, pas demain","tags":["city","negative","negation"],"expect":{"city":"Pau","days":null,"dayOffset":null,"weekday":null,"metric":null,"blocked":["dayOffset"]}}
+{"q":"Météo à Paris, pas pour sept jours mais pour quatorze jours","tags":["city","duration","negation","correction","written-number"],"expect":{"city":"Paris","days":14,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"À Laval, pas ce soir mais après-demain : météo","tags":["city","relative-day","negation","correction"],"expect":{"city":"Laval","days":null,"dayOffset":2,"weekday":null,"metric":null}}
+{"q":"Les Crêtes de Varlivoz","tags":["city","negative","fake"],"expect":{"city":"Les Crêtes de Varlivoz","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"Prévisions à Metz sur 7 à 14 jours","tags":["city","conflict","negative","range"],"expect":{"city":"Metz","days":null,"dayOffset":null,"weekday":null,"metric":null,"conflicts":["days"]}}
+{"q":"Météo à Lyon pour le week-end","tags":["city","negative","unsupported"],"expect":{"city":"Lyon","days":null,"dayOffset":null,"weekday":null,"metric":null,"blocked":["dayOffset"]}}
+{"q":"Demain ou lundi, humidité à Calais ?","tags":["city","metric","conflict","negative"],"expect":{"city":"Calais","days":null,"dayOffset":null,"weekday":null,"metric":"humidity","conflicts":["dayOffset","weekday"]}}
+{"q":"La météo à Vent, Autriche, demain","tags":["city","relative-day","literal","country"],"expect":{"city":"Vent, Autriche","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Prévisions en Croatie pour la semaine","tags":["city","duration","country"],"expect":{"city":"Croatie","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Pluie demain en Île-de-France","tags":["city","relative-day","metric","region"],"expect":{"city":"Île-de-France","days":null,"dayOffset":1,"weekday":null,"metric":"rain"}}

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createContext, runInContext } from 'node:vm';
 import { DatabaseSync } from 'node:sqlite';
 import { periodRows, seasonalExpiry, seasonalURL } from '../periods.mjs';
+import { parseSearchIntent } from '../search-intent.mjs';
 import { searchTerms, searchDays, searchDayOffset } from '../core.mjs';
 import { nextCohort } from '../quota.mjs';
 import { openCache } from '../forecast-cache.mjs';
@@ -26,7 +27,7 @@ let server, origin;
 async function start() {
   server = spawn(process.execPath, ['--import', './seo/test/provider.mjs', 'seo/server.mjs'], {
     cwd:root, env:{ ...process.env, MF_DATA:dir, MF_CATALOG:join(dir,'places.sqlite'), MF_TEST_CLOCK:clock,
-      MF_INDEX_LIMIT:'2', MF_BACKGROUND:'0', PORT:'0', MF_HOST:'127.0.0.1' },
+      MF_INDEX_LIMIT:'8', MF_BACKGROUND:'0', PORT:'0', MF_HOST:'127.0.0.1' },
   });
   const errors = [];
   server.stderr.on('data', data => errors.push(data.toString()));
@@ -49,6 +50,7 @@ function get(path, options) {
 }
 
 try {
+  execFileSync(process.execPath, ['seo/test/search-corpus.mjs'], {cwd:root, stdio:'inherit'});
   execFileSync('python3', ['-c', `
 import sys, zipfile
 from pathlib import Path
@@ -59,17 +61,46 @@ places = [
     (3,"Melitopol","PPL",50,2,"KZ"),
     (4,"Old Town","PPLQ",12,0,"NL"),
     (2638778,"St Ives","PPL",50,5500,"GB"),
-    (2638776,"Saint Ives","PPL",52,17000,"GB")
+    (2638776,"Saint Ives","PPL",52,17000,"GB"),
+    (524901,"Moscow","PPLC",55.75,12655050,"RU","48"),
+    (2759794,"Amsterdam","PPLC",52.37,741636,"NL"),
+    (2643743,"London","PPLC",51.51,8961989,"GB"),
+    (2800866,"Zutphen","PPL",52.14,36188,"NL"),
+    (2821164,"Cochem","PPLA3",50.15,5215,"DE"),
+    (2988507,"Paris","PPLC",48.85,2138551,"FR"),
+    (2267057,"Lisbon","PPLC",38.72,517802,"PT"),
+    (3117735,"Madrid","PPLC",40.42,3255944,"ES"),
+    (4250542,"Springfield","PPLA",39.80,116565,"US","IL","167"),
+    (4409896,"Springfield","PPLA2",37.22,166810,"US","MO","077"),
+    (5219720,"Wind Gap","PPL",40.85,2700,"US","PA"),
+    (2850808,"Rain","PPL",48.69,8000,"DE"),
+    (2849649,"Regen","PPL",48.97,11000,"DE"),
+    (2762423,"Vent","PPL",46.86,150,"AT"),
+    (2635208,"Westray","PPL",59.3,25,"GB")
 ]
 with zipfile.ZipFile(out/"all.zip","w") as archive:
-    archive.writestr("allCountries.txt", "\\n".join("\\t".join(map(str,
-        [id,n,n,"",lat,31,"P",f,cc,"","01","","","",pop,"","","Europe/Kyiv","2026-12-01"]))
-        for id,n,f,lat,pop,cc in places))
+    rows = [[id,n,n,"",lat,31,"P",f,cc,"",region[0] if region else "01",region[1] if len(region)>1 else "","","",pop,"","","Europe/Kyiv","2026-12-01"]
+            for id,n,f,lat,pop,cc,*region in places]
+    rows.extend([
+        [9000001,"Sangamon County","Sangamon County","",39.8,-89.7,"A","ADM2","US","","IL","167","","",0,"","","America/Chicago","2026-12-01"],
+        [9000002,"Greene County","Greene County","",37.3,-93.3,"A","ADM2","US","","MO","077","","",0,"","","America/Chicago","2026-12-01"],
+    ])
+    archive.writestr("allCountries.txt", "\\n".join("\\t".join(map(str,row)) for row in rows))
+aliases = [
+    (701404,"ru","Мелитополь"), (3,"ru","Мелитополь"), (524901,"ru","Москва"),
+    (2759794,"ru","Амстердам"), (2267057,"pt","Lisboa"), (2635208,"en","Westray Island"),
+    (9000001,"fr","Comté de Sangamon"), (9000002,"en","Springfield"),
+]
 with zipfile.ZipFile(out/"names.zip","w") as archive:
-    archive.writestr("alternateNamesV2.txt","1\\t701404\\tru\\tМелитополь\\t1\\t0\\t0\\t0\\t\\n2\\t3\\tru\\tМелитополь\\t1\\t0\\t0\\t0\\t\\n")
+    archive.writestr("alternateNamesV2.txt", "\\n".join(
+        f"{i}\\t{id}\\t{lang}\\t{name}\\t1\\t0\\t0\\t0\\t" for i,(id,lang,name) in enumerate(aliases,1)))
+(out/"regions.txt").write_text("US.IL\\tIllinois\\nUS.MO\\tMissouri\\nUS.TX\\tTexas\\nUS.GA\\tGeorgia\\nRU.48\\tMoscow\\n", encoding="utf-8")
 `, dir]);
   execFileSync('python3', ['seo/import_geonames.py', '--places', join(dir,'all.zip'), '--names', join(dir,'names.zip'),
-    '--out', join(dir,'places.sqlite')], { cwd:root });
+    '--regions', join(dir,'regions.txt'), '--out', join(dir,'places.sqlite')], { cwd:root });
+  const catalog = new DatabaseSync(join(dir,'places.sqlite'), {readOnly:true});
+  const tables = new Set(catalog.prepare('SELECT name FROM sqlite_schema WHERE type=\'table\'').all().map(row=>row.name));
+  catalog.close();
   at(started);
   await start();
   assert.equal((await get('/healthz')).status, 200);
@@ -413,11 +444,174 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.equal(results[0].dayOffset,offset,q);
     assert.equal(results[0].href,'/'+lang+'/weather/melitopol-701404/');
   }
+  const search = async (q, lang = 'en') => {
+    const response = await get('/api/places?' + new URLSearchParams({q,lang}));
+    assert.equal(response.status, 200, q);
+    assert.match(response.headers.get('x-robots-tag'), /noindex/);
+    return response.json();
+  };
+  const callsBeforeSearch = countCalls();
+  for (const [q, lang, id, intent] of [
+    ['Какая погода', 'ru', null, {dayOffset:0}],
+    ['Какая погода будет завтра', 'ru', null, {dayOffset:1}],
+    ['Погода на ближайшие семь дней', 'ru', null, {days:7}],
+    ['Прогноз на две недели', 'ru', null, {days:14}],
+    ['Погода на месяц', 'ru', null, {days:30}],
+    ['Погода в Амстердаме завтра', 'ru', 2759794, {dayOffset:1}],
+    ['Weather in London next week', 'en', 2643743, {days:7}],
+    ['Атмосферное давление сегодня в Москве', 'ru', 524901, {dayOffset:0,metric:'pressure'}],
+    ['Niederschlag in Cochem übermorgen', 'de', 2821164, {dayOffset:2,metric:'rain'}],
+    ['Wind in Zutphen voor twee weken', 'nl', 2800866, {days:14,metric:'wind'}],
+    ['Погода в Мелітополі на найближчі сім днів', 'uk', 701404, {days:7}],
+    ['Lluvia mañana en Madrid', 'es', 3117735, {dayOffset:1,metric:'rain'}],
+    ['Météo à Paris pour deux semaines', 'fr', 2988507, {days:14}],
+    [`Umidade hoje em ${tables.has('search_aliases')?'Lisboa':'Lisbon'}`, 'pt', 2267057, {dayOffset:0,metric:'humidity'}],
+    ['Météo à Paris demain', 'de', 2988507, {dayOffset:1}],
+    ['Wether in Londn tomorow', 'en', 2643743, {dayOffset:1}],
+    ['pogoda v Moskve zavtra', 'ru', 524901, {dayOffset:1}],
+    ['7-day forecast in Westray Island', 'en', 2635208, {days:7}],
+    ['Погода через три дня', 'ru', null, {dayOffset:3}],
+    ['Weather in London on Friday', 'en', 2643743, {weekday:5}],
+  ]) {
+    const result = await search(q, lang);
+    assert.deepEqual(result.intent, intent, q);
+    assert.equal(result.cityRequested, id !== null, q);
+    if (id === null) {
+      assert.deepEqual(result.results, [], q);
+    } else {
+      assert.equal(result.results[0]?.id, id, q);
+      for (const [key, value] of Object.entries(intent)) assert.equal(result.results[0][key], value, q);
+    }
+  }
+  const ambiguous = await search('Weather in Springfield tomorrow');
+  assert.equal(ambiguous.ambiguous, true);
+  assert.deepEqual(ambiguous.intent, {dayOffset:1});
+  assert.deepEqual(new Set(ambiguous.results.map(place => place.admin1)), new Set(['Missouri','Illinois']));
+  for (const [q, id] of [
+    ['weather tomorrow for Springfield Illinois USA', 4250542],
+    ['Weather in Springfield, Illinos, United States', 4250542],
+    ['Weather in Springfield Illinos', 4250542],
+    ['погода в Мелитополе Казахстан на неделю', 3],
+    ...(tables.has('search_subdivisions')? [['Météo à Springfield, Comté de Sangamon, États-Unis demain', 4250542]] : []),
+  ]) {
+    const result = await search(q);
+    assert.equal(result.ambiguous, false, q);
+    assert.deepEqual(result.results.map(place => place.id), [id], q);
+  }
+  const county = await search('weather in Springfield, Greene County, Missouri, USA tomorrow');
+  if(tables.has('search_subdivisions')){
+    assert.equal(county.results[0]?.id, 4409896);
+    assert.equal(county.results[0].admin2, 'Greene County');
+  }else assert.deepEqual(county.results, [], 'an unavailable subdivision must not select a different Springfield');
+  assert.deepEqual(county.intent, {dayOffset:1});
+  const placeWithMetricName = await search('Wind Gap tomorrow');
+  assert.equal(placeWithMetricName.results[0]?.id, 5219720);
+  assert.deepEqual(placeWithMetricName.intent, {dayOffset:1});
+  for(const [q,lang,id,metric] of [
+    ['Weather in Rain tomorrow','en',2850808],
+    ['Rain, Germany tomorrow','en',2850808],
+    ['Regen, Germany tomorrow','de',2849649],
+    ['Druck morgen in Regen','de',2849649,'pressure'],
+    ['Météo à Vent demain','fr',2762423],
+    ['Vent, Autriche, demain','fr',2762423],
+  ]){
+    const reply=await search(q,lang);
+    assert.equal(reply.results[0]?.id,id,q);
+    assert.deepEqual(reply.intent,metric?{dayOffset:1,metric}:{dayOffset:1},q);
+  }
+  const rain=await search('Rain tomorrow');
+  assert.equal(rain.ambiguous,true);
+  assert.deepEqual(rain.results.map(({id})=>id),[2850808]);
+  assert.deepEqual(rain.intent,{dayOffset:1});
+  assert.deepEqual(rain.currentIntent,{dayOffset:1,metric:'rain'});
+  const plainRain=await search('Will it rain tomorrow?');
+  assert.deepEqual(plainRain.intent,{dayOffset:1,metric:'rain'});
+  assert.equal(plainRain.currentIntent,undefined);
+
+  for(const [lang,hours,days,id] of [
+    ['ru','погода в Москве через три часа','погода в Москве через три дня',524901],
+    ['en','weather for the next 24 hours in London','weather for the next 24 days in London',2643743],
+    ['de','Wetter in London in zwei Stunden','Wetter in London in zwei Tagen',2643743],
+    ['nl','weer in Amsterdam over 2 uur','weer in Amsterdam over 2 dagen',2759794],
+    ['uk','погода в Мелітополі через дві години','погода в Мелітополі через два дні',701404],
+    ['es','tiempo en Madrid dentro de 2 horas','tiempo en Madrid dentro de 2 días',3117735],
+    ['fr','Quel temps fera-t-il à Paris dans deux heures ?','Quel temps fera-t-il à Paris dans deux jours ?',2988507],
+    ['pt','Tempo em Lisbon daqui a duas horas','Tempo em Lisbon daqui a dois dias',2267057],
+  ]){
+    const hourly=await search(hours,lang);
+    assert.ok(hourly.results.some(place=>place.id===id),hours);
+    assert.deepEqual(hourly.intent,{},hours);
+    assert.deepEqual(hourly.blocked,['time'],hours);
+    const daily=await search(days,lang);
+    assert.ok(daily.results.some(place=>place.id===id),days);
+    assert.deepEqual(daily.intent,lang==='en'?{days:24}:{dayOffset:lang==='ru'?3:2},days);
+    assert.deepEqual(daily.blocked,[],days);
+  }
+  for(const q of ['weather in 2 days and 3 hours','weather for 2 days or 4 hours','weather at 12:30','weather in 30 minutes',
+    'погода через час','погода на час','weather next hour']){
+    const reply=await search(q);
+    assert.deepEqual(reply.intent,{},q);
+    assert.ok([...reply.blocked,...reply.conflicts].includes('time'),q);
+  }
+
+  const disjunction = await search('Weather in London or Paris tomorrow');
+  assert.ok(disjunction.ambiguous);
+  assert.deepEqual(disjunction.results.map(place => place.id), [2643743,2988507]);
+  assert.deepEqual(disjunction.intent, {dayOffset:1});
+  const regionChoices = await search('Weather in Springfield, Illinois or Missouri tomorrow');
+  assert.ok(regionChoices.ambiguous);
+  assert.deepEqual(new Set(regionChoices.results.map(place => place.id)), new Set([4250542,4409896]));
+  assert.deepEqual(regionChoices.intent, {dayOffset:1});
+  const incompatible = await search('Paris, Texas, France weather');
+  assert.equal(incompatible.locationIssue, 'conflictingAreas');
+  assert.deepEqual(incompatible.results, []);
+  const area = await search('Weather in Georgia tomorrow');
+  assert.equal(area.locationIssue, 'chooseCity');
+  assert.deepEqual(area.areas.map(({code})=>code).sort(), ['GE','US.GA']);
+  assert.deepEqual(area.intent, {dayOffset:1});
+
+  for (const [q, conflicts, intent] of [
+    ['weather for 7 or 14 days', ['days'], {}],
+    ['today or tomorrow in London', ['dayOffset'], {}],
+    ['wind or rain tomorrow', ['metric'], {dayOffset:1}],
+    ['humidity tomorrow for 7–14 days in London', ['days'], {dayOffset:1,metric:'humidity'}],
+  ]) {
+    const result = await search(q);
+    assert.deepEqual(result.conflicts.sort(), conflicts, q);
+    assert.deepEqual(result.intent, intent, q);
+  }
+  const unsupported = await search('weather for 90 days');
+  assert.deepEqual(unsupported.blocked, ['days']);
+  assert.deepEqual(unsupported.intent, {});
+  const unknown = await search('weather tomorrow in zzzzzzzz');
+  assert.equal(unknown.cityRequested, true);
+  assert.deepEqual(unknown.intent, {dayOffset:1});
+  assert.deepEqual(unknown.results, []);
+  for (const [q, city] of [
+    ['Weather in The Hague, Netherlands tomorrow', 'The Hague, Netherlands'],
+    ['weather in Los Angeles California tomorrow', 'Los Angeles California'],
+    ['Gaat het morgen regenen in Den Haag?', 'Den Haag'],
+    ['Como vai estar o tempo amanhã em Rio de Janeiro?', 'Rio de Janeiro'],
+    ['когда дождь в Санкт-Петербурге', 'Санкт-Петербурге'],
+    ['weather in Rain tomorrow', 'Rain'],
+    ['forecast for twenty one days from today', ''],
+  ]) assert.equal(parseSearchIntent(q).city, city, q);
+  assert.equal(countCalls(), callsBeforeSearch, 'weather-language searches do not call the weather or geocoding provider');
+  const obscure = await get('/en/weather/westray-2635208/');
+  assert.equal(obscure.status, 200);
+  assert.equal(obscure.headers.get('x-robots-tag'), 'noindex, follow');
+  assert.doesNotMatch(await (await get('/sitemaps/en-1.xml')).text(), /westray-2635208/);
   assert.match(city,/rel="canonical" href="https:\/\/meteofact.ru\/ru\/weather\/melitopol-701404\/"/);
-  for(const path of ['7-days/','14-days/','26-days/','30-days/','46-days/','forecast/?days=26']){
-    const redirect=await get(base+path,{redirect:'manual'});
+  for (const [path, destination] of [
+    ...[7,14,26,30,46].map(days => [base+days+'-days/', base+'#days='+days]),
+    [base+'forecast/?days=26&utm_source=test', base+'?utm_source=test#days=26'],
+    [base+'tomorrow/', base+'#dayOffset=1'],
+    [base+'day-after-tomorrow/', base+'#dayOffset=2'],
+    ['/en/weather/7-days/', '/#mf-once-lang=en&days=7'],
+  ]) {
+    const redirect=await get(path,{redirect:'manual'});
     assert.equal(redirect.status,301);
-    assert.equal(redirect.headers.get('location'),base);
+    assert.equal(redirect.headers.get('location'),destination);
   }
   assert.equal((await get(base+'47-days/')).status,404);
   const initialCalls=countCalls();

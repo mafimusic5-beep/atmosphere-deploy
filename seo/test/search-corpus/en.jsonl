@@ -1,0 +1,128 @@
+{"q":"Weather for New York, please","tags":["city"],"expect":{"city":"New York"}}
+{"q":"Weather in The Hague, Netherlands","tags":["city"],"expect":{"city":"The Hague Netherlands"}}
+{"q":"Springfield, Illinois, USA weather","tags":["city"],"expect":{"city":"Springfield Illinois USA"}}
+{"q":"San Luis Obispo California forecast","tags":["city"],"expect":{"city":"San Luis Obispo California"}}
+{"q":"Hourly forecast for York, United Kingdom","tags":["city"],"expect":{"city":"York United Kingdom"}}
+{"q":"Canada, Vancouver, British Columbia weather","tags":["city"],"expect":{"city":"Canada Vancouver British Columbia"}}
+{"q":"Kingston, Ontario weather","tags":["city"],"expect":{"city":"Kingston Ontario"}}
+{"q":"What's the weather in Santiago de Compostela?","tags":["city"],"expect":{"city":"Santiago de Compostela"}}
+{"q":"Weather for St. John's, Newfoundland and Labrador","tags":["city"],"expect":{"city":"St. John's Newfoundland and Labrador"}}
+{"q":"What will the weather be like in Los Angeles?","tags":["city"],"expect":{"city":"Los Angeles"}}
+{"q":"Weather in Friday Harbor tomorrow","tags":["city"],"expect":{"city":"Friday Harbor","dayOffset":1,"weekday":null}}
+{"q":"Weather in Rain today","tags":["city"],"expect":{"city":"Rain","dayOffset":0,"metric":null}}
+{"q":"Weather in La Paz, Bolivia","tags":["city"],"expect":{"city":"La Paz Bolivia"}}
+{"q":"Forecast for Newcastle upon Tyne","tags":["city"],"expect":{"city":"Newcastle upon Tyne"}}
+{"q":"Salt Lake City, Utah hourly weather","tags":["city"],"expect":{"city":"Salt Lake City Utah"}}
+{"q":"Meteorological forecast for Lisbon, Portugal","tags":["city"],"expect":{"city":"Lisbon Portugal"}}
+{"q":"London","tags":["city"],"expect":{"city":"London"}}
+{"q":"Paris, Ontario","tags":["city"],"expect":{"city":"Paris Ontario","metric":null,"days":null}}
+{"q":"Quebec City, Quebec, Canada","tags":["city"],"expect":{"city":"Quebec City Quebec Canada"}}
+{"q":"Port Louis, Mauritius weather","tags":["city"],"expect":{"city":"Port Louis Mauritius"}}
+{"q":"What's Seattle's weather tomorrow?","tags":["city","day"],"expect":{"city":"Seattle","dayOffset":1}}
+{"q":"How's the weather right now?","tags":["colloquial","day"],"expect":{"city":"","dayOffset":0}}
+{"q":"What's the weather doing in Chicago tonight?","tags":["colloquial","day"],"expect":{"city":"Chicago","dayOffset":0}}
+{"q":"Day after tomorrow, weather in Glasgow","tags":["day","order"],"expect":{"city":"Glasgow","dayOffset":2}}
+{"q":"How's the weather in Bristol tomorrow morning?","tags":["day"],"expect":{"city":"Bristol","dayOffset":1}}
+{"q":"Can you show me the forecast for Galway today?","tags":["day"],"expect":{"city":"Galway","dayOffset":0}}
+{"q":"Monday weather","tags":["weekday"],"expect":{"city":"","weekday":1}}
+{"q":"Oxford weather on Saturday","tags":["weekday","order"],"expect":{"city":"Oxford","weekday":6}}
+{"q":"Weather in Manchester next Wednesday","tags":["weekday"],"expect":{"city":"Manchester","weekday":3}}
+{"q":"Sunday, weather in Cardiff","tags":["weekday"],"expect":{"city":"Cardiff","weekday":0}}
+{"q":"Belfast forecast for Tuesday","tags":["weekday"],"expect":{"city":"Belfast","weekday":2}}
+{"q":"Weather in Boston this Thursday","tags":["weekday"],"expect":{"city":"Boston","weekday":4}}
+{"q":"Canterbury weather, Friday","tags":["weekday"],"expect":{"city":"Canterbury","weekday":5}}
+{"q":"What's the weather in Hamburg in three days?","tags":["day","number"],"expect":{"city":"Hamburg","dayOffset":3}}
+{"q":"Weather five days from now","tags":["day","number"],"expect":{"city":"","dayOffset":5}}
+{"q":"Weather in Dublin after 2 days","tags":["day","number"],"expect":{"city":"Dublin","dayOffset":2}}
+{"q":"Weather in Rome in a week","tags":["day","number"],"expect":{"city":"Rome","dayOffset":7}}
+{"q":"Weather in Christchurch after thirteen days","tags":["day","number"],"expect":{"city":"Christchurch","dayOffset":13}}
+{"q":"In ten days, weather for Toronto","tags":["day","number"],"expect":{"city":"Toronto","dayOffset":10}}
+{"q":"Current weather in Athens","tags":["day","current"],"expect":{"city":"Athens","dayOffset":0}}
+{"q":"Six-day forecast for Vienna","tags":["period","number"],"expect":{"city":"Vienna","days":6}}
+{"q":"Show me the next ten days of weather","tags":["period","number"],"expect":{"city":"","days":10}}
+{"q":"Weather for twenty days in Madrid","tags":["period","number"],"expect":{"city":"Madrid","days":20}}
+{"q":"28-day forecast for Berlin","tags":["period","number"],"expect":{"city":"Berlin","days":28}}
+{"q":"Weather for thirty-two days in Tallinn","tags":["period","number"],"expect":{"city":"Tallinn","days":32}}
+{"q":"Forecast in Lima for 46 days","tags":["period","number"],"expect":{"city":"Lima","days":46}}
+{"q":"Brisbane, next twenty-one days","tags":["period","number"],"expect":{"city":"Brisbane","days":21}}
+{"q":"One-day forecast for Melbourne","tags":["period","number"],"expect":{"city":"Melbourne","days":1}}
+{"q":"A couple of days of weather in Peterborough","tags":["period","number"],"expect":{"city":"Peterborough","days":2}}
+{"q":"Calgary 3 day forecast","tags":["period","number"],"expect":{"city":"Calgary","days":3}}
+{"q":"Give me a weekly forecast","tags":["period"],"expect":{"city":"","days":7}}
+{"q":"Riga weather next week","tags":["period"],"expect":{"city":"Riga","days":7}}
+{"q":"Two weeks of weather for Oslo","tags":["period"],"expect":{"city":"Oslo","days":14}}
+{"q":"Fortnight forecast in Helsinki","tags":["period"],"expect":{"city":"Helsinki","days":14}}
+{"q":"Weather in Lisbon for half a month","tags":["period"],"expect":{"city":"Lisbon","days":15}}
+{"q":"Perth monthly weather","tags":["period"],"expect":{"city":"Perth","days":30}}
+{"q":"Weather in Zurich for a month","tags":["period"],"expect":{"city":"Zurich","days":30}}
+{"q":"Forecast for the upcoming five weeks","tags":["period"],"expect":{"city":"","days":35}}
+{"q":"Weather in Warsaw for six weeks","tags":["period"],"expect":{"city":"Warsaw","days":42}}
+{"q":"For fourteen days, Brussels weather","tags":["period","order"],"expect":{"city":"Brussels","days":14}}
+{"q":"Wind direction in Aberdeen","tags":["metric"],"expect":{"city":"Aberdeen","metric":"wind"}}
+{"q":"Will it be windy in Brighton tomorrow?","tags":["metric"],"expect":{"city":"Brighton","metric":"wind","dayOffset":1}}
+{"q":"What are the wind gusts in Liverpool today?","tags":["metric"],"expect":{"city":"Liverpool","metric":"wind","dayOffset":0}}
+{"q":"Will it rain tomorrow in Paris?","tags":["metric"],"expect":{"city":"Paris","metric":"rain","dayOffset":1}}
+{"q":"What's the chance of rain in Stockholm today?","tags":["metric"],"expect":{"city":"Stockholm","metric":"rain","dayOffset":0}}
+{"q":"Snow forecast for Calgary","tags":["metric"],"expect":{"city":"Calgary","metric":"rain"}}
+{"q":"Any showers in Hobart this Saturday?","tags":["metric"],"expect":{"city":"Hobart","metric":"rain","weekday":6}}
+{"q":"Barometric pressure in Edinburgh","tags":["metric"],"expect":{"city":"Edinburgh","metric":"pressure"}}
+{"q":"Air pressure right now in Fargo","tags":["metric"],"expect":{"city":"Fargo","metric":"pressure","dayOffset":0}}
+{"q":"Relative humidity for Atlanta","tags":["metric"],"expect":{"city":"Atlanta","metric":"humidity"}}
+{"q":"Humidity tomorrow in Fremantle","tags":["metric"],"expect":{"city":"Fremantle","metric":"humidity","dayOffset":1}}
+{"q":"Air temperature in New Orleans","tags":["metric"],"expect":{"city":"New Orleans","metric":"temp"}}
+{"q":"How cold will it be in Quebec City the day after tomorrow?","tags":["metric"],"expect":{"city":"Quebec City","metric":"temp","dayOffset":2}}
+{"q":"How hot is it going to be in Phoenix tomorrow?","tags":["metric"],"expect":{"city":"Phoenix","metric":"temp","dayOffset":1}}
+{"q":"Apparent temperature for Rotterdam","tags":["metric"],"expect":{"city":"Rotterdam","metric":"feels"}}
+{"q":"What's the real feel today in Dover?","tags":["metric"],"expect":{"city":"Dover","metric":"feels","dayOffset":0}}
+{"q":"Daylight time in Anchorage","tags":["metric"],"expect":{"city":"Anchorage","metric":"sun"}}
+{"q":"What time is sunrise tomorrow in Havana?","tags":["metric"],"expect":{"city":"Havana","metric":"sun","dayOffset":1}}
+{"q":"Sunset for Cape Town on Sunday","tags":["metric"],"expect":{"city":"Cape Town","metric":"sun","weekday":0}}
+{"q":"Chance of rain for the next seven days in Miami","tags":["metric","period"],"expect":{"city":"Miami","metric":"rain","days":7}}
+{"q":"Wether in Londn tomorow","tags":["typo"],"expect":{"city":"Londn","dayOffset":1}}
+{"q":"Barometic pressure in Cambridge","tags":["typo"],"expect":{"city":"Cambridge","metric":"pressure"}}
+{"q":"Humdity in Amsterdam","tags":["typo"],"expect":{"city":"Amsterdam","metric":"humidity"}}
+{"q":"Forecast for seven dyas in Ljubljana","tags":["typo"],"expect":{"city":"Ljubljana","days":7}}
+{"q":"Temprature in Miami tomorow","tags":["typo"],"expect":{"city":"Miami","metric":"temp","dayOffset":1}}
+{"q":"Weather zavtra in Moskve","tags":["transliteration"],"expect":{"city":"Moskve","dayOffset":1}}
+{"q":"Pohoda v Kyievi for seven days","tags":["transliteration"],"expect":{"city":"Kyievi","days":7}}
+{"q":"Wind mañana in Valencia","tags":["mixed"],"expect":{"city":"Valencia","metric":"wind","dayOffset":1}}
+{"q":"Chance of rain vandaag in Utrecht","tags":["mixed"],"expect":{"city":"Utrecht","metric":"rain","dayOffset":0}}
+{"q":"Weather in Munich für zwei Wochen","tags":["mixed"],"expect":{"city":"Munich","days":14}}
+{"q":"Tomorrow météo à Paris","tags":["mixed"],"expect":{"city":"Paris","dayOffset":1}}
+{"q":"Umidade on Friday in Porto","tags":["mixed"],"expect":{"city":"Porto","metric":"humidity","weekday":5}}
+{"q":"Victoria, British Columbia, tomorrow wind","tags":["order"],"expect":{"city":"Victoria British Columbia","dayOffset":1,"metric":"wind"}}
+{"q":"Temperature, Montreal, 30 days","tags":["order"],"expect":{"city":"Montreal","days":30,"metric":"temp"}}
+{"q":"Oxford","tags":["negative"],"expect":{"city":"Oxford","metric":null,"dayOffset":null,"days":null,"recognized":false}}
+{"q":"airport transfers","tags":["negative"],"expect":{"city":"airport transfers","metric":null,"dayOffset":null,"days":null,"recognized":false}}
+{"q":"sourdough recipe","tags":["negative"],"expect":{"city":"sourdough recipe","metric":null,"dayOffset":null,"days":null,"recognized":false}}
+{"q":"Rail tickets to Reading","tags":["negative"],"expect":{"city":"Rail tickets to Reading","metric":null,"dayOffset":null,"days":null,"recognized":false}}
+{"q":"Zzxvpr","tags":["negative"],"expect":{"city":"Zzxvpr","metric":null,"dayOffset":null,"days":null,"recognized":false}}
+{"q":"Replace a bicycle tyre","tags":["negative"],"expect":{"city":"Replace a bicycle tyre","days":null,"dayOffset":null,"metric":null,"recognized":false}}
+{"q":"???","tags":["negative"],"expect":{"city":"???","metric":null,"dayOffset":null,"days":null,"recognized":false}}
+{"q":"Weather for 90 days in Venice","tags":["negative"],"expect":{"days":null,"dayOffset":null}}
+{"q":"Weather for 0 days in London","tags":["negative"],"expect":{"days":null,"dayOffset":null}}
+{"q":"Weather for 1.5 days in Miami","tags":["negative"],"expect":{"days":null,"dayOffset":null}}
+{"q":"Last week weather in Cork","tags":["negative"],"expect":{"days":null,"dayOffset":null}}
+{"q":"Weather yesterday in Oxford","tags":["negative"],"expect":{"dayOffset":null}}
+{"q":"Weather in Berlin for seven days or two weeks","tags":["conflict","negative"],"expect":{"city":"Berlin","days":null,"conflicts":["days"]}}
+{"q":"Weather in Oslo today or tomorrow","tags":["conflict","negative"],"expect":{"city":"Oslo","dayOffset":null,"conflicts":["dayOffset"]}}
+{"q":"Weather in Bergen on Monday or Tuesday","tags":["conflict","negative"],"expect":{"city":"Bergen","weekday":null,"conflicts":["weekday"]}}
+{"q":"Wind or rain in Seattle","tags":["conflict","negative"],"expect":{"city":"Seattle","metric":null,"conflicts":["metric"]}}
+{"q":"Weather in Hamburg next week, seven days","tags":["deduplication"],"expect":{"city":"Hamburg","days":7}}
+{"q":"Weather in Leeds, not tomorrow","tags":["negative","negation"],"expect":{"city":"Leeds","dayOffset":null}}
+{"q":"Springfield weather","tags":["city","ambiguous"],"expect":{"city":"Springfield"}}
+{"q":"Paris, Texas, US forecast","tags":["city","ambiguous"],"expect":{"city":"Paris Texas US"}}
+{"q":"Need an umbrella tomorrow in Derry?","tags":["colloquial","metric"],"expect":{"city":"Derry","metric":"rain","dayOffset":1}}
+{"q":"Is it going to be muggy in Montreal tonight?","tags":["colloquial","metric"],"expect":{"city":"Montreal","metric":"humidity","dayOffset":0}}
+{"q":"Breezy tomorrow in Cardiff?","tags":["colloquial","metric"],"expect":{"city":"Cardiff","metric":"wind","dayOffset":1}}
+{"q":"Do I need a jacket the day after tomorrow in Vancouver?","tags":["colloquial","metric"],"expect":{"city":"Vancouver","metric":"temp","dayOffset":2}}
+{"q":"When does the sun come up on Monday in Fort William?","tags":["colloquial","metric"],"expect":{"city":"Fort William","metric":"sun","weekday":1}}
+{"q":"Downpour zavtra in Odessa","tags":["mixed","transliteration","metric"],"expect":{"city":"Odessa","metric":"rain","dayOffset":1}}
+{"q":"Riga weather for seven days, wind tomorrow","tags":["metric","period","order"],"expect":{"city":"Riga","days":7,"dayOffset":1,"metric":"wind"}}
+{"q":"Weather in London for seven or fourteen days","tags":["conflict","negative"],"expect":{"city":"London","days":null,"conflicts":["days"]}}
+{"q":"Weather for 7 to 14 days in London","tags":["conflict","negative","range"],"expect":{"city":"London","days":null,"conflicts":["days"]}}
+{"q":"Weather for 7–14 days in Edinburgh","tags":["conflict","negative","range"],"expect":{"city":"Edinburgh","days":null,"conflicts":["days"]}}
+{"q":"From Monday to Friday weather in Bristol","tags":["conflict","negative","range"],"expect":{"city":"Bristol","weekday":null,"conflicts":["weekday"]}}
+{"q":"Weather tomorrow or for two weeks in Bath","tags":["conflict","negative"],"expect":{"city":"Bath","days":null,"dayOffset":null,"conflicts":["dayOffset","days"]}}
+{"q":"No rain, wind in Bristol tomorrow","tags":["negative","negation"],"expect":{"city":"Bristol","dayOffset":1,"metric":"wind"}}
+{"q":"Will it rain or snow tomorrow in Exeter?","tags":["deduplication","synonym"],"expect":{"city":"Exeter","metric":"rain","dayOffset":1}}

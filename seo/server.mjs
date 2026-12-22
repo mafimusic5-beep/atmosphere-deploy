@@ -7,11 +7,13 @@ import { DatabaseSync } from 'node:sqlite';
 import { setInterval } from 'node:timers';
 import {
   LANGS, INDEX_LANGS, ORIGIN, E, parsePath, pathFor, nameFor, brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap,
-  searchTerms, searchDays, searchDayOffset, countryName, directoryLabel, directoryLink,
+  searchTerms, countryName, directoryLabel, directoryLink,
 } from './core.mjs';
-import { parsePeriod } from './periods.mjs';
+import { parsePeriodRedirect } from './periods.mjs';
 import { openCache } from './forecast-cache.mjs';
 import { disambiguate, qualifiedPlaces } from './localities.mjs';
+import { createPlaceSearch } from './place-search.mjs';
+import { parseSearchIntent } from './search-intent.mjs';
 import { builderPage, builderPath, framePage, parseFrame, widgetLink } from './widget.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -30,6 +32,7 @@ const getPlace = id => disambiguate(byId.get(id));
 const roll = db.prepare('SELECT * FROM places WHERE rank BETWEEN ? AND ? ORDER BY rank LIMIT 12');
 const exact = db.prepare('SELECT id FROM aliases WHERE name=? ORDER BY population DESC,id LIMIT 8');
 const prefix = db.prepare('SELECT DISTINCT id FROM (SELECT id FROM aliases WHERE name>? AND name<? ORDER BY name LIMIT 256) LIMIT 8');
+const findPlaces = createPlaceSearch(db);
 const cache = openCache(resolve(data, 'weather.sqlite'));
 const catalogStat = statSync(catalog);
 cache.useCatalog(catalogStat.mtimeMs);
@@ -110,7 +113,7 @@ function homePage() {
   return home.replace('<!-- MF_RELATED -->', '<details class="mf-related" id="mfPopular"><summary>Прогнозы для городов</summary><ul>' +
     items.join('') + '</ul></details>');
 }
-function search(query, lang) {
+function searchWidgetPlaces(query, lang) {
   const terms = searchTerms(query);
   const hits = new Set(terms
     .flatMap(term => [qualifiedPlaces.get(term),...exact.all(term).map(({id})=>id)])
@@ -120,10 +123,83 @@ function search(query, lang) {
       for (const { id } of prefix.all(term, term + '\u{10ffff}')) hits.add(id);
     }
   }
-  return getPlaces([...hits].slice(0, 8).map(id => ({ id }))).map(place => ({
+  return getPlaces([...hits].slice(0, 8).map(id => ({ id }))).map(place => placeResult(place, lang));
+}
+function placeResult(place, lang) {
+  return {
     id: place.id, name: nameFor(place, lang), admin1: place.region, country: countryName(place.country, lang),
+    ...(place.subregion && place.subregion !== place.region ? {admin2:place.subregion} : {}),
     latitude: place.latitude, longitude: place.longitude, href: pathFor(place, lang),
-  }));
+  };
+}
+function recoverLiteralCity(hints, lang) {
+  const key = name => name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+  const candidates = [];
+  for (const hint of hints ?? []) {
+    const literal = findPlaces(hint.city, lang, {literalOnly:true});
+    const names = new Set(hint.city.split(/[,;()]/u).map(key));
+    const places = literal.places.filter(place =>
+      [place.name, place.ascii_name, place.name_ru, place.name_en, place.name_de, place.name_nl]
+        .some(name => name && names.has(key(name))));
+    if (places.length) candidates.push({hint, match:{...literal, places, ambiguous:places.length > 1}});
+  }
+  if (candidates.length < 2) return candidates[0];
+  const places = new Map(candidates.flatMap(({match})=>match.places).map(place => [place.id, place]));
+  return {
+    hint:{city:candidates[0].hint.city, metric:null, conflicts:[...new Set(candidates.flatMap(({hint})=>hint.conflicts))],
+      blocked:[...new Set(candidates.flatMap(({hint})=>hint.blocked))]},
+    match:{...candidates[0].match, places:[...places.values()].slice(0,8), ambiguous:true, exact:false},
+  };
+}
+function requestedFilters(parsed) {
+  return Object.fromEntries(['days','dayOffset','weekday','metric']
+    .filter(key=>parsed[key] != null).map(key=>[key,parsed[key]]));
+}
+async function searchForecast(query, lang) {
+  const parsed = parseSearchIntent(query);
+  // A full catalog name can contain a word that also describes the weather.
+  const literal = parsed.recognized && parsed.city ? findPlaces(query, lang, {literalOnly:true}) : null;
+  const isLiteral = Boolean(literal?.exact);
+  const recovered = isLiteral ? null : recoverLiteralCity(parsed.literalCityHints, lang);
+  const filters = recovered ? {...parsed, ...recovered.hint} : parsed;
+  const city = isLiteral || !parsed.recognized ? query : filters.city;
+  const conflicts = isLiteral ? [] : filters.conflicts;
+  const blocked = isLiteral ? [] : filters.blocked;
+  const intent = isLiteral ? {} : requestedFilters(filters);
+  if (!city) {
+    if (!Object.keys(intent).length && parsed.recognized && !conflicts.length && !blocked.length) intent.dayOffset = 0;
+    return {results:[], intent, conflicts, blocked, cityRequested:false, ambiguous:false, exact:false};
+  }
+
+  const match = isLiteral ? literal : recovered?.match ?? findPlaces(city, lang);
+  let {ambiguous, exact} = match;
+  // A standalone weather word may also be an exact city name, such as Rain.
+  const currentIntent = recovered && !parsed.city ? requestedFilters(parsed) : null;
+  if(currentIntent && !Object.keys(currentIntent).length && !blocked.length && !conflicts.length) currentIntent.dayOffset = 0;
+  const chooseInterpretation = Boolean(currentIntent && Object.keys(currentIntent).length);
+  if (chooseInterpretation) ambiguous = true;
+  let results = match.places.map(place => placeResult(place, lang));
+  // Keep the existing geocoder fallback for plain city and postal-code searches.
+  // Natural-language queries are resolved locally and never sent to the provider.
+  const fallback = !parsed.recognized && !match.issue && !ambiguous && searchTerms(query)[0];
+  if (!results.length && fallback && fallback.length >= 3) {
+    results = (await cache.geocode(fallback, lang))
+      .filter(p => Number.isSafeInteger(p.id) && typeof p.name === 'string' &&
+        Number.isFinite(p.latitude) && Number.isFinite(p.longitude))
+      .map(p => {
+        const place = getPlace(p.id);
+        return place ? placeResult(place, lang) : {
+          id:p.id, name:p.name, latitude:p.latitude, longitude:p.longitude,
+          country:p.country, admin1:p.admin1, href:null,
+        };
+      });
+    ambiguous = results.length > 1;
+    exact = results.length === 1;
+  }
+  const areas = match.areas.map(({code, region}) => ({code, region, country:countryName(code.slice(0,2), lang)}));
+  return {results:results.map(place => ({...place, ...intent})), intent, conflicts, blocked,
+    cityRequested:true, ambiguous, exact, locationIssue:match.issue, areas,
+    ...(chooseInterpretation ? {currentIntent} : {})};
 }
 function forecastPlace(query) {
   if (query.has('id')) {
@@ -227,7 +303,7 @@ const server = createServer(async (req, res) => {
       if (!allowWidgetSearch()) return send(req,res,429,JSON_TYPE,'{}',retry);
       const lang = url.searchParams.get('lang'), q = url.searchParams.get('q')?.trim() ?? '';
       if (!LANGS.includes(lang) || q.length > 120 || q.length < 2) return send(req,res,400,JSON_TYPE,'{}',noindex);
-      return send(req,res,200,JSON_TYPE,JSON.stringify({results:search(q,lang)}),noindex);
+      return send(req,res,200,JSON_TYPE,JSON.stringify({results:searchWidgetPlaces(q,lang)}),noindex);
     }
     const proof = path.match(/^\/(google[a-f0-9]{8,64}\.html|yandex_[a-f0-9]{8,64}\.html|BingSiteAuth\.xml)$/);
     if (proof) {
@@ -243,22 +319,7 @@ const server = createServer(async (req, res) => {
     if (path === '/api/places') {
       const lang = url.searchParams.get('lang'), q = url.searchParams.get('q')?.trim() ?? '';
       if (!LANGS.includes(lang) || q.length > 120 || q.length < 2) return send(req, res, 400, JSON_TYPE, '{}', noindex);
-      let results = search(q, lang);
-      if (!results.length && q.length >= 3 && searchTerms(q).length) {
-        results = (await cache.geocode(searchTerms(q)[0], lang))
-          .filter(p => Number.isSafeInteger(p.id) && typeof p.name === 'string' &&
-            Number.isFinite(p.latitude) && Number.isFinite(p.longitude))
-          .map(p => {
-            const place = getPlace(p.id);
-            return { id:p.id, name:p.name, latitude:p.latitude, longitude:p.longitude,
-              country:p.country, admin1:p.admin1, href:place ? pathFor(place, lang) : null };
-          });
-      }
-      const days=searchDays(q);
-      if(days)results=results.map(result=>({...result,days}));
-      const dayOffset=searchDayOffset(q);
-      if(dayOffset!==null)results=results.map(result=>({...result,dayOffset}));
-      return send(req, res, 200, JSON_TYPE, JSON.stringify({ results }), noindex);
+      return send(req, res, 200, JSON_TYPE, JSON.stringify(await searchForecast(q, lang)), noindex);
     }
     if (path === '/api/forecast') {
       const place = forecastPlace(url.searchParams);
@@ -275,11 +336,15 @@ const server = createServer(async (req, res) => {
         send(req,res,503,JSON_TYPE,'{}',retry);
     }
     // Previously published period URLs permanently consolidate with the existing city page.
-    const period = parsePeriod(path);
+    const period = parsePeriodRedirect(path, url.searchParams);
     if (period) {
-      const place=getPlace(period.id);
-      if(!place)return send(req,res,404,TXT,'Not found',noindex);
-      return send(req,res,301,TXT,'Moved',{Location:pathFor(place,period.lang)});
+      const {id, lang, filters, query} = period;
+      const place = id ? getPlace(id) : null;
+      if (id && !place) return send(req,res,404,TXT,'Not found',noindex);
+      const target = place ? pathFor(place, lang) : '/';
+      return send(req,res,301,TXT,'Moved',{
+        Location:target + (query.size ? '?' + query : '') + (filters.size ? '#' + filters : ''),
+      });
     }
     const route = parsePath(path);
     if (route) {

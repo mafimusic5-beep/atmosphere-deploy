@@ -1,0 +1,116 @@
+{"q":"Яка погода буде завтра?","tags":["relative-day","colloquial"],"expect":{"city":"","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Що з погодою післязавтра у Львові?","tags":["city","relative-day","colloquial","inflection"],"expect":{"city":"Львові","days":null,"dayOffset":2,"weekday":null,"metric":null}}
+{"q":"Сьогодні в Житомирі покажіть прогноз","tags":["city","relative-day","reordered","inflection"],"expect":{"city":"Житомирі","days":null,"dayOffset":0,"weekday":null,"metric":null}}
+{"q":"Чернівці — погода завтра","tags":["city","relative-day","reordered"],"expect":{"city":"Чернівці","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Погода в Луцьку після завтра","tags":["city","relative-day","inflection"],"expect":{"city":"Луцьку","days":null,"dayOffset":2,"weekday":null,"metric":null}}
+{"q":"Зараз яка погода у Черкасах?","tags":["city","relative-day","colloquial","reordered"],"expect":{"city":"Черкасах","days":null,"dayOffset":0,"weekday":null,"metric":null}}
+{"q":"Яка погода наразі у Полтаві?","tags":["city","relative-day","colloquial","inflection"],"expect":{"city":"Полтаві","days":null,"dayOffset":0,"weekday":null,"metric":null}}
+{"q":"Через три дні в Рівному — яка погода?","tags":["city","relative-day","written-number","reordered"],"expect":{"city":"Рівному","days":null,"dayOffset":3,"weekday":null,"metric":null}}
+{"q":"Погода через 5 днів у Тернополі","tags":["city","relative-day","inflection"],"expect":{"city":"Тернополі","days":null,"dayOffset":5,"weekday":null,"metric":null}}
+{"q":"Через тиждень погода в Одесі","tags":["city","relative-day","reordered","inflection"],"expect":{"city":"Одесі","days":null,"dayOffset":7,"weekday":null,"metric":null}}
+{"q":"Погода на неділю у Вінниці","tags":["city","weekday","inflection"],"expect":{"city":"Вінниці","days":null,"dayOffset":null,"weekday":0,"metric":null}}
+{"q":"Яка температура у вівторок в Ужгороді?","tags":["city","weekday","metric","colloquial"],"expect":{"city":"Ужгороді","days":null,"dayOffset":null,"weekday":2,"metric":"temp"}}
+{"q":"На четвер в Коломиї — прогноз","tags":["city","weekday","reordered"],"expect":{"city":"Коломиї","days":null,"dayOffset":null,"weekday":4,"metric":null}}
+{"q":"Погода на пʼятницю у Сумах","tags":["city","weekday","inflection"],"expect":{"city":"Сумах","days":null,"dayOffset":null,"weekday":5,"metric":null}}
+{"q":"У суботу яка погода в Ніжині?","tags":["city","weekday","reordered"],"expect":{"city":"Ніжині","days":null,"dayOffset":null,"weekday":6,"metric":null}}
+{"q":"Прогноз погоди на понеділок у Білій Церкві","tags":["city","weekday","inflection"],"expect":{"city":"Білій Церкві","days":null,"dayOffset":null,"weekday":1,"metric":null}}
+{"q":"У середу в Прилуках будуть опади?","tags":["city","weekday","metric","reordered"],"expect":{"city":"Прилуках","days":null,"dayOffset":null,"weekday":3,"metric":"rain"}}
+{"q":"Погода на найближчі сім днів","tags":["duration","written-number"],"expect":{"city":"","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Прогноз на два тижні в Дніпрі","tags":["city","duration","written-number"],"expect":{"city":"Дніпрі","days":14,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Метеопрогноз на цілий місяць у Миколаєві","tags":["city","duration","colloquial"],"expect":{"city":"Миколаєві","days":30,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Тижневий прогноз в Ізмаїлі","tags":["city","duration","inflection"],"expect":{"city":"Ізмаїлі","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Харків: погода на тиждень","tags":["city","duration","reordered"],"expect":{"city":"Харків","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Двотижневий прогноз у Рахові","tags":["city","duration","inflection"],"expect":{"city":"Рахові","days":14,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Погода на півмісяця в Ковелі","tags":["city","duration","colloquial"],"expect":{"city":"Ковелі","days":15,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"На 30 днів у Мукачеві прогноз","tags":["city","duration","reordered"],"expect":{"city":"Мукачеві","days":30,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Погода в Смілі на двадцять один день","tags":["city","duration","written-number"],"expect":{"city":"Смілі","days":21,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"На чотирнадцять днів у Лубнах прогноз","tags":["city","duration","written-number","reordered"],"expect":{"city":"Лубнах","days":14,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Погода на три доби в Кременчуці","tags":["city","duration","written-number"],"expect":{"city":"Кременчуці","days":3,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Прогноз на наступні дві доби в Каневі","tags":["city","duration","written-number"],"expect":{"city":"Каневі","days":2,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Погода в Краматорську на три тижні","tags":["city","duration","written-number"],"expect":{"city":"Краматорську","days":21,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Прогноз в Умані на 46 днів","tags":["city","duration","inflection"],"expect":{"city":"Умані","days":46,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Найближчі вісім днів погода в Броварах","tags":["city","duration","written-number","reordered"],"expect":{"city":"Броварах","days":8,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Прогноз на місяць у Бердичеві","tags":["city","duration","inflection"],"expect":{"city":"Бердичеві","days":30,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Погода у Стрию на десять діб","tags":["city","duration","written-number"],"expect":{"city":"Стрию","days":10,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"На 24 дні в Івано-Франківську, будь ласка, прогноз","tags":["city","duration","colloquial","reordered"],"expect":{"city":"Івано-Франківську","days":24,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Атмосферний тиск сьогодні у Києві","tags":["city","relative-day","metric","inflection"],"expect":{"city":"Києві","days":null,"dayOffset":0,"weekday":null,"metric":"pressure"}}
+{"q":"Вологість повітря завтра в Херсоні","tags":["city","relative-day","metric","inflection"],"expect":{"city":"Херсоні","days":null,"dayOffset":1,"weekday":null,"metric":"humidity"}}
+{"q":"Скільки градусів буде завтра у Звягелі?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Звягелі","days":null,"dayOffset":1,"weekday":null,"metric":"temp"}}
+{"q":"Чи будуть опади післязавтра у Фастові?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Фастові","days":null,"dayOffset":2,"weekday":null,"metric":"rain"}}
+{"q":"Вітер на 7 днів в Олександрії","tags":["city","duration","metric","inflection"],"expect":{"city":"Олександрії","days":7,"dayOffset":null,"weekday":null,"metric":"wind"}}
+{"q":"Схід сонця в Бахмачі завтра","tags":["city","relative-day","metric","inflection"],"expect":{"city":"Бахмачі","days":null,"dayOffset":1,"weekday":null,"metric":"sun"}}
+{"q":"Температура за відчуттями в Коростені","tags":["city","metric","colloquial"],"expect":{"city":"Коростені","days":null,"dayOffset":null,"weekday":null,"metric":"feels"}}
+{"q":"Пориви вітру в Очакові сьогодні","tags":["city","relative-day","metric","inflection"],"expect":{"city":"Очакові","days":null,"dayOffset":0,"weekday":null,"metric":"wind"}}
+{"q":"Швидкість вітру в Чорткові в середу","tags":["city","weekday","metric","reordered"],"expect":{"city":"Чорткові","days":null,"dayOffset":null,"weekday":3,"metric":"wind"}}
+{"q":"Післязавтра сніг у Кропивницькому?","tags":["city","relative-day","metric","colloquial","reordered"],"expect":{"city":"Кропивницькому","days":null,"dayOffset":2,"weekday":null,"metric":"rain"}}
+{"q":"В Золотоноші дощ на два тижні","tags":["city","duration","metric","written-number"],"expect":{"city":"Золотоноші","days":14,"dayOffset":null,"weekday":null,"metric":"rain"}}
+{"q":"Яка ймовірність дощу в Миргороді в п’ятницю?","tags":["city","weekday","metric","colloquial","inflection"],"expect":{"city":"Миргороді","days":null,"dayOffset":null,"weekday":5,"metric":"rain"}}
+{"q":"Тиск на понеділок у Переяславі","tags":["city","weekday","metric","inflection"],"expect":{"city":"Переяславі","days":null,"dayOffset":null,"weekday":1,"metric":"pressure"}}
+{"q":"Зараз яка вологість у Дубні?","tags":["city","relative-day","metric","colloquial","reordered"],"expect":{"city":"Дубні","days":null,"dayOffset":0,"weekday":null,"metric":"humidity"}}
+{"q":"Захід сонця сьогодні, Яремче","tags":["city","relative-day","metric","reordered"],"expect":{"city":"Яремче","days":null,"dayOffset":0,"weekday":null,"metric":"sun"}}
+{"q":"Покажіть атмосферний тиск на тиждень у Бучі","tags":["city","duration","metric","colloquial"],"expect":{"city":"Бучі","days":7,"dayOffset":null,"weekday":null,"metric":"pressure"}}
+{"q":"Температура повітря в Берегові на 11 днів","tags":["city","duration","metric","inflection"],"expect":{"city":"Берегові","days":11,"dayOffset":null,"weekday":null,"metric":"temp"}}
+{"q":"Чи буде вітряно завтра в Сваляві?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Сваляві","days":null,"dayOffset":1,"weekday":null,"metric":"wind"}}
+{"q":"Чи буде дощити сьогодні у Яготині?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Яготині","days":null,"dayOffset":0,"weekday":null,"metric":"rain"}}
+{"q":"Буде холодно завтра в Сколе?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Сколе","days":null,"dayOffset":1,"weekday":null,"metric":"temp"}}
+{"q":"Злива сьогодні у Боярці буде?","tags":["city","relative-day","metric","colloquial","reordered"],"expect":{"city":"Боярці","days":null,"dayOffset":0,"weekday":null,"metric":"rain"}}
+{"q":"Вологість в Дрогобичі, Львівська область","tags":["city","metric","region","inflection"],"expect":{"city":"Дрогобичі, Львівська область","days":null,"dayOffset":null,"weekday":null,"metric":"humidity"}}
+{"q":"Погодинно прогноз погоди в Трускавці","tags":["city","inflection"],"expect":{"city":"Трускавці","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true}}
+{"q":"Покажіть погоду, будь ласка, в Шепетівці","tags":["city","colloquial"],"expect":{"city":"Шепетівці","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true}}
+{"q":"Великий Березний","tags":["city","literal"],"expect":{"city":"Великий Березний","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"Прогноз в Новій Каховці","tags":["city","inflection"],"expect":{"city":"Новій Каховці","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true}}
+{"q":"Погода в Одесі, Україна","tags":["city","country","inflection"],"expect":{"city":"Одесі, Україна","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true}}
+{"q":"Погода в Парижі, Техас, США завтра","tags":["city","relative-day","region","country","inflection"],"expect":{"city":"Парижі, Техас, США","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Онтаріо, Лондон: погода на тиждень","tags":["city","duration","region","reordered"],"expect":{"city":"Онтаріо, Лондон","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Погода в Сан-Хосе, Каліфорнія, США","tags":["city","region","country"],"expect":{"city":"Сан-Хосе, Каліфорнія, США","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true}}
+{"q":"Тиск післязавтра у Відні, Австрія","tags":["city","relative-day","metric","country","inflection"],"expect":{"city":"Відні, Австрія","days":null,"dayOffset":2,"weekday":null,"metric":"pressure"}}
+{"q":"Лісабон, Португалія — температура на місяць","tags":["city","duration","metric","country"],"expect":{"city":"Лісабон, Португалія","days":30,"dayOffset":null,"weekday":null,"metric":"temp"}}
+{"q":"У Лас-Вегасі, Невада, завтра буде дощ?","tags":["city","relative-day","metric","region","inflection"],"expect":{"city":"Лас-Вегасі, Невада","days":null,"dayOffset":1,"weekday":null,"metric":"rain"}}
+{"q":"Погода у Франкфурті-на-Майні","tags":["city","literal"],"expect":{"city":"Франкфурті-на-Майні","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true}}
+{"q":"Погода в Кракові, Польща на 21 день","tags":["city","duration","country","inflection"],"expect":{"city":"Кракові, Польща","days":21,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Олександрівка, Донецька область","tags":["city","region"],"expect":{"city":"Олександрівка, Донецька область","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"Pohoda v Lvovi zavtra","tags":["city","relative-day","transliteration"],"expect":{"city":"Lvovi","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Prohnoz na dva tyzhni v Rivnomu","tags":["city","duration","transliteration","written-number"],"expect":{"city":"Rivnomu","days":14,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Viter sohodni v Odesi","tags":["city","relative-day","metric","transliteration"],"expect":{"city":"Odesi","days":null,"dayOffset":0,"weekday":null,"metric":"wind"}}
+{"q":"Volohist zavtra v Kyievi","tags":["city","relative-day","metric","transliteration"],"expect":{"city":"Kyievi","days":null,"dayOffset":1,"weekday":null,"metric":"humidity"}}
+{"q":"Погода в Berlin завтра","tags":["city","relative-day","mixed"],"expect":{"city":"Berlin","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Гаага, прогноз на next week","tags":["city","duration","mixed","reordered"],"expect":{"city":"Гаага","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Завтра humidity у Ризі","tags":["city","relative-day","metric","mixed","reordered"],"expect":{"city":"Ризі","days":null,"dayOffset":1,"weekday":null,"metric":"humidity"}}
+{"q":"Погода Friday у Таллінні","tags":["city","weekday","mixed"],"expect":{"city":"Таллінні","days":null,"dayOffset":null,"weekday":5,"metric":null}}
+{"q":"Ймовірність rain завтра в Турку","tags":["city","relative-day","metric","mixed"],"expect":{"city":"Турку","days":null,"dayOffset":1,"weekday":null,"metric":"rain"}}
+{"q":"Kharkiv pressure сьогодні","tags":["city","relative-day","metric","mixed","reordered"],"expect":{"city":"Kharkiv","days":null,"dayOffset":0,"weekday":null,"metric":"pressure"}}
+{"q":"Брага — weather for a month","tags":["city","duration","mixed"],"expect":{"city":"Брага","days":30,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Wind через два дні у Франківську","tags":["city","relative-day","metric","mixed","written-number"],"expect":{"city":"Франківську","days":null,"dayOffset":2,"weekday":null,"metric":"wind"}}
+{"q":"Погода у Вроцлаві tomorow","tags":["city","relative-day","mixed","typo"],"expect":{"city":"Вроцлаві","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Прогноз у Варшаві завтар","tags":["city","relative-day","typo"],"expect":{"city":"Варшаві","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Вітер у Кошице сьогдні","tags":["city","relative-day","metric","typo"],"expect":{"city":"Кошице","days":null,"dayOffset":0,"weekday":null,"metric":"wind"}}
+{"q":"Погода на сім дінв у Стокгольмі","tags":["city","duration","typo","written-number"],"expect":{"city":"Стокгольмі","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Вологсть у Луцьку завтра","tags":["city","relative-day","metric","typo"],"expect":{"city":"Луцьку","days":null,"dayOffset":1,"weekday":null,"metric":"humidity"}}
+{"q":"Післязавтра у Львоів погода","tags":["city","relative-day","typo","reordered"],"expect":{"city":"Львоів","days":null,"dayOffset":2,"weekday":null,"metric":null}}
+{"q":"Пагода у Любліні на місяць","tags":["city","duration","typo"],"expect":{"city":"Любліні","days":30,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Темпераутра в Гданську через два дні","tags":["city","relative-day","metric","typo","written-number"],"expect":{"city":"Гданську","days":null,"dayOffset":2,"weekday":null,"metric":"temp"}}
+{"q":"квитки до Києва","tags":["negative","off-topic"],"expect":{"days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"як зварити борщ","tags":["negative","off-topic"],"expect":{"days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"поштовий індекс 79000","tags":["negative","literal"],"expect":{"days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"Як оформити закордонний паспорт","tags":["negative","off-topic"],"expect":{"days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"2099 статистика населення","tags":["negative","off-topic"],"expect":{"days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"Адреса музею в Острозі","tags":["negative","off-topic"],"expect":{"days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"Прогноз на 60 днів у Сарнах","tags":["city","negative","unsupported"],"expect":{"city":"Сарнах","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true,"blocked":["days"]}}
+{"q":"Погода на нуль днів у Ромнах","tags":["city","negative","unsupported"],"expect":{"city":"Ромнах","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true,"blocked":["days"]}}
+{"q":"У Борисполі на 7 чи 14 днів погода","tags":["city","conflict","negative"],"expect":{"city":"Борисполі","days":null,"dayOffset":null,"weekday":null,"metric":null,"conflicts":["days"]}}
+{"q":"Погода завтра чи післязавтра в Луцьку","tags":["city","conflict","negative"],"expect":{"city":"Луцьку","days":null,"dayOffset":null,"weekday":null,"metric":null,"conflicts":["dayOffset"]}}
+{"q":"Погода в Полтаві в середу чи в п’ятницю","tags":["city","conflict","negative"],"expect":{"city":"Полтаві","days":null,"dayOffset":null,"weekday":null,"metric":null,"conflicts":["weekday"]}}
+{"q":"Тиск чи вологість у Чернігові завтра","tags":["city","relative-day","conflict","negative"],"expect":{"city":"Чернігові","days":null,"dayOffset":1,"weekday":null,"metric":null,"conflicts":["metric"]}}
+{"q":"Чернігів прогноз на сім днів, на тиждень","tags":["city","duration","equivalent","written-number"],"expect":{"city":"Чернігів","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Погода завтра у Дніпрі, tomorrow","tags":["city","relative-day","equivalent","mixed"],"expect":{"city":"Дніпрі","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Погода в Здолбунові на минулий тиждень","tags":["city","negative","past"],"expect":{"city":"Здолбунові","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true,"blocked":["days"]}}
+{"q":"Погода не завтра у Львові","tags":["city","negative","negation"],"expect":{"city":"Львові","days":null,"dayOffset":null,"weekday":null,"metric":null,"blocked":["dayOffset"]}}
+{"q":"Погода не на сім днів, а на два тижні в Києві","tags":["city","duration","negation","correction","written-number"],"expect":{"city":"Києві","days":14,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Погода не сьогодні, а завтра в Одесі","tags":["city","relative-day","negation","correction"],"expect":{"city":"Одесі","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Пасмо Челкагор","tags":["city","negative","fake"],"expect":{"city":"Пасмо Челкагор","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"Прогноз погоди на 5–7 днів в Києві","tags":["city","conflict","negative","range"],"expect":{"city":"Києві","days":null,"dayOffset":null,"weekday":null,"metric":null,"conflicts":["days"]}}
+{"q":"Погода завтра чи у вівторок у Дубні","tags":["city","conflict","negative"],"expect":{"city":"Дубні","days":null,"dayOffset":null,"weekday":null,"metric":null,"conflicts":["dayOffset","weekday"]}}
+{"q":"Завтра погода у Львові, прогноз на тиждень","tags":["city","duration","relative-day","multiple-filters"],"expect":{"city":"Львові","days":7,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Яка погода через місяць у Бердянську?","tags":["city","negative","unsupported"],"expect":{"city":"Бердянську","days":null,"dayOffset":null,"weekday":null,"metric":null,"blocked":["dayOffset"]}}
+{"q":"Прогноз на завтра в Австрії","tags":["city","relative-day","country","inflection"],"expect":{"city":"Австрії","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Погода в Закарпатській області на 7 днів","tags":["city","duration","region","inflection"],"expect":{"city":"Закарпатській області","days":7,"dayOffset":null,"weekday":null,"metric":null}}

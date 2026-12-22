@@ -1,0 +1,116 @@
+{"q":"Какая погода будет завтра?","tags":["relative-day","colloquial"],"expect":{"city":"","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Послезавтра погодка какая?","tags":["relative-day","colloquial","reordered"],"expect":{"city":"","days":null,"dayOffset":2,"weekday":null,"metric":null}}
+{"q":"Сегодня в Твери покажи прогноз","tags":["city","relative-day","reordered","inflection"],"expect":{"city":"Твери","days":null,"dayOffset":0,"weekday":null,"metric":null}}
+{"q":"Погода в Амстердаме завтра","tags":["city","relative-day","inflection"],"expect":{"city":"Амстердаме","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Мурманск послезавтра","tags":["city","relative-day","reordered"],"expect":{"city":"Мурманск","days":null,"dayOffset":2,"weekday":null,"metric":null}}
+{"q":"Что с погодой сейчас в Волгограде?","tags":["city","relative-day","colloquial","inflection"],"expect":{"city":"Волгограде","days":null,"dayOffset":0,"weekday":null,"metric":null}}
+{"q":"На данный момент погода в Перми","tags":["city","relative-day","inflection"],"expect":{"city":"Перми","days":null,"dayOffset":0,"weekday":null,"metric":null}}
+{"q":"Погода через три дня в Барнауле","tags":["city","relative-day","written-number","inflection"],"expect":{"city":"Барнауле","days":null,"dayOffset":3,"weekday":null,"metric":null}}
+{"q":"Прогноз спустя 5 дней в Сургуте","tags":["city","relative-day","inflection"],"expect":{"city":"Сургуте","days":null,"dayOffset":5,"weekday":null,"metric":null}}
+{"q":"Через неделю погода в Омске","tags":["city","relative-day","reordered","inflection"],"expect":{"city":"Омске","days":null,"dayOffset":7,"weekday":null,"metric":null}}
+{"q":"Прогноз погоды на воскресенье для Якутска","tags":["city","weekday","inflection"],"expect":{"city":"Якутска","days":null,"dayOffset":null,"weekday":0,"metric":null}}
+{"q":"Температура во вторник в Сочи","tags":["city","weekday","metric","reordered"],"expect":{"city":"Сочи","days":null,"dayOffset":null,"weekday":2,"metric":"temp"}}
+{"q":"К четвергу покажите прогноз в Магадане","tags":["city","weekday","inflection"],"expect":{"city":"Магадане","days":null,"dayOffset":null,"weekday":4,"metric":null}}
+{"q":"В пятницу, Санкт-Петербург, погода","tags":["city","weekday","reordered"],"expect":{"city":"Санкт-Петербург","days":null,"dayOffset":null,"weekday":5,"metric":null}}
+{"q":"Погода в субботу в Чите","tags":["city","weekday","inflection"],"expect":{"city":"Чите","days":null,"dayOffset":null,"weekday":6,"metric":null}}
+{"q":"Погода на понедельник в Ростове-на-Дону","tags":["city","weekday","inflection"],"expect":{"city":"Ростове-на-Дону","days":null,"dayOffset":null,"weekday":1,"metric":null}}
+{"q":"В среду дождь в Смоленске?","tags":["city","weekday","metric","reordered"],"expect":{"city":"Смоленске","days":null,"dayOffset":null,"weekday":3,"metric":"rain"}}
+{"q":"Прогноз на ближайшие семь дней","tags":["duration","written-number"],"expect":{"city":"","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Москва, прогноз на две недели","tags":["city","duration","written-number","reordered"],"expect":{"city":"Москва","days":14,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Погода на месяц","tags":["duration","colloquial"],"expect":{"city":"","days":30,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Недельный прогноз для Иркутска","tags":["city","duration","inflection"],"expect":{"city":"Иркутска","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"На недельку погода в Рязани","tags":["city","duration","colloquial","reordered"],"expect":{"city":"Рязани","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Двухнедельный прогноз в Вологде","tags":["city","duration","inflection"],"expect":{"city":"Вологде","days":14,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Прогноз на полмесяца в Пензе","tags":["city","duration","colloquial"],"expect":{"city":"Пензе","days":15,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"На 30 дней в Тулу прогноз","tags":["city","duration","reordered","inflection"],"expect":{"city":"Тулу","days":30,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Погода в Кирове на двадцать один день","tags":["city","duration","written-number"],"expect":{"city":"Кирове","days":21,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Четырнадцать дней вперёд прогноз для Новгорода","tags":["city","duration","written-number","reordered"],"expect":{"city":"Новгорода","days":14,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"На трое суток погода в Костроме","tags":["city","duration","colloquial","written-number"],"expect":{"city":"Костроме","days":3,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Прогноз погоды на пару недель","tags":["duration","colloquial","written-number"],"expect":{"city":"","days":14,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Прогноз на два ближайших дня в Курске","tags":["city","duration","written-number"],"expect":{"city":"Курске","days":2,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Дай погоду на три недели в Тюмени","tags":["city","duration","colloquial","written-number"],"expect":{"city":"Тюмени","days":21,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"На 46 дней прогноз погоды в Липецке","tags":["city","duration","reordered"],"expect":{"city":"Липецке","days":46,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Прогноз на ближайшую неделю в Калуге","tags":["city","duration","inflection"],"expect":{"city":"Калуге","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Астрахань погода на следующие десять дней","tags":["city","duration","written-number","reordered"],"expect":{"city":"Астрахань","days":10,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Погода на 24 дня у Пятигорска","tags":["city","duration","inflection"],"expect":{"city":"Пятигорска","days":24,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Атмосферное давление сегодня в Москве","tags":["city","relative-day","metric","inflection"],"expect":{"city":"Москве","days":null,"dayOffset":0,"weekday":null,"metric":"pressure"}}
+{"q":"Влажность воздуха завтра в Одессе","tags":["city","relative-day","metric","inflection"],"expect":{"city":"Одессе","days":null,"dayOffset":1,"weekday":null,"metric":"humidity"}}
+{"q":"Сколько градусов будет завтра в Кировске?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Кировске","days":null,"dayOffset":1,"weekday":null,"metric":"temp"}}
+{"q":"Осадки послезавтра в Орле","tags":["city","relative-day","metric","inflection"],"expect":{"city":"Орле","days":null,"dayOffset":2,"weekday":null,"metric":"rain"}}
+{"q":"Ветер на 7 дней в Архангельске","tags":["city","duration","metric","inflection"],"expect":{"city":"Архангельске","days":7,"dayOffset":null,"weekday":null,"metric":"wind"}}
+{"q":"Время восхода в Калининграде завтра","tags":["city","relative-day","metric","inflection"],"expect":{"city":"Калининграде","days":null,"dayOffset":1,"weekday":null,"metric":"sun"}}
+{"q":"Какая температура по ощущениям в Белгороде?","tags":["city","metric","colloquial"],"expect":{"city":"Белгороде","days":null,"dayOffset":null,"weekday":null,"metric":"feels"}}
+{"q":"Порывы ветра в Рыбинске сегодня","tags":["city","relative-day","metric","inflection"],"expect":{"city":"Рыбинске","days":null,"dayOffset":0,"weekday":null,"metric":"wind"}}
+{"q":"Направление ветра в Находке в среду","tags":["city","weekday","metric","reordered"],"expect":{"city":"Находке","days":null,"dayOffset":null,"weekday":3,"metric":"wind"}}
+{"q":"Снег в Петрозаводске завтра будет?","tags":["city","relative-day","metric","colloquial","reordered"],"expect":{"city":"Петрозаводске","days":null,"dayOffset":1,"weekday":null,"metric":"rain"}}
+{"q":"В Нижневартовске дожди на две недели","tags":["city","duration","metric","written-number"],"expect":{"city":"Нижневартовске","days":14,"dayOffset":null,"weekday":null,"metric":"rain"}}
+{"q":"Вероятность дождя в Вильнюсе в пятницу","tags":["city","weekday","metric","inflection"],"expect":{"city":"Вильнюсе","days":null,"dayOffset":null,"weekday":5,"metric":"rain"}}
+{"q":"Давление воздуха в Пскове послезавтра","tags":["city","relative-day","metric","inflection"],"expect":{"city":"Пскове","days":null,"dayOffset":2,"weekday":null,"metric":"pressure"}}
+{"q":"Сейчас какая влажность в Ставрополе?","tags":["city","relative-day","metric","colloquial","reordered"],"expect":{"city":"Ставрополе","days":null,"dayOffset":0,"weekday":null,"metric":"humidity"}}
+{"q":"Закат сегодня, Владивосток","tags":["city","relative-day","metric","reordered"],"expect":{"city":"Владивосток","days":null,"dayOffset":0,"weekday":null,"metric":"sun"}}
+{"q":"Дай атмосферное давление на неделю в Саратове","tags":["city","duration","metric","colloquial"],"expect":{"city":"Саратове","days":7,"dayOffset":null,"weekday":null,"metric":"pressure"}}
+{"q":"Температуру воздуха в Николаеве на 11 дней","tags":["city","duration","metric","inflection"],"expect":{"city":"Николаеве","days":11,"dayOffset":null,"weekday":null,"metric":"temp"}}
+{"q":"Будет ли ветрено завтра в Махачкале?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Махачкале","days":null,"dayOffset":1,"weekday":null,"metric":"wind"}}
+{"q":"Будет ли дождливо сегодня в Орске?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Орске","days":null,"dayOffset":0,"weekday":null,"metric":"rain"}}
+{"q":"Будет ли холодно завтра в Норильске?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Норильске","days":null,"dayOffset":1,"weekday":null,"metric":"temp"}}
+{"q":"Моросить будет сегодня в Ельце?","tags":["city","relative-day","metric","colloquial","reordered"],"expect":{"city":"Ельце","days":null,"dayOffset":0,"weekday":null,"metric":"rain"}}
+{"q":"Покажи влажность в Екатеринбурге, Свердловская область","tags":["city","metric","region","inflection"],"expect":{"city":"Екатеринбурге, Свердловская область","days":null,"dayOffset":null,"weekday":null,"metric":"humidity"}}
+{"q":"Прогноз по часам погоды в Самаре","tags":["city","inflection"],"expect":{"city":"Самаре","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true}}
+{"q":"Прогноз видимости в Москве","tags":["city","negative","unsupported"],"expect":{"city":"Москве","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true}}
+{"q":"Санкт-Петербург","tags":["city","literal"],"expect":{"city":"Санкт-Петербург","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"Погода в Великом Новгороде","tags":["city","inflection"],"expect":{"city":"Великом Новгороде","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true}}
+{"q":"Погода в Орле, Россия","tags":["city","country","inflection"],"expect":{"city":"Орле, Россия","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true}}
+{"q":"Что будет с погодой в Париже, Техас, США завтра?","tags":["city","relative-day","region","country","inflection"],"expect":{"city":"Париже, Техас, США","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Онтарио, Лондон: погода на неделю","tags":["city","duration","region","reordered"],"expect":{"city":"Онтарио, Лондон","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Погода Канзас-Сити, Миссури, США","tags":["city","region","country"],"expect":{"city":"Канзас-Сити, Миссури, США","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true}}
+{"q":"Давление послезавтра в Бремене, Германия","tags":["city","relative-day","metric","country","inflection"],"expect":{"city":"Бремене, Германия","days":null,"dayOffset":2,"weekday":null,"metric":"pressure"}}
+{"q":"Рейкьявик, Исландия — температура на месяц","tags":["city","duration","metric","country"],"expect":{"city":"Рейкьявик, Исландия","days":30,"dayOffset":null,"weekday":null,"metric":"temp"}}
+{"q":"В Лас-Вегасе, Невада, завтра будет дождь?","tags":["city","relative-day","metric","region","inflection"],"expect":{"city":"Лас-Вегасе, Невада","days":null,"dayOffset":1,"weekday":null,"metric":"rain"}}
+{"q":"Погода в Сантьяго-де-Компостела","tags":["city","literal"],"expect":{"city":"Сантьяго-де-Компостела","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true}}
+{"q":"Погода в Нью-Йорке, США на 21 день","tags":["city","duration","country","inflection"],"expect":{"city":"Нью-Йорке, США","days":21,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Советск, Калининградская область","tags":["city","region"],"expect":{"city":"Советск, Калининградская область","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"Pogoda v Moskve zavtra","tags":["city","relative-day","transliteration"],"expect":{"city":"Moskve","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Prognoz na dve nedeli v Saratove","tags":["city","duration","transliteration","written-number"],"expect":{"city":"Saratove","days":14,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Veter segodnya v Omske","tags":["city","relative-day","metric","transliteration"],"expect":{"city":"Omske","days":null,"dayOffset":0,"weekday":null,"metric":"wind"}}
+{"q":"Dojd segodnya v Tomske","tags":["city","relative-day","metric","transliteration"],"expect":{"city":"Tomske","days":null,"dayOffset":0,"weekday":null,"metric":"rain"}}
+{"q":"Погода в London завтра","tags":["city","relative-day","mixed"],"expect":{"city":"London","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Madrid, прогноз на next week","tags":["city","duration","mixed","reordered"],"expect":{"city":"Madrid","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Завтра humidity в Риге","tags":["city","relative-day","metric","mixed","reordered"],"expect":{"city":"Риге","days":null,"dayOffset":1,"weekday":null,"metric":"humidity"}}
+{"q":"Погода Friday в Тампере","tags":["city","weekday","mixed"],"expect":{"city":"Тампере","days":null,"dayOffset":null,"weekday":5,"metric":null}}
+{"q":"Вероятность rain завтра в Турку","tags":["city","relative-day","metric","mixed"],"expect":{"city":"Турку","days":null,"dayOffset":1,"weekday":null,"metric":"rain"}}
+{"q":"Kazan pressure сегодня","tags":["city","relative-day","metric","mixed","reordered"],"expect":{"city":"Kazan","days":null,"dayOffset":0,"weekday":null,"metric":"pressure"}}
+{"q":"Севилья — weather for a month","tags":["city","duration","mixed"],"expect":{"city":"Севилья","days":30,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Wind через два дня в Таллине","tags":["city","relative-day","metric","mixed","written-number"],"expect":{"city":"Таллине","days":null,"dayOffset":2,"weekday":null,"metric":"wind"}}
+{"q":"Погода в Барселоне tomorow","tags":["city","relative-day","mixed","typo"],"expect":{"city":"Барселоне","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Прогнз в Брянске завтра","tags":["city","relative-day","typo"],"expect":{"city":"Брянске","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Ветре в Анапе сегодня","tags":["city","relative-day","metric","typo"],"expect":{"city":"Анапе","days":null,"dayOffset":0,"weekday":null,"metric":"wind"}}
+{"q":"Погода на сем дней в Казани","tags":["city","duration","typo","written-number"],"expect":{"city":"Казани","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Влажнсть в Уфе завтра","tags":["city","relative-day","metric","typo"],"expect":{"city":"Уфе","days":null,"dayOffset":1,"weekday":null,"metric":"humidity"}}
+{"q":"Послезавтра в Амстредаме погода","tags":["city","relative-day","typo","reordered"],"expect":{"city":"Амстредаме","days":null,"dayOffset":2,"weekday":null,"metric":null}}
+{"q":"Пагода в Томске на месяц","tags":["city","duration","typo"],"expect":{"city":"Томске","days":30,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Темпераутра в Нальчике через два дня","tags":["city","relative-day","metric","typo","written-number"],"expect":{"city":"Нальчике","days":null,"dayOffset":2,"weekday":null,"metric":"temp"}}
+{"q":"цена билета в Крым","tags":["negative","off-topic"],"expect":{"days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"рецепт ухи с картошкой","tags":["negative","off-topic"],"expect":{"days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"индекс 603000","tags":["negative","literal"],"expect":{"days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"Как оформить загранпаспорт","tags":["negative","off-topic"],"expect":{"days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"2028 статистика населения","tags":["negative","off-topic"],"expect":{"days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"Адрес музея в Угличе","tags":["negative","off-topic"],"expect":{"days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"Прогноз на 60 дней в Тобольске","tags":["city","negative","unsupported"],"expect":{"city":"Тобольске","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true,"blocked":["days"]}}
+{"q":"Погода на ноль дней в Таганроге","tags":["city","negative","unsupported"],"expect":{"city":"Таганроге","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true,"blocked":["days"]}}
+{"q":"В Казани на 7 или 14 дней погода","tags":["city","conflict","negative"],"expect":{"city":"Казани","days":null,"dayOffset":null,"weekday":null,"metric":null,"conflicts":["days"]}}
+{"q":"Погода завтра или послезавтра в Москве","tags":["city","conflict","negative"],"expect":{"city":"Москве","days":null,"dayOffset":null,"weekday":null,"metric":null,"conflicts":["dayOffset"]}}
+{"q":"Погода в Туле в среду или в пятницу","tags":["city","conflict","negative"],"expect":{"city":"Туле","days":null,"dayOffset":null,"weekday":null,"metric":null,"conflicts":["weekday"]}}
+{"q":"Давление или влажность в Краснодаре завтра","tags":["city","relative-day","conflict","negative"],"expect":{"city":"Краснодаре","days":null,"dayOffset":1,"weekday":null,"metric":null,"conflicts":["metric"]}}
+{"q":"Тула прогноз на семь дней, на неделю","tags":["city","duration","equivalent","written-number"],"expect":{"city":"Тула","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Погода завтра в Кургане, tomorrow","tags":["city","relative-day","equivalent","mixed"],"expect":{"city":"Кургане","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Погода в Саранске на прошлую неделю","tags":["city","negative","past"],"expect":{"city":"Саранске","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true,"blocked":["days"]}}
+{"q":"Какая погода в Москве, только не завтра","tags":["city","negative","negation"],"expect":{"city":"Москве","days":null,"dayOffset":null,"weekday":null,"metric":null,"blocked":["dayOffset"]}}
+{"q":"Погода не завтра, а послезавтра в Казани","tags":["city","relative-day","negation","correction"],"expect":{"city":"Казани","days":null,"dayOffset":2,"weekday":null,"metric":null}}
+{"q":"Погода в Омске не на 7 дней, а на 14 дней","tags":["city","duration","negation","correction"],"expect":{"city":"Омске","days":14,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Мыс Вэкналор","tags":["city","negative","fake"],"expect":{"city":"Мыс Вэкналор","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"Погода в Мурманске на 7–14 дней","tags":["city","conflict","negative","range"],"expect":{"city":"Мурманске","days":null,"dayOffset":null,"weekday":null,"metric":null,"conflicts":["days"]}}
+{"q":"Погода завтра или в пятницу в Туле","tags":["city","conflict","negative"],"expect":{"city":"Туле","days":null,"dayOffset":null,"weekday":null,"metric":null,"conflicts":["dayOffset","weekday"]}}
+{"q":"Погода на завтра, а прогноз на неделю в Казани","tags":["city","duration","relative-day","multiple-filters"],"expect":{"city":"Казани","days":7,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Погода через месяц в Ангарске","tags":["city","negative","unsupported"],"expect":{"city":"Ангарске","days":null,"dayOffset":null,"weekday":null,"metric":null,"blocked":["dayOffset"]}}
+{"q":"Прогноз погоды в Хорватии на неделю","tags":["city","duration","country","inflection"],"expect":{"city":"Хорватии","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Температура завтра в Приморском крае","tags":["city","relative-day","metric","region","inflection"],"expect":{"city":"Приморском крае","days":null,"dayOffset":1,"weekday":null,"metric":"temp"}}
