@@ -1,0 +1,123 @@
+{"q":"Weer in Amsterdam","tags":["city"],"expect":{"city":"Amsterdam"}}
+{"q":"Weerbericht voor Den Haag, Nederland","tags":["city"],"expect":{"city":"Den Haag Nederland"}}
+{"q":"Hoe wordt het weer in Den Bosch, Noord-Brabant?","tags":["city"],"expect":{"city":"Den Bosch Noord-Brabant"}}
+{"q":"Zutphen, Gelderland, per uur","tags":["city"],"expect":{"city":"Zutphen Gelderland"}}
+{"q":"Weersverwachting in Groningen, Nederland","tags":["city"],"expect":{"city":"Groningen Nederland"}}
+{"q":"Bergen, Noord-Holland, weer","tags":["city"],"expect":{"city":"Bergen Noord-Holland"}}
+{"q":"Weer in Hengelo, Gelderland","tags":["city"],"expect":{"city":"Hengelo Gelderland"}}
+{"q":"Hengelo, Overijssel, weerbericht","tags":["city"],"expect":{"city":"Hengelo Overijssel"}}
+{"q":"Suriname, Paramaribo, weersvoorspelling","tags":["city"],"expect":{"city":"Suriname Paramaribo"}}
+{"q":"Wat wordt het weer in Rotterdam, Zuid-Holland?","tags":["city"],"expect":{"city":"Rotterdam Zuid-Holland"}}
+{"q":"Weer voor Hoek van Holland","tags":["city"],"expect":{"city":"Hoek van Holland"}}
+{"q":"Weer in Capelle aan den IJssel","tags":["city"],"expect":{"city":"Capelle aan den IJssel"}}
+{"q":"Katwijk aan Zee, weer per uur","tags":["city"],"expect":{"city":"Katwijk aan Zee"}}
+{"q":"Weer voor Turnhout, Antwerpen","tags":["city"],"expect":{"city":"Turnhout Antwerpen"}}
+{"q":"Roeselare, West-Vlaanderen, weerbericht","tags":["city"],"expect":{"city":"Roeselare West-Vlaanderen"}}
+{"q":"Weer in Santiago de Compostela","tags":["city"],"expect":{"city":"Santiago de Compostela"}}
+{"q":"Weersvoorspelling voor Londen, Verenigd Koninkrijk","tags":["city"],"expect":{"city":"Londen Verenigd Koninkrijk"}}
+{"q":"Nijmegen, Gelderland","tags":["city"],"expect":{"city":"Nijmegen Gelderland"}}
+{"q":"Maastricht","tags":["city"],"expect":{"city":"Maastricht"}}
+{"q":"Het weer in La Paz, Bolivia","tags":["city"],"expect":{"city":"La Paz Bolivia"}}
+{"q":"Hoe is het weer nu?","tags":["day","colloquial"],"expect":{"city":"","dayOffset":0}}
+{"q":"Morgen weer in Utrecht","tags":["day"],"expect":{"city":"Utrecht","dayOffset":1}}
+{"q":"Weer vanavond in Leeuwarden","tags":["day"],"expect":{"city":"Leeuwarden","dayOffset":0}}
+{"q":"Overmorgen, weer in Emmen","tags":["day","order"],"expect":{"city":"Emmen","dayOffset":2}}
+{"q":"Wat is het weer vandaag in Delft?","tags":["day"],"expect":{"city":"Delft","dayOffset":0}}
+{"q":"Weer in Gent morgen","tags":["day"],"expect":{"city":"Gent","dayOffset":1}}
+{"q":"Weer in Brugge op maandag","tags":["weekday"],"expect":{"city":"Brugge","weekday":1}}
+{"q":"Dinsdag weersverwachting voor Leuven","tags":["weekday"],"expect":{"city":"Leuven","weekday":2}}
+{"q":"Weer Eindhoven op woensdag","tags":["weekday"],"expect":{"city":"Eindhoven","weekday":3}}
+{"q":"Weer donderdag voor Alkmaar","tags":["weekday"],"expect":{"city":"Alkmaar","weekday":4}}
+{"q":"Komende vrijdag weer in Gouda","tags":["weekday"],"expect":{"city":"Gouda","weekday":5}}
+{"q":"Weersvoorspelling voor Drachten op zaterdag","tags":["weekday"],"expect":{"city":"Drachten","weekday":6}}
+{"q":"Het weer op zondag","tags":["weekday"],"expect":{"city":"","weekday":0}}
+{"q":"Weer over drie dagen in Lelystad","tags":["day","number"],"expect":{"city":"Lelystad","dayOffset":3}}
+{"q":"Over 4 dagen weer in Haarlem","tags":["day","number"],"expect":{"city":"Haarlem","dayOffset":4}}
+{"q":"Hoe wordt het weer in Almere over een week?","tags":["day","number"],"expect":{"city":"Almere","dayOffset":7}}
+{"q":"Weer in Amersfoort over tien dagen","tags":["day","number"],"expect":{"city":"Amersfoort","dayOffset":10}}
+{"q":"Weersverwachting over dertien dagen voor Dordrecht","tags":["day","number"],"expect":{"city":"Dordrecht","dayOffset":13}}
+{"q":"Hoe is het weer op dit moment in Woerden?","tags":["day","current"],"expect":{"city":"Woerden","dayOffset":0}}
+{"q":"Weer nu in Oostende","tags":["day","current"],"expect":{"city":"Oostende","dayOffset":0}}
+{"q":"Het weer voor Antwerpen voor één dag","tags":["period","number"],"expect":{"city":"Antwerpen","days":1}}
+{"q":"Geef mij het weer voor drie dagen","tags":["period","number"],"expect":{"city":"","days":3}}
+{"q":"5 dagen weer voor Assen","tags":["period","number"],"expect":{"city":"Assen","days":5}}
+{"q":"Acht dagen weersverwachting in Enschede","tags":["period","number"],"expect":{"city":"Enschede","days":8}}
+{"q":"Zestien dagen weer in Doetinchem","tags":["period","number"],"expect":{"city":"Doetinchem","days":16}}
+{"q":"Weer voor eenentwintig dagen in Winterswijk","tags":["period","number"],"expect":{"city":"Winterswijk","days":21}}
+{"q":"Zesentwintig dagen weer voor Deventer","tags":["period","number"],"expect":{"city":"Deventer","days":26}}
+{"q":"Weerbericht voor negenendertig dagen in Apeldoorn","tags":["period","number"],"expect":{"city":"Apeldoorn","days":39}}
+{"q":"Weer voor 46 dagen in Mechelen","tags":["period","number"],"expect":{"city":"Mechelen","days":46}}
+{"q":"12-daagse weersverwachting voor Knokke-Heist","tags":["period","number"],"expect":{"city":"Knokke-Heist","days":12}}
+{"q":"Weer in Hasselt volgende week","tags":["period"],"expect":{"city":"Hasselt","days":7}}
+{"q":"Weer in Leiden voor een weekje","tags":["period"],"expect":{"city":"Leiden","days":7}}
+{"q":"Weer in Vlaardingen voor twee weken","tags":["period"],"expect":{"city":"Vlaardingen","days":14}}
+{"q":"Weersvoorspelling voor een halve maand in Vlissingen","tags":["period"],"expect":{"city":"Vlissingen","days":15}}
+{"q":"Weer voor een maand in Middelburg","tags":["period"],"expect":{"city":"Middelburg","days":30}}
+{"q":"Maandelijkse weersverwachting voor Rijssel","tags":["period"],"expect":{"city":"Rijssel","days":30}}
+{"q":"Weer voor de komende vier weken in Breda","tags":["period"],"expect":{"city":"Breda","days":28}}
+{"q":"Weer in Tilburg voor vijf weken","tags":["period"],"expect":{"city":"Tilburg","days":35}}
+{"q":"Weersverwachting voor zes weken","tags":["period"],"expect":{"city":"","days":42}}
+{"q":"Voor veertien dagen, Roosendaal weer","tags":["period","order"],"expect":{"city":"Roosendaal","days":14}}
+{"q":"Windsnelheid op Texel","tags":["metric"],"expect":{"city":"Texel","metric":"wind"}}
+{"q":"Windstoten in Terschelling morgen","tags":["metric"],"expect":{"city":"Terschelling","metric":"wind","dayOffset":1}}
+{"q":"Windkracht in IJmuiden vandaag","tags":["metric"],"expect":{"city":"IJmuiden","metric":"wind","dayOffset":0}}
+{"q":"Gaat het morgen regenen in Uden?","tags":["metric"],"expect":{"city":"Uden","metric":"rain","dayOffset":1}}
+{"q":"Regenkans vandaag in Venlo","tags":["metric"],"expect":{"city":"Venlo","metric":"rain","dayOffset":0}}
+{"q":"Neerslag voor Roermond","tags":["metric"],"expect":{"city":"Roermond","metric":"rain"}}
+{"q":"Sneeuw in Vaals op zondag","tags":["metric"],"expect":{"city":"Vaals","metric":"rain","weekday":0}}
+{"q":"Luchtdruk in Heerlen","tags":["metric"],"expect":{"city":"Heerlen","metric":"pressure"}}
+{"q":"Barometerstand nu in Kerkrade","tags":["metric"],"expect":{"city":"Kerkrade","metric":"pressure","dayOffset":0}}
+{"q":"Luchtvochtigheid in Valkenburg","tags":["metric"],"expect":{"city":"Valkenburg","metric":"humidity"}}
+{"q":"Vochtigheid in Sittard overmorgen","tags":["metric"],"expect":{"city":"Sittard","metric":"humidity","dayOffset":2}}
+{"q":"Temperatuur in Bussum","tags":["metric"],"expect":{"city":"Bussum","metric":"temp"}}
+{"q":"Hoe warm wordt het morgen in Hilversum?","tags":["metric"],"expect":{"city":"Hilversum","metric":"temp","dayOffset":1}}
+{"q":"Hoe koud wordt het overmorgen in Naarden?","tags":["metric"],"expect":{"city":"Naarden","metric":"temp","dayOffset":2}}
+{"q":"Gevoelstemperatuur in Weesp","tags":["metric"],"expect":{"city":"Weesp","metric":"feels"}}
+{"q":"Gevoelstemperatuur nu in Diemen","tags":["metric"],"expect":{"city":"Diemen","metric":"feels","dayOffset":0}}
+{"q":"Wanneer is zonsopgang in Purmerend?","tags":["metric"],"expect":{"city":"Purmerend","metric":"sun"}}
+{"q":"Zonsondergang op vrijdag in Zaandam","tags":["metric"],"expect":{"city":"Zaandam","metric":"sun","weekday":5}}
+{"q":"Neerslag voor zeven dagen in Zaandijk","tags":["metric","period"],"expect":{"city":"Zaandijk","metric":"rain","days":7}}
+{"q":"Temperatuur voor twee weken in Edam","tags":["metric","period"],"expect":{"city":"Edam","metric":"temp","days":14}}
+{"q":"Weerr in Amsterdm morgen","tags":["typo"],"expect":{"city":"Amsterdm","dayOffset":1}}
+{"q":"Luchtdrk in Kampen","tags":["typo"],"expect":{"city":"Kampen","metric":"pressure"}}
+{"q":"Luchtvochtgheid in Zwolle","tags":["typo"],"expect":{"city":"Zwolle","metric":"humidity"}}
+{"q":"Weer voor zevn dagen in Ommen","tags":["typo"],"expect":{"city":"Ommen","days":7}}
+{"q":"Weer in Coevorden overmorgn","tags":["typo"],"expect":{"city":"Coevorden","dayOffset":2}}
+{"q":"Weer zavtra in Moskve","tags":["transliteration"],"expect":{"city":"Moskve","dayOffset":1}}
+{"q":"Pohoda v Kyievi vandaag","tags":["transliteration"],"expect":{"city":"Kyievi","dayOffset":0}}
+{"q":"Windsnelheid tomorrow in Brussel","tags":["mixed"],"expect":{"city":"Brussel","metric":"wind","dayOffset":1}}
+{"q":"Regenkans heute in Lier","tags":["mixed"],"expect":{"city":"Lier","metric":"rain","dayOffset":0}}
+{"q":"Weer in Kortrijk for two weeks","tags":["mixed"],"expect":{"city":"Kortrijk","days":14}}
+{"q":"Météo morgen in Oudenaarde","tags":["mixed"],"expect":{"city":"Oudenaarde","dayOffset":1}}
+{"q":"Humidity op woensdag in Diksmuide","tags":["mixed"],"expect":{"city":"Diksmuide","metric":"humidity","weekday":3}}
+{"q":"Ieper, West-Vlaanderen: vandaag luchtdruk","tags":["order"],"expect":{"city":"Ieper West-Vlaanderen","dayOffset":0,"metric":"pressure"}}
+{"q":"Temperatuur, Waregem, 30 dagen","tags":["order"],"expect":{"city":"Waregem","metric":"temp","days":30}}
+{"q":"Treintickets voor Nijmegen","tags":["negative"],"expect":{"city":"Treintickets voor Nijmegen","days":null,"dayOffset":null,"metric":null,"recognized":false}}
+{"q":"Recept voor wafels","tags":["negative"],"expect":{"city":"Recept voor wafels","days":null,"dayOffset":null,"metric":null,"recognized":false}}
+{"q":"Qxyzzvl","tags":["negative"],"expect":{"city":"Qxyzzvl","days":null,"dayOffset":null,"metric":null,"recognized":false}}
+{"q":"???","tags":["negative"],"expect":{"city":"???","days":null,"dayOffset":null,"metric":null,"recognized":false}}
+{"q":"Fietsband vervangen","tags":["negative"],"expect":{"city":"Fietsband vervangen","days":null,"dayOffset":null,"metric":null,"recognized":false}}
+{"q":"Weer voor 99 dagen in Aalst","tags":["negative"],"expect":{"days":null,"dayOffset":null}}
+{"q":"Weer voor 0 dagen in Haarlem","tags":["negative"],"expect":{"days":null,"dayOffset":null}}
+{"q":"Weer voor 1,5 dagen in Aalsmeer","tags":["negative"],"expect":{"days":null,"dayOffset":null}}
+{"q":"Weer in Enkhuizen vorige week","tags":["negative"],"expect":{"days":null,"dayOffset":null}}
+{"q":"Weer gisteren in Hoorn","tags":["negative"],"expect":{"dayOffset":null}}
+{"q":"Weer voor Groningen voor zeven dagen of twee weken","tags":["conflict","negative"],"expect":{"city":"Groningen","days":null,"conflicts":["days"]}}
+{"q":"Weer in Lisse vandaag of morgen","tags":["conflict","negative"],"expect":{"city":"Lisse","dayOffset":null,"conflicts":["dayOffset"]}}
+{"q":"Weer in Oegstgeest op dinsdag of woensdag","tags":["conflict","negative"],"expect":{"city":"Oegstgeest","weekday":null,"conflicts":["weekday"]}}
+{"q":"Wind of regen op Vlieland","tags":["conflict","negative"],"expect":{"city":"Vlieland","metric":null,"conflicts":["metric"]}}
+{"q":"Weer in Volendam, niet morgen","tags":["negative","negation"],"expect":{"city":"Volendam","dayOffset":null}}
+{"q":"Weer in Monnickendam volgende week, zeven dagen","tags":["deduplication"],"expect":{"city":"Monnickendam","days":7}}
+{"q":"Weer in Bergen","tags":["city","ambiguous"],"expect":{"city":"Bergen"}}
+{"q":"Bergen, Limburg, Nederland weer","tags":["city","ambiguous"],"expect":{"city":"Bergen Limburg Nederland"}}
+{"q":"Moet ik morgen een paraplu meenemen in Hoorn?","tags":["colloquial","metric"],"expect":{"city":"Hoorn","metric":"rain","dayOffset":1}}
+{"q":"Motregen vandaag in Hengelo?","tags":["colloquial","metric"],"expect":{"city":"Hengelo","metric":"rain","dayOffset":0}}
+{"q":"Morgen klam in Arnhem?","tags":["colloquial","metric"],"expect":{"city":"Arnhem","metric":"humidity","dayOffset":1}}
+{"q":"Winderig overmorgen in Berg en Dal?","tags":["colloquial","metric"],"expect":{"city":"Berg en Dal","metric":"wind","dayOffset":2}}
+{"q":"Vandaag fris in Sneek?","tags":["colloquial","metric"],"expect":{"city":"Sneek","metric":"temp","dayOffset":0}}
+{"q":"Regenbuien zavtra in Odessa","tags":["mixed","transliteration","metric"],"expect":{"city":"Odessa","metric":"rain","dayOffset":1}}
+{"q":"Den Helder weer voor zeven dagen, morgen windvlagen","tags":["metric","period","order"],"expect":{"city":"Den Helder","days":7,"dayOffset":1,"metric":"wind"}}
+{"q":"Weer in Amsterdam voor zeven of veertien dagen","tags":["conflict","negative"],"expect":{"city":"Amsterdam","days":null,"conflicts":["days"]}}
+{"q":"Weer in Amsterdam voor 7 tot 14 dagen","tags":["conflict","negative","range"],"expect":{"city":"Amsterdam","days":null,"conflicts":["days"]}}
+{"q":"Weer voor 7–14 dagen in Rotterdam","tags":["conflict","negative","range"],"expect":{"city":"Rotterdam","days":null,"conflicts":["days"]}}
+{"q":"Geen regen, wind morgen in Den Helder","tags":["negative","negation"],"expect":{"city":"Den Helder","dayOffset":1,"metric":"wind"}}

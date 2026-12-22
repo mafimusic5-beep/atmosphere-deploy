@@ -1,3 +1,5 @@
+import { extraGrammar, extraMetrics, extraWeather, fillerPhrases } from './search-phrases.mjs';
+
 // Local vocabulary and grammar for the controls available on the forecast page.
 // A query's language is independent of the language used to display the result.
 const dayNames = [
@@ -14,9 +16,9 @@ const weekdays = [
   'пятница|пятницу|пятницы|пятнице|пʼятниця|пʼятницю|пʼятниці|friday|freitag|vrijdag|viernes|vendredi|sexta-feira|sexta',
   'суббота|субботу|субботы|субботе|субота|суботу|суботи|суботі|saturday|samstag|sonnabend|zaterdag|sábado|samedi',
 ];
-const currentTime = 'сейчас|прямо сейчас|на данный момент|зараз|просто зараз|наразі|now|right now|currently|at the moment|jetzt|gerade jetzt|zurzeit|momentan|nu|op dit moment|ahora|ahora mismo|actualmente|maintenant|en ce moment|actuellement|agora|agora mesmo|atualmente';
+const currentTime = 'сейчас|прямо сейчас|на данный момент|в данный момент|зараз|просто зараз|наразі|now|right now|currently|current|at the moment|jetzt|gerade|gerade jetzt|zurzeit|momentan|im moment|aktuell|aktuelles|aktueller|aktuelle|aktuellen|nu|op dit moment|ahora|ahora mismo|actualmente|maintenant|en ce moment|du moment|actuellement|agora|agora mesmo|atualmente';
 const units = {
-  day: 'день|дня|дней|дні|днів|добу|доби|діб|day|days|tag|tage|tagen|dag|dagen|día|días|jour|jours|dia|dias',
+  day: 'день|дня|дней|дневный|дневная|дневное|сутки|суток|сутками|дні|днів|денний|денна|добу|доби|діб|day|days|tag|tage|tagen|tägig|tägige|tägigen|dag|dagen|daags|daagse|día|días|jour|jours|dia|dias',
   week: 'неделя|неделю|недели|недель|тиждень|тижні|тижнів|week|weeks|woche|wochen|weken|semana|semanas|semaine|semaines',
   month: 'месяц|месяца|месяцев|місяць|місяці|місяців|month|months|monat|monate|monaten|maand|maanden|mes|meses|mois|mês',
 };
@@ -47,11 +49,21 @@ const grammar = `
   de het een in voor van te op over en of rond deze dit aankomende aankomend komend komende volgend volgende zal hoe wat wordt gaat het geef toon mij zien ochtend avond
   el la los las un una unos unas de del a al en para por durante sobre y o esta este estos estas siguiente siguientes próximas próximos próxima próximo viene que qué cuál cómo hará estará será va hacer hacerme dime muestra habrá
   l le la les un une des du de à au aux en pour pendant sur et ou ce cet cette ces prochains prochaines prochain prochaine venir quel quelle quels quelles qu est fait fera il va t montre montrez dire me matin soir nuit
-  se o os a as um uma uns umas do da dos das em para por durante sobre este esta estes estas próximos próximas próximo próxima seguintes seguinte vêm vem que qual quando como será estará estar faz vai ficar diga mostre manhã tarde noite`;
-const previous = 'прошлый прошлую прошлые предыдущую предыдущие минувшую попередній попередню минулий минулу last previous past vergangenen letzte letzten vergangene afgelopen vorige pasado pasada última últimos últimas dernière dernier dernières derniers précédent précédente passada passados passadas anterior';
+  se o os a as um uma uns umas do da dos das em para por durante sobre este esta estes estas próximos próximas próximo próxima seguintes seguinte vêm vem que qual quando como será estará estar faz vai ficar diga mostre manhã tarde noite
+  дай дайте давай дізнайся чекай що цілий цілого вероятность ймовірність chance probability doing time will have might how's whats it’s ne donner avons mon ma mijn jouw du ton ta mein meine me sont metterà ao fazer levando usar primer
+  wanneer hay hora heure cai fica é je moi voudrais avoir voilà prévoit suivants suivantes qui viennent c'est quoi risiko quel temps ta peut-être entre nesta neste between zwischen tussen між между vs
+  ${extraGrammar}`;
+const previous = 'прошлый прошлую прошлые предыдущую предыдущие минувшую попередній попередню минулий минулу last previous past vergangenen letzte letzten vergangene afgelopen vorige pasado pasada última últimos últimas dernière dernier dernières derniers précédent précédente passé passée passada passados passadas anterior';
 const periodModifier = 'ближайшие ближайших следующую следующие следующих найближчі найближчих наступні наступних next upcoming coming following nächste nächsten naechste naechsten komende volgende próxima próximas próximo próximos proximas proxima proximos proximo prochains prochaines prochain prochaine seguintes seguinte';
 const multipliers = {day:1, week:7, month:30};
 const maxDays = 46;
+const negatives = 'not no without nicht kein keine keinen ohne niet geen zonder не без ні ані sin ne pas sans ni não sem';
+const alternatives = 'or oder of или либо чи або o ou versus vs';
+const coordination = 'and und en и та й і y et e';
+const sequenceCorrection = 'but sondern aber maar но зато а але проте sino pero mais mas';
+const uncertainAmount = 'несколько|пару тройку|нескольких|декілька|кілька|a few|several|some|ein paar|einige|mehrere|een paar|enkele|verschillende|unos cuantos|varios|algunos|quelques|plusieurs|certains|alguns|vários|uns quantos';
+const unsupportedDate = 'вчера|позавчера|выходные|выходных|минулий вікенд|учора|вчора|позавчора|вихідних|вихідні|вікенд|yesterday|last night|weekend|week end|gestern|vorgestern|wochenende|gisteren|eergisteren|weekend|ayer|anteayer|fin de semana|hier|avant hier|week end|ontem|anteontem|fim de semana|final de semana';
+const unsupportedMetric = 'видимость|видимости|качество воздуха|уф индекс|ультрафиолет|пыльца|видимість|видимості|якість повітря|уф індекс|пилок|visibility|air quality|uv index|pollen|sichtweite|luftqualität|uv index|pollenflug|zichtbaarheid|luchtkwaliteit|pollen|visibilidad|calidad del aire|índice uv|polen|visibilité|qualité de l’air|indice uv|pollen|visibilidade|qualidade do ar|índice uv|pólen';
 
 const tokensOf = value => value.replace(/[ʼ’]/g,"'").matchAll(/[\p{L}][\p{L}\p{M}]*|\p{N}+/gu);
 const fold = value => value.normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replace(/ß/g,'ss');
@@ -92,14 +104,25 @@ const weekdayIndex=phraseMap(weekdays.map((names,i)=>[i,names]));
 const currentIndex=phraseMap([[0,currentTime]]);
 const unitIndex=phraseMap(Object.entries(units));
 const presetIndex=phraseMap(Object.entries(presets).map(([days,phrases])=>[Number(days),phrases]));
-const metricIndex=phraseMap(Object.entries(metrics));
-const weatherIndex=phraseMap([[true,weather]]);
+const metricIndex=phraseMap(Object.entries(metrics).map(([field, phrases])=>[field,phrases+'\n'+extraMetrics[field]]));
+const weatherIndex=phraseMap([[true,weather+'\n'+extraWeather]]);
+const fillerIndex=phraseMap([[true,fillerPhrases]]);
 const grammarTerms=phraseMap([[true,grammar]],/\s+/);
 const pastTerms=phraseMap([[true,previous]],' ');
+const negativeTerms=phraseMap([[true,negatives]],' ');
+const alternativeTerms=phraseMap([[true,alternatives]],' ');
+const amountConnectors=phraseMap([[true,alternatives+' '+coordination+' '+sequenceCorrection+' to through bis tot a à até hasta jusqu’à до']], ' ');
+const correctionTerms=phraseMap([[true,sequenceCorrection]],' ');
+const uncertainAmounts=phraseMap([[null,uncertainAmount]]);
+const unsupportedDates=phraseMap([[null,unsupportedDate]]);
+const unsupportedMetrics=phraseMap([[null,unsupportedMetric]]);
 const modifiers=phraseMap([[true,periodModifier]],' ');
 const cityIntroducers=phraseMap([[true,'в во у in at im à au aux en em']], ' ');
 const dateIntroducers=phraseMap([[true,'в во у на эту цей цю this next on am nächsten op komende volgende el próximo próxima le prochain prochaine no na próxima próximo']], ' ');
 const dateDistance=phraseMap([[true,'через|спустя|in|after|nach|dans|over|en|em|dentro de|daqui a']]);
+const distanceAfter=phraseMap([[true,'from now|ab jetzt|von jetzt an|vanaf nu|a partir de agora|a partir de ahora']]);
+const rangeStarts=phraseMap([[true,'starting|beginning|starting on|beginning on|начиная с|починаючи з|ab|vanaf|a partir de|a contar de|à partir de']]);
+const dateBounds=phraseMap([[true,'before|until|after|vor|bis|nach|tot|до|после|після|antes de|hasta|después de|avant|jusqu à|après|até|depois de']]);
 const cityArticles = new Set(['the','den','el','la','los','las','le','les','l']);
 const localCityArticles = new Set(['a','al','de','o','os','as']);
 
@@ -126,15 +149,20 @@ for(const [lower,decades,compound] of writtenNumbers){
   const small=lower.split(' ');
   addPhrases(numberIndex,small.map((word,i)=>[i+1,word]),'|');
   addPhrases(numberIndex,decades.split(' ').map((word,i)=>[(i+2)*10,word]),'|');
-  addPhrases(numberIndex,decades.split(' ').flatMap((tens,i)=>small.slice(0,i===2?6:9)
+  addPhrases(numberIndex,decades.split(' ').flatMap((tens,i)=>small.slice(0,9)
     .map((ones,j)=>[(i+2)*10+j+1,compound(tens,ones,j+1)])),'|');
 }
 addPhrases(numberIndex,[
-  [1,'одна|одну|одной|одно|одного|a|an|eine|einen|ein|una|une|uma'],
-  [2,'две|двух|дві|двох|zwo|duas|a couple of|couple of'],
-  [3,'трёх|трьох'],[4,'четырёх|чотирьох'],[5,'пяти|п’яти'],[6,'шести|шістьох'],
-  [7,'семи|сімох'],[8,'восьми|вісьмох'],[9,'девяти|дев’яти'],
+  [0,'ноль|нуль|zero|null|nul|cero|zéro'],
+  [1,'одна|одну|одной|одно|одного|a|an|eine|einen|einer|einem|ein|una|une|uma'],
+  [2,'две|двух|двое|пару|дві|двох|двоє|zwo|duas|a couple of|couple of'],
+  [3,'трёх|трое|троє|трьох'],[4,'четырёх|четверо|чотирьох|четверо'],[5,'пяти|п’яти'],[6,'шести|шістьох'],
+  [7,'семи|сем|сімох|zevn'],[8,'восьми|вісьмох'],[9,'девяти|дев’яти'],
   [14,'catorze'],[16,'dezasseis'],[17,'dezassete'],[19,'dezanove'],[21,'veintiún|veintiuna'],
+  [50,'пятьдесят|п’ятдесят|fifty|fünfzig|vijftig|cincuenta|cinquante|cinquenta'],
+  [60,'шестьдесят|шістдесят|sixty|sechzig|zestig|sesenta|soixante|sessenta'],
+  [90,'девяносто|дев’яносто|ninety|neunzig|negentig|noventa|quatre vingt dix'],
+  [100,'сто|hundred|one hundred|hundert|honderd|cien|cent|cem'],
 ], '|');
 
 // Deletion keys bound a typo lookup to one edit without scanning the vocabulary.
@@ -145,7 +173,7 @@ function editKeys(word){
   return [word,...Array.from({length:word.length},(_,i)=>word.slice(0,i)+word.slice(i+1))];
 }
 for(const word of vocabulary){
-  if(word.length<5)continue;
+  if(word.length<4)continue;
   for(const key of editKeys(word)){
     if(!edits.has(key))edits.set(key,new Set());
     edits.get(key).add(word);
@@ -161,7 +189,7 @@ function oneEdit(a,b){
     (a[i]===b[i+1] && a[i+1]===b[i] && a.slice(i+2)===b.slice(i+2));
 }
 function spellings(word){
-  if(word.length<5 || vocabulary.has(word) || grammarTerms.has(word))return [word];
+  if(word.length<4 || vocabulary.has(word) || grammarTerms.has(word))return [word];
   const neighbors=new Set(editKeys(word).flatMap(key=>[...(edits.get(key)??[])])
     .filter(candidate=>oneEdit(word,candidate)));
   return [word,...neighbors];
@@ -176,7 +204,8 @@ function matching(index,tokens,start,used,exact=false){
       let edits=0, matched=true;
       for(const [offset,word] of entry.words.entries()){
         const i=start+offset, token=tokens[i];
-        if(!token || used[i] || (token.value!==word && (exact || !token.spellings.includes(word)))){
+        const shortWeatherTypo=(index===metricIndex || index===dayIndex || index===currentIndex) && token?.value.length<5;
+        if(!token || used[i] || (token.value!==word && (exact || shortWeatherTypo || !token.spellings.includes(word)))){
           matched=false;
           break;
         }
@@ -188,44 +217,171 @@ function matching(index,tokens,start,used,exact=false){
   return found.sort((a,b)=>a.edits-b.edits || b.end-a.end);
 }
 
-function durationAt(tokens,start,used){
-  if (!tokens[start] || used[start]) return null;
-  const number=Number(tokens[start].value);
-  const amounts=Number.isInteger(number)&&number>0
-    ? [{value:number,end:start+1,edits:0}]
-    : matching(numberIndex,tokens,start,used);
+function amountAt(tokens,start,used){
+  if(!tokens[start] || used[start])return [];
+  const {raw,value}=tokens[start];
+  if(raw.toLowerCase()==='à')return [];
+  if(/^\d+$/.test(value))return [{value:Number(value),end:start+1,edits:0}];
+  return [...matching(numberIndex,tokens,start,used),...matching(uncertainAmounts,tokens,start,used,true)];
+}
+
+function unitAfter(tokens,amount,used){
+  const next=amount.end+Number(modifiers.has(tokens[amount.end]?.value));
+  const unit=tokens[next];
+  const placeAfterArticle=tokens[amount.end-1].value==='a' && /^\p{Lu}/u.test(unit?.raw??'');
+  return matching(unitIndex,tokens,next,used,placeAfterArticle);
+}
+
+function bestMatch(candidates){
+  const first=candidates[0];
+  if(!first || first.values)return first;
+  const alternatives=candidates.filter(item=>item.edits===first.edits && item.end===first.end && item.shared===first.shared);
+  const values=[...new Set(alternatives.map(item=>item.value))];
+  return values.length>1?{...first,values}:first;
+}
+
+function amountSequence(tokens, first, used, query, remaining=4){
+  if(!remaining)return [];
+  const connector=tokens[first.end];
+  if(!connector || used[first.end])return [];
+  const separator=query.slice(tokens[first.end-1].end,connector.start);
+  const connected=amountConnectors.has(connector.value);
+  if(!connected && !/[-–—/,.]/u.test(separator))return [];
+  return amountAt(tokens,first.end+Number(connected),used).flatMap(second=>{
+    const fractional=!connected && /^[.,]$/u.test(separator) && /^\d+$/.test(connector.value);
+    const heads=[{amounts:[first,second],end:second,connector:connector.value,fractional}];
+    for(const tail of amountSequence(tokens,second,used,query,remaining-1)){
+      heads.push({...tail,amounts:[first,...tail.amounts],fractional:fractional||tail.fractional,connector:null});
+    }
+    return heads;
+  });
+}
+
+function durationAt(tokens,start,used,query){
+  if(!tokens[start] || used[start])return null;
   const possible=[];
-  for(const amount of amounts){
-    let next=amount.end;
-    if(tokens[next] && modifiers.has(tokens[next].value))next++;
-    for(const unit of matching(unitIndex,tokens,next,used)){
-      const days=amount.value*multipliers[unit.value];
-      possible.push({value:days,end:unit.end,edits:amount.edits+unit.edits});
+  for(const amount of amountAt(tokens,start,used)){
+    for(const unit of unitAfter(tokens,amount,used)){
+      if(amount.edits+unit.edits>1)continue;
+      const value=amount.value===null?null:amount.value*multipliers[unit.value];
+      possible.push({value,end:unit.end,edits:amount.edits+unit.edits});
+      if(!alternativeTerms.has(tokens[unit.end]?.value))continue;
+      for(const following of amountAt(tokens,unit.end+1,used)){
+        const after=tokens[following.end];
+        const edits=amount.edits+unit.edits+following.edits;
+        if(edits>1 || (after&&!cityIntroducers.has(after.value)))continue;
+        const other=following.value===null?null:following.value*multipliers[unit.value];
+        possible.push({value,values:[value,other],end:following.end,edits});
+      }
+    }
+
+    // Alternative amounts can share the trailing unit, as in "7 or 14 days".
+    for(const sequence of amountSequence(tokens,amount,used,query)){
+      for(const unit of unitAfter(tokens,sequence.end,used)){
+        const edits=sequence.amounts.reduce((sum,part)=>sum+part.edits,unit.edits);
+        if(edits>1)continue;
+        const values=sequence.amounts.map(part=>part.value===null?null:part.value*multipliers[unit.value]);
+        const correction=correctionTerms.has(sequence.connector) && isNegated(tokens,start);
+        possible.push({value:sequence.fractional?null:values.at(-1),values:sequence.fractional||correction?null:values,
+          end:unit.end,edits,shared:true,correction});
+      }
     }
   }
-  if(possible.length)return possible.sort((a,b)=>a.edits-b.edits || b.end-a.end)[0];
+  if(possible.length){
+    possible.sort((a,b)=>a.edits-b.edits || b.end-a.end || Number(Boolean(a.shared))-Number(Boolean(b.shared)));
+    return bestMatch(possible);
+  }
   const preset=matching(presetIndex,tokens,start,used)[0];
   if(preset)return preset;
   const bare=matching(unitIndex,tokens,start,used,true).find(match=>match.value!=='day');
   return bare ? {...bare,value:multipliers[bare.value]} : null;
 }
 
-function distanceAt(tokens,start,used){
+function distanceAt(tokens,start,used,query){
   const prefix=matching(dateDistance,tokens,start,used,true)[0];
-  if(!prefix)return null;
-  const offset=durationAt(tokens,prefix.end,used);
-  return offset && offset.value<=13 ? offset : null;
+  return prefix ? durationAt(tokens,prefix.end,used,query) : null;
 }
 
 function weekdayAt(tokens,start,used){
   const preceding=tokens[start-1]?.value;
   const introduced=dateIntroducers.has(preceding)||modifiers.has(preceding);
-  const match=matching(weekdayIndex,tokens,start,used,!introduced)[0];
-  if(!match || pastTerms.has(preceding))return null;
+  const match=bestMatch(matching(weekdayIndex,tokens,start,used,!introduced));
+  if(!match)return null;
   const next=tokens[match.end];
   // A weekday can also start a place name, such as Friday Harbor.
   return next && !introduced && cityIntroducers.has(preceding) && !grammarTerms.has(next.value) &&
     !matching(weatherIndex,tokens,match.end,used,true).length ? null : match;
+}
+
+function isNegated(tokens,start){
+  const prior=tokens[start-1]?.value;
+  if(prior==='no' && ['sabado','domingo'].includes(tokens[start].value))return false;
+  if(negativeTerms.has(prior)||pastTerms.has(prior))return true;
+  // The negation can precede a short prepositional phrase: "not for next week".
+  return (grammarTerms.has(prior)||modifiers.has(prior)) && !amountConnectors.has(prior) &&
+    (negativeTerms.has(tokens[start-2]?.value)||pastTerms.has(tokens[start-2]?.value));
+}
+
+function fuzzyPlaceWord(query,tokens,index,used){
+  const current=tokens[index],left=tokens[index-1],right=tokens[index+1];
+  const insideCompound=(other,start,end)=>other && /^\p{L}/u.test(other.raw) && /^[-‐‑]$/u.test(query.slice(start,end));
+  if(insideCompound(left,left?.end,current.start)||insideCompound(right,current.end,right?.start))return true;
+  const prior=tokens[index-2]?.value;
+  if(prior==='an' && left?.value==='der')return true;
+  const introduced=cityIntroducers.has(prior)||['for','voor','pour','für','para'].includes(prior);
+  return introduced && !used[index-2] && cityArticles.has(left?.value);
+}
+
+const available={days:[1,maxDays], dayOffset:[0,13], weekday:[0,6]};
+function finishIntent(intent,evidence,tokens){
+  const conflicting=new Set();
+  const inclusive=[];
+  for(const item of evidence){
+    const {field,match,start}=item;
+    const values=match.values??[match.value];
+    const [min,max]=available[field]??[];
+    const excluded=(!match.correction && isNegated(tokens,start)) ||
+      (field!=='metric' && pastTerms.has(tokens[match.end]?.value));
+    const supported=values.every(value=>value!==null && (min===undefined||value>=min&&value<=max));
+    if(!excluded && new Set(values).size>1)conflicting.add(field);
+    if(!excluded)inclusive.push({item,supported});
+  }
+  for(const field of ['days','dayOffset','weekday','metric']){
+    const candidates=inclusive.filter(({item})=>item.field===field);
+    const values=new Set(candidates.filter(({supported})=>supported).map(({item})=>item.match.value));
+    if(values.size && candidates.some(({supported})=>!supported))conflicting.add(field);
+    if(values.size>1)conflicting.add(field);
+    if(values.size===1)intent[field]=values.values().next().value;
+    if(!values.size && evidence.some(item=>item.field===field) && !conflicting.has(field))intent.blocked.push(field);
+  }
+
+  // A relative day and a weekday both target the same control.
+  if(intent.dayOffset!==null && intent.weekday!==null){
+    conflicting.add('dayOffset');
+    conflicting.add('weekday');
+  }
+  // Alternatives between a single day and a forecast horizon are also one choice.
+  const clauses=evidence.slice().sort((a,b)=>a.start-b.start);
+  for(let i=1;i<clauses.length;i++){
+    const before=clauses[i-1],after=clauses[i];
+    if((before.field!==after.field || before.match.value!==after.match.value) &&
+      tokens.slice(before.match.end,after.start).some(token=>alternativeTerms.has(token.value))){
+      conflicting.add(before.field);
+      conflicting.add(after.field);
+    }
+  }
+  if(intent.days!==null && intent.dayOffset>=intent.days){
+    conflicting.add('days');
+    conflicting.add('dayOffset');
+  }
+  if(intent.days!==null && (intent.dayOffset>0||intent.weekday!==null) &&
+    clauses.some(item=>['dayOffset','weekday'].includes(item.field)&&item.match.rangeStart)){
+    intent.days=null;
+    intent.blocked.push('days');
+  }
+  for(const field of conflicting)intent[field]=null;
+  intent.conflicts=[...conflicting];
+  intent.blocked=intent.blocked.filter(field=>!conflicting.has(field));
 }
 
 function remainingCity(query,tokens,used){
@@ -241,7 +397,13 @@ function remainingCity(query,tokens,used){
     let introducedCity=false, article;
     while(start<end&&grammarTerms.has(tokens[start].value)){
       const value=tokens[start].value;
-      if(cityArticles.has(value) || (introducedCity && localCityArticles.has(value)))article??=start;
+      if(start+1<end){
+        const nextWord=tokens[start+1];
+        const joiner=query.slice(tokens[start].end,nextWord.start);
+        const contraction=['s','re','ll','ve','d','t','m'].includes(nextWord.value);
+        if(joiner==='-' || (!contraction && !['d','l'].includes(value) && /^['’‘ʻʼ]$/u.test(joiner)))break;
+      }
+      if(cityArticles.has(value) || (introducedCity && localCityArticles.has(value) && !/^à$/iu.test(tokens[start].raw)))article??=start;
       else article=undefined;
       introducedCity ||= cityIntroducers.has(value);
       start++;
@@ -254,34 +416,82 @@ function remainingCity(query,tokens,used){
   return pieces.join(' ');
 }
 
+function literalCityHints(query,tokens,used,spans,evidence,intent){
+  if(!intent.city || tokens.some(token=>alternativeTerms.has(token.value)))return [];
+  const placeWord=index=>tokens[index] && !used[index] && !grammarTerms.has(tokens[index].value) && /^\p{L}/u.test(tokens[index].raw);
+  const adjacent=(index,from,until)=>placeWord(index) && /^\s*[-‐‑]?\s*$/u.test(query.slice(from,until));
+  const hints=[];
+  for(const span of spans){
+    const {start,match}=span;
+    if(isNegated(tokens,start) || match.edits || (span.field==='metric'&&match.value===null))continue;
+    if(!adjacent(start-1,tokens[start-1]?.end,tokens[start].start) &&
+      !adjacent(match.end,tokens[match.end-1].end,tokens[match.end]?.start))continue;
+    const withoutSpan=used.slice();
+    withoutSpan.fill(false,start,match.end);
+    const city=remainingCity(query,tokens,withoutSpan);
+    if(!city || city===intent.city || hints.some(item=>item.city===city))continue;
+    const rest={days:null,dayOffset:null,weekday:null,metric:null,conflicts:[],blocked:[]};
+    finishIntent(rest,evidence.filter(item=>item!==span),tokens);
+    hints.push({city,metric:rest.metric,conflicts:rest.conflicts,blocked:rest.blocked});
+    if(hints.length===2)break;
+  }
+  return hints;
+}
+
 export function parseSearchIntent(input){
   const query=String(input??'').trim();
   const tokens=[...tokensOf(query)].map(match=>{
     const value=fold(match[0]);
-    return {start:match.index,end:match.index+match[0].length,value,spellings:spellings(value)};
+    return {start:match.index,end:match.index+match[0].length,raw:match[0],value,spellings:spellings(value)};
   });
   const used=tokens.map(()=>false);
-  const intent={city:query,days:null,dayOffset:null,weekday:null,metric:null,recognized:false};
+  const intent={city:query,days:null,dayOffset:null,weekday:null,metric:null,recognized:false,conflicts:[],blocked:[]};
+  const evidence=[];
+  const lexicalSpans=[];
   let weatherContext=false;
   for(let i=0;i<tokens.length;i++){
     if(used[i])continue;
-    const introducedCity=used[i-1]===false&&cityIntroducers.has(tokens[i-1].value);
+    const previous=tokens[i-1], prior=tokens[i-2]?.value;
+    const infinitive=previous?.value==='a' && ['va','vai','voy','van','volver','vuelve','empieza','empiece'].includes(prior);
+    const introducedCity=previous && !infinitive && !used[i-1] && cityIntroducers.has(previous.value) &&
+      (previous.value!=='a' || /^à$/iu.test(previous.raw));
+    const exact=fuzzyPlaceWord(query,tokens,i,used);
+    const duration=durationAt(tokens,i,used,query);
+    const relative=duration && !['for','на','voor','für','pour','para','por'].includes(previous?.value) &&
+      matching(distanceAfter,tokens,duration.end,used,true)[0];
+    const metric=introducedCity?null:bestMatch(matching(metricIndex,tokens,i,used,exact));
+    const generic=introducedCity?null:matching(weatherIndex,tokens,i,used,exact || tokens[i].value.length<4)[0];
+    const uncertainMetric=metric?.edits && metric.edits===generic?.edits && metric.end===generic.end;
+    const namedQualifier=metric && previous && !used[i-1] && !grammarTerms.has(previous.value) &&
+      /^,\s*$/u.test(query.slice(previous.end,tokens[i].start)) && (evidence.some(item=>item.field==='metric') ||
+        (/^\p{Lu}/u.test(tokens[i].raw) && !tokens[metric.end]));
+    const rangeStart=matching(rangeStarts,tokens,i,used,true)[0];
+    const startsOnDay=rangeStart && bestMatch(matching(dayIndex,tokens,rangeStart.end,used));
+    const startsOn=startsOnDay || (rangeStart && weekdayAt(tokens,rangeStart.end,used));
+    const bound=matching(dateBounds,tokens,i,used,true)[0];
+    const boundedDay=bound && (matching(dayIndex,tokens,bound.end,used,true)[0] || weekdayAt(tokens,bound.end,used));
     const matches=[
-      [distanceAt(tokens,i,used),'dayOffset'],
-      [durationAt(tokens,i,used),'days'],
-      [matching(dayIndex,tokens,i,used)[0],'dayOffset'],
+      [startsOn?{...startsOn,rangeStart:true}:null,startsOnDay?'dayOffset':'weekday'],
+      [distanceAt(tokens,i,used,query),'dayOffset'],
+      [relative?{...duration,end:relative.end}:duration,relative?'dayOffset':'days'],
+      [bestMatch(matching(dayIndex,tokens,i,used)),'dayOffset'],
       [weekdayAt(tokens,i,used),'weekday'],
-      [introducedCity?null:matching(metricIndex,tokens,i,used)[0],'metric'],
-      [introducedCity?null:matching(weatherIndex,tokens,i,used)[0],'weather'],
+      [boundedDay?{...boundedDay,value:null,values:null}:null,'dayOffset'],
+      [matching(unsupportedDates,tokens,i,used,true)[0],'dayOffset'],
+      [namedQualifier||uncertainMetric?null:metric,'metric'],
+      [introducedCity?null:matching(unsupportedMetrics,tokens,i,used,true)[0],'metric'],
+      [generic,'weather'],
     ].filter(([match])=>match).sort(([a],[b])=>a.edits-b.edits || b.end-a.end);
     if(!matches.length)continue;
     const [match,field]=matches[0];
-    if(field==='days' && (pastTerms.has(tokens[i-1]?.value) || match.value<1 || match.value>maxDays)){
-      i=match.end-1;
-      continue;
-    }
     used.fill(true,i,match.end);
-    if(field!=='weather')intent[field]??=match.value;
+    if(field!=='weather'&&field!=='metric'){
+      if(pastTerms.has(tokens[i-1]?.value))used[i-1]=true;
+      if(pastTerms.has(tokens[match.end]?.value))used[match.end]=true;
+    }
+    const span={field,match,start:i};
+    if(field!=='weather')evidence.push(span);
+    if(field==='metric'||field==='weather')lexicalSpans.push(span);
     if(field==='weather'||field==='metric')weatherContext=true;
     intent.recognized=true;
   }
@@ -290,9 +500,18 @@ export function parseSearchIntent(input){
       const current=matching(currentIndex,tokens,i,used)[0];
       if(!current)continue;
       used.fill(true,i,current.end);
-      if(intent.weekday===null)intent.dayOffset??=0;
+      evidence.push({field:'dayOffset',match:current,start:i});
     }
   }
-  if(intent.recognized)intent.city=remainingCity(query,tokens,used);
+  if(intent.recognized){
+    for(let i=0;i<tokens.length;i++){
+      const filler=matching(fillerIndex,tokens,i,used,true)[0];
+      if(filler)used.fill(true,i,filler.end);
+    }
+    finishIntent(intent,evidence,tokens);
+    intent.city=remainingCity(query,tokens,used);
+    const hints=literalCityHints(query,tokens,used,lexicalSpans,evidence,intent);
+    if(hints.length)intent.literalCityHints=hints;
+  }
   return intent;
 }

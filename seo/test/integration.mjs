@@ -50,6 +50,7 @@ function get(path, options) {
 }
 
 try {
+  execFileSync(process.execPath, ['seo/test/search-corpus.mjs'], {cwd:root, stdio:'inherit'});
   execFileSync('python3', ['-c', `
 import sys, zipfile
 from pathlib import Path
@@ -61,7 +62,7 @@ places = [
     (4,"Old Town","PPLQ",12,0,"NL"),
     (2638778,"St Ives","PPL",50,5500,"GB"),
     (2638776,"Saint Ives","PPL",52,17000,"GB"),
-    (524901,"Moscow","PPLC",55.75,12655050,"RU"),
+    (524901,"Moscow","PPLC",55.75,12655050,"RU","48"),
     (2759794,"Amsterdam","PPLC",52.37,741636,"NL"),
     (2643743,"London","PPLC",51.51,8961989,"GB"),
     (2800866,"Zutphen","PPL",52.14,36188,"NL"),
@@ -69,22 +70,28 @@ places = [
     (2988507,"Paris","PPLC",48.85,2138551,"FR"),
     (2267057,"Lisbon","PPLC",38.72,517802,"PT"),
     (3117735,"Madrid","PPLC",40.42,3255944,"ES"),
-    (4250542,"Springfield","PPLA",39.80,116565,"US","IL"),
-    (4409896,"Springfield","PPLA2",37.22,166810,"US","MO"),
+    (4250542,"Springfield","PPLA",39.80,116565,"US","IL","167"),
+    (4409896,"Springfield","PPLA2",37.22,166810,"US","MO","077"),
+    (5219720,"Wind Gap","PPL",40.85,2700,"US","PA"),
     (2635208,"Westray","PPL",59.3,25,"GB")
 ]
 with zipfile.ZipFile(out/"all.zip","w") as archive:
-    archive.writestr("allCountries.txt", "\\n".join("\\t".join(map(str,
-        [id,n,n,"",lat,31,"P",f,cc,"",(region or ["01"])[0],"","","",pop,"","","Europe/Kyiv","2026-12-01"]))
-        for id,n,f,lat,pop,cc,*region in places))
+    rows = [[id,n,n,"",lat,31,"P",f,cc,"",region[0] if region else "01",region[1] if len(region)>1 else "","","",pop,"","","Europe/Kyiv","2026-12-01"]
+            for id,n,f,lat,pop,cc,*region in places]
+    rows.extend([
+        [9000001,"Sangamon County","Sangamon County","",39.8,-89.7,"A","ADM2","US","","IL","167","","",0,"","","America/Chicago","2026-12-01"],
+        [9000002,"Greene County","Greene County","",37.3,-93.3,"A","ADM2","US","","MO","077","","",0,"","","America/Chicago","2026-12-01"],
+    ])
+    archive.writestr("allCountries.txt", "\\n".join("\\t".join(map(str,row)) for row in rows))
 aliases = [
     (701404,"ru","Мелитополь"), (3,"ru","Мелитополь"), (524901,"ru","Москва"),
     (2759794,"ru","Амстердам"), (2267057,"pt","Lisboa"), (2635208,"en","Westray Island"),
+    (9000001,"fr","Comté de Sangamon"), (9000002,"en","Springfield"),
 ]
 with zipfile.ZipFile(out/"names.zip","w") as archive:
     archive.writestr("alternateNamesV2.txt", "\\n".join(
         f"{i}\\t{id}\\t{lang}\\t{name}\\t1\\t0\\t0\\t0\\t" for i,(id,lang,name) in enumerate(aliases,1)))
-(out/"regions.txt").write_text("US.IL\\tIllinois\\nUS.MO\\tMissouri\\n", encoding="utf-8")
+(out/"regions.txt").write_text("US.IL\\tIllinois\\nUS.MO\\tMissouri\\nUS.TX\\tTexas\\nUS.GA\\tGeorgia\\nRU.48\\tMoscow\\n", encoding="utf-8")
 `, dir]);
   execFileSync('python3', ['seo/import_geonames.py', '--places', join(dir,'all.zip'), '--names', join(dir,'names.zip'),
     '--regions', join(dir,'regions.txt'), '--out', join(dir,'places.sqlite')], { cwd:root });
@@ -476,12 +483,52 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   assert.deepEqual(new Set(ambiguous.results.map(place => place.admin1)), new Set(['Missouri','Illinois']));
   for (const [q, id] of [
     ['weather tomorrow for Springfield Illinois USA', 4250542],
+    ['Weather in Springfield, Illinos, United States', 4250542],
+    ['Weather in Springfield Illinos', 4250542],
+    ['Météo à Springfield, Comté de Sangamon, États-Unis demain', 4250542],
     ['погода в Мелитополе Казахстан на неделю', 3],
   ]) {
     const result = await search(q);
     assert.equal(result.ambiguous, false, q);
     assert.deepEqual(result.results.map(place => place.id), [id], q);
   }
+  const county = await search('weather in Springfield, Greene County, Missouri, USA tomorrow');
+  assert.equal(county.results[0]?.id, 4409896);
+  assert.equal(county.results[0].admin2, 'Greene County');
+  assert.deepEqual(county.intent, {dayOffset:1});
+  const placeWithMetricName = await search('Wind Gap tomorrow');
+  assert.equal(placeWithMetricName.results[0]?.id, 5219720);
+  assert.deepEqual(placeWithMetricName.intent, {dayOffset:1});
+
+  const disjunction = await search('Weather in London or Paris tomorrow');
+  assert.ok(disjunction.ambiguous);
+  assert.deepEqual(disjunction.results.map(place => place.id), [2643743,2988507]);
+  assert.deepEqual(disjunction.intent, {dayOffset:1});
+  const regionChoices = await search('Weather in Springfield, Illinois or Missouri tomorrow');
+  assert.ok(regionChoices.ambiguous);
+  assert.deepEqual(new Set(regionChoices.results.map(place => place.id)), new Set([4250542,4409896]));
+  assert.deepEqual(regionChoices.intent, {dayOffset:1});
+  const incompatible = await search('Paris, Texas, France weather');
+  assert.equal(incompatible.locationIssue, 'conflictingAreas');
+  assert.deepEqual(incompatible.results, []);
+  const area = await search('Weather in Georgia tomorrow');
+  assert.equal(area.locationIssue, 'chooseCity');
+  assert.deepEqual(area.areas.map(({code})=>code).sort(), ['GE','US.GA']);
+  assert.deepEqual(area.intent, {dayOffset:1});
+
+  for (const [q, conflicts, intent] of [
+    ['weather for 7 or 14 days', ['days'], {}],
+    ['today or tomorrow in London', ['dayOffset'], {}],
+    ['wind or rain tomorrow', ['metric'], {dayOffset:1}],
+    ['humidity tomorrow for 7–14 days in London', ['days'], {dayOffset:1,metric:'humidity'}],
+  ]) {
+    const result = await search(q);
+    assert.deepEqual(result.conflicts.sort(), conflicts, q);
+    assert.deepEqual(result.intent, intent, q);
+  }
+  const unsupported = await search('weather for 90 days');
+  assert.deepEqual(unsupported.blocked, ['days']);
+  assert.deepEqual(unsupported.intent, {});
   const unknown = await search('weather tomorrow in zzzzzzzz');
   assert.equal(unknown.cityRequested, true);
   assert.deepEqual(unknown.intent, {dayOffset:1});

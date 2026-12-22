@@ -53,14 +53,18 @@ def folded(name):
     return unicodedata.normalize("NFC", "".join(letters)).translate(FOLD_LETTERS)
 
 
-def places(path):
+def places(path, subdivisions):
     for line in lines(path, "allCountries.txt"):
         f = line.rstrip("\r\n").split("\t")
-        if len(f) != 19 or f[6] != "P" or not f[1]:
+        if len(f) != 19 or not f[1]:
+            continue
+        if f[6:8] == ["A", "ADM2"] and all(f[i] for i in (8, 10, 11)):
+            subdivisions.append((int(f[0]), ".".join((f[8], f[10], f[11])), f[1], f[2]))
+        if f[6] != "P":
             continue
         lat, lon = float(f[4]), float(f[5])
         if math.isfinite(lat) and math.isfinite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180:
-            yield int(f[0]), f[1], f[2], lat, lon, f[8], f[10], int(f[14] or "0"), f[7]
+            yield int(f[0]), f[1], f[2], lat, lon, f[8], f[10], f[11], int(f[14] or "0"), f[7]
 
 
 def names(path):
@@ -85,10 +89,11 @@ def build(db, args):
         CREATE TABLE places(
           id INTEGER PRIMARY KEY, name TEXT NOT NULL, ascii_name TEXT NOT NULL,
           latitude REAL NOT NULL, longitude REAL NOT NULL, country TEXT NOT NULL, admin1 TEXT NOT NULL,
-          population INTEGER NOT NULL, feature TEXT NOT NULL, name_ru TEXT, name_en TEXT,
+          admin2 TEXT NOT NULL, population INTEGER NOT NULL, feature TEXT NOT NULL, name_ru TEXT, name_en TEXT,
           name_de TEXT, name_nl TEXT, rank INTEGER
         );
         CREATE TABLE regions(code TEXT PRIMARY KEY, name TEXT NOT NULL) WITHOUT ROWID;
+        CREATE TABLE search_subdivisions(code TEXT PRIMARY KEY, name TEXT NOT NULL) WITHOUT ROWID;
         CREATE TABLE aliases(
           name TEXT, population INTEGER, id INTEGER,
           PRIMARY KEY(name, population DESC, id)
@@ -98,8 +103,9 @@ def build(db, args):
         CREATE TABLE preferred(id INTEGER, lang TEXT, name TEXT, priority INTEGER, PRIMARY KEY(id,lang));
         CREATE TEMP TABLE region_ids(id INTEGER PRIMARY KEY, code TEXT NOT NULL);
     """)
-    batches(db, """INSERT INTO places(id,name,ascii_name,latitude,longitude,country,admin1,population,feature)
-                    VALUES(?,?,?,?,?,?,?,?,?)""", places(args.places))
+    subdivisions = []
+    batches(db, """INSERT INTO places(id,name,ascii_name,latitude,longitude,country,admin1,admin2,population,feature)
+                    VALUES(?,?,?,?,?,?,?,?,?,?)""", places(args.places, subdivisions))
     count = db.execute("SELECT COUNT(*) FROM places").fetchone()[0]
     if not count:
         raise RuntimeError("Empty GeoNames import")
@@ -116,6 +122,13 @@ def build(db, args):
                         db.execute("INSERT OR IGNORE INTO region_search_aliases VALUES(?,?)", (alias, f[0]))
                 if len(f) >= 4 and f[3].isdigit():
                     db.execute("INSERT OR IGNORE INTO region_ids VALUES(?,?)", (int(f[3]), f[0]))
+    db.executemany("INSERT OR IGNORE INTO search_subdivisions VALUES(?,?)",
+                   ((code, name) for _, code, name, _ in subdivisions))
+    db.executemany("INSERT OR IGNORE INTO region_ids VALUES(?,?)",
+                   ((id, code) for id, code, _, _ in subdivisions))
+    subdivision_aliases = ((folded(spelling), code) for _, code, name, ascii_name in subdivisions
+                           for spelling in (name, ascii_name) if spelling)
+    db.executemany("INSERT OR IGNORE INTO region_search_aliases VALUES(?,?)", subdivision_aliases)
     for col in ("name", "ascii_name"):
         db.execute(f"""INSERT OR IGNORE INTO aliases SELECT normalized({col}), population, id
                        FROM places WHERE {col}<>'' AND feature NOT IN ('PPLH','PPLQ','PPLW') ORDER BY 1,2 DESC,3""")
@@ -162,7 +175,7 @@ def build(db, args):
         UPDATE places SET rank=(SELECT rank FROM ranking WHERE ranking.id=places.id);
         DROP TABLE ranking;
         CREATE UNIQUE INDEX rollout ON places(rank);
-        PRAGMA user_version=1;
+        PRAGMA user_version=2;
     """)
     if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
         raise RuntimeError("Integrity check failed")

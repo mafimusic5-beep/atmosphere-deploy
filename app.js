@@ -336,7 +336,7 @@ function renderDays(){
   name.append(n('span','day-date',date(r.day,{day:'numeric',month:'short'})));
   const bar=n('span','range'),fill=n('i');fill.style.left=100*(r.lo-min)/range+'%';fill.style.width=Math.max(3,100*(r.hi-r.lo)/range)+'%';fill.style.background=r.hi<0?'#84aacb':r.lo>8?'#d8a66e':'#8fa6ba';bar.append(fill);
   const code=r.long?null:dailyDisplayCode(data,r.index);
-   const desc=r.long?mfT("Ориентировочно"):weather(code)[0];
+  const desc=r.long?mfT("Ориентировочно"):weather(code)[0];
   const precipitation=r.long?unit(r.rain,mfT("мм"),1):pct(r.rain);
   b.append(name,r.long?n('span'):wi(code),n('span','day-condition',desc),n('span','low',t(r.lo)),bar,n('span','high',t(r.hi)),n('span','rain',precipitation));
   b.setAttribute('aria-label',name.textContent+', '+desc+mfT(", минимум ")+t(r.lo)+mfT(", максимум ")+t(r.hi)+', '+precipitation);
@@ -407,6 +407,32 @@ function recentPlaces(){
 }
 function findCities(q){if(window.mfSeoEnabled)return get('/api/places?'+new URLSearchParams({q,lang:mfLang}),8500);return get('https://geocoding-api.open-meteo.com/v1/search?'+new URLSearchParams({name:q,count:8,language:mfLang,format:'json'}),8000)}
 
+const searchClarification={
+ ru:['Уточните день или период','Уточните погодный показатель','Укажите город','Уточните страну или регион','Город в указанном регионе не найден'],
+ en:['Specify a day or forecast period','Specify a weather measure','Specify a city','Check the country or region','No city found in the specified area'],
+ de:['Tag oder Zeitraum angeben','Wetterwert angeben','Stadt angeben','Land oder Region prüfen','Kein Ort im angegebenen Gebiet gefunden'],
+ nl:['Geef een dag of periode op','Geef een weerwaarde op','Geef een plaats op','Controleer het land of de regio','Geen plaats gevonden in het opgegeven gebied'],
+ uk:['Уточніть день або період','Уточніть погодний показник','Укажіть місто','Уточніть країну або регіон','Місто в указаному регіоні не знайдено'],
+ es:['Indica un día o un periodo','Indica una variable meteorológica','Indica una ciudad','Comprueba el país o la región','No se encontró una ciudad en la zona indicada'],
+ fr:['Précisez le jour ou la période','Précisez la donnée météo','Indiquez une ville','Vérifiez le pays ou la région','Aucune ville trouvée dans la zone indiquée'],
+ pt:['Indique um dia ou período','Indique um indicador meteorológico','Indique uma cidade','Confirme o país ou a região','Nenhuma cidade encontrada na zona indicada'],
+};
+function searchStatus(reply,list){
+ const [period,metric,city,area,unknownArea]=searchClarification[mfLang]||searchClarification.en;
+ const fields=[...(reply.conflicts||[]),...(reply.blocked||[])];
+ const messages=[];
+ if(reply.locationIssue==='chooseCity'){
+  const names=[...new Set((reply.areas||[]).map(({region,country})=>[region,country].filter(Boolean).join(', ')))];
+  messages.push(names.length?city+' ('+names.join(' / ')+')':city);
+ }else if(reply.locationIssue==='conflictingAreas')messages.push(area);
+ else if(reply.locationIssue==='unknownPlaceInArea')messages.push(unknownArea);
+ else if(reply.ambiguous)messages.push(list.length?mfT("Выберите город"):city);
+ if(fields.some(field=>field!=='metric'))messages.push(period);
+ if(fields.includes('metric'))messages.push(metric);
+ return messages.join(' · ')||mfT(list.length?"Результаты":"Город не найден");
+}
+const placeArea=(p,translate=value=>value)=>[...new Set([p.admin2,p.admin1,p.country].filter(Boolean).map(translate))].join(' · ');
+
 function forecastSearch(input,show,choose){
  if(window.mfSeoEnabled){
   const prompt={ru:'Город или погода',en:'City or weather',de:'Stadt oder Wetter',nl:'Plaats of weer',uk:'Місто або погода',es:'Ciudad o tiempo',fr:'Ville ou météo',pt:'Cidade ou meteorologia'}[mfLang];
@@ -430,9 +456,10 @@ function forecastSearch(input,show,choose){
    const intent=forecastIntent(r.intent);
    const list=(r.results||[]).filter(validPlace).map(place=>({place,intent:{...forecastIntent(place),...intent}}));
    if(!list.length&&r.cityRequested===false&&Object.keys(intent).length)list.push({place,intent,current:true});
-   response={list,auto:!r.ambiguous&&(list.length===1||r.exact)};
+   const safe=!(r.ambiguous||r.locationIssue||r.conflicts?.length||r.blocked?.length);
+   response={list,auto:safe&&list.length===1&&(list[0].current||r.exact||!window.mfSeoEnabled)};
    if(submitted&&commit())return;
-   show(list,mfT(r.ambiguous?"Выберите город":list.length?"Результаты":"Город не найден"));
+   show(list,searchStatus(r,list));
   }catch{
    if(id!==sequence)return;
    requested=false;
@@ -468,7 +495,7 @@ const dialogSearch=forecastSearch($('query'),(list,label)=>{
  for(const result of list){
   const p=result.place,b=n('button','result');
   b.type='button';
-  b.append(n('strong','',p.name),n('small','',[p.admin1,p.country].filter(Boolean).join(' · ')));
+  b.append(n('strong','',p.name),n('small','',placeArea(p)));
   b.onclick=()=>selectSearchResult(result);
   out.append(b);
  }
@@ -481,7 +508,7 @@ $('searchForm').onsubmit=e=>{e.preventDefault();dialogSearch.submit()};
  const form=$('headerSearchForm'),input=$('headerQuery'),popup=$('headerSuggestions'),out=$('headerResults'),status=$('headerStatus'),clear=$('headerClear');
  let items=[],active=-1;
  function setActive(index){active=index;const children=Array.from(out.children);children.forEach((el,i)=>el.setAttribute('aria-selected',String(i===active)));if(active>=0&&children[active]){input.setAttribute('aria-activedescendant',children[active].id);children[active].scrollIntoView({block:'nearest'})}else input.removeAttribute('aria-activedescendant')}
- function show(list,label){items=list;out.replaceChildren();status.textContent=label;clear.hidden=!input.value;list.forEach((result,i)=>{const p=result.place,item=n('div','header-suggestion');item.id='header-option-'+i;item.setAttribute('role','option');item.setAttribute('aria-selected','false');item.append(n('strong','',mfT(p.name)),n('small','',[p.admin1,p.country].filter(Boolean).map(mfT).join(' · ')));item.addEventListener('click',()=>choose(result));out.append(item)});setActive(-1);popup.hidden=false;input.setAttribute('aria-expanded','true')}
+ function show(list,label){items=list;out.replaceChildren();status.textContent=label;clear.hidden=!input.value;list.forEach((result,i)=>{const p=result.place,item=n('div','header-suggestion');item.id='header-option-'+i;item.setAttribute('role','option');item.setAttribute('aria-selected','false');item.append(n('strong','',mfT(p.name)),n('small','',placeArea(p,mfT)));item.addEventListener('click',()=>choose(result));out.append(item)});setActive(-1);popup.hidden=false;input.setAttribute('aria-expanded','true')}
  function close(){search.cancel();popup.hidden=true;items=[];out.replaceChildren();setActive(-1);input.setAttribute('aria-expanded','false')}
  function choose(result){input.value='';clear.hidden=true;close();input.blur();selectSearchResult(result)}
  const search=forecastSearch(input,show,choose);

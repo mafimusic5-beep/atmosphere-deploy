@@ -128,7 +128,27 @@ function searchWidgetPlaces(query, lang) {
 function placeResult(place, lang) {
   return {
     id: place.id, name: nameFor(place, lang), admin1: place.region, country: countryName(place.country, lang),
+    ...(place.subregion && place.subregion !== place.region ? {admin2:place.subregion} : {}),
     latitude: place.latitude, longitude: place.longitude, href: pathFor(place, lang),
+  };
+}
+function recoverLiteralCity(hints, lang) {
+  const key = name => name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+  const candidates = [];
+  for (const hint of hints ?? []) {
+    const literal = findPlaces(hint.city, lang, {literalOnly:true});
+    const names = new Set(hint.city.split(/[,;()]/u).map(key));
+    const places = literal.places.filter(place =>
+      [place.name, place.ascii_name, place.name_ru, place.name_en, place.name_de, place.name_nl]
+        .some(name => name && names.has(key(name))));
+    if (places.length) candidates.push({hint, match:{...literal, places, ambiguous:places.length > 1}});
+  }
+  if (candidates.length < 2) return candidates[0];
+  const places = new Map(candidates.flatMap(({match})=>match.places).map(place => [place.id, place]));
+  return {
+    hint:{metric:null, conflicts:[...new Set(candidates.flatMap(({hint})=>hint.conflicts))],
+      blocked:[...new Set(candidates.flatMap(({hint})=>hint.blocked))]},
+    match:{...candidates[0].match, places:[...places.values()].slice(0,8), ambiguous:true, exact:false},
   };
 }
 async function searchForecast(query, lang) {
@@ -136,24 +156,28 @@ async function searchForecast(query, lang) {
   // A full catalog name can contain a word that also describes the weather.
   const literal = parsed.recognized && parsed.city ? findPlaces(query, lang, {literalOnly:true}) : null;
   const isLiteral = Boolean(literal?.exact);
+  const recovered = isLiteral ? null : recoverLiteralCity(parsed.literalCityHints, lang);
+  const filters = recovered ? {...parsed, ...recovered.hint} : parsed;
   const city = isLiteral || !parsed.recognized ? query : parsed.city;
+  const conflicts = isLiteral ? [] : filters.conflicts;
+  const blocked = isLiteral ? [] : filters.blocked;
   const intent = {};
   if (!isLiteral) {
     for (const key of ['days', 'dayOffset', 'weekday', 'metric']) {
-      if (parsed[key] != null) intent[key] = parsed[key];
+      if (filters[key] != null) intent[key] = filters[key];
     }
   }
   if (!city) {
-    if (!Object.keys(intent).length && parsed.recognized) intent.dayOffset = 0;
-    return {results:[], intent, cityRequested:false, ambiguous:false, exact:false};
+    if (!Object.keys(intent).length && parsed.recognized && !conflicts.length && !blocked.length) intent.dayOffset = 0;
+    return {results:[], intent, conflicts, blocked, cityRequested:false, ambiguous:false, exact:false};
   }
 
-  const match = isLiteral ? literal : findPlaces(city, lang);
+  const match = isLiteral ? literal : recovered?.match ?? findPlaces(city, lang);
   let {ambiguous, exact} = match;
   let results = match.places.map(place => placeResult(place, lang));
   // Keep the existing geocoder fallback for plain city and postal-code searches.
   // Natural-language queries are resolved locally and never sent to the provider.
-  const fallback = !parsed.recognized && searchTerms(query)[0];
+  const fallback = !parsed.recognized && !match.issue && !ambiguous && searchTerms(query)[0];
   if (!results.length && fallback && fallback.length >= 3) {
     results = (await cache.geocode(fallback, lang))
       .filter(p => Number.isSafeInteger(p.id) && typeof p.name === 'string' &&
@@ -166,8 +190,11 @@ async function searchForecast(query, lang) {
         };
       });
     ambiguous = results.length > 1;
+    exact = results.length === 1;
   }
-  return {results:results.map(place => ({...place, ...intent})), intent, cityRequested:true, ambiguous, exact};
+  const areas = match.areas.map(({code, region}) => ({code, region, country:countryName(code.slice(0,2), lang)}));
+  return {results:results.map(place => ({...place, ...intent})), intent, conflicts, blocked,
+    cityRequested:true, ambiguous, exact, locationIssue:match.issue, areas};
 }
 function forecastPlace(query) {
   if (query.has('id')) {

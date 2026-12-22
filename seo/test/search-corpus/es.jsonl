@@ -1,0 +1,123 @@
+{"q":"Tiempo en Madrid","tags":["city"],"expect":{"city":"Madrid"}}
+{"q":"El tiempo en Santiago de Compostela, Galicia","tags":["city"],"expect":{"city":"Santiago de Compostela Galicia"}}
+{"q":"Previsión para Alcalá de Henares, Comunidad de Madrid","tags":["city"],"expect":{"city":"Alcalá de Henares Comunidad de Madrid"}}
+{"q":"Pronóstico en Granada, Andalucía","tags":["city"],"expect":{"city":"Granada Andalucía"}}
+{"q":"Panamá, Ciudad de Panamá, clima","tags":["city"],"expect":{"city":"Panamá Ciudad de Panamá"}}
+{"q":"El tiempo para San Sebastián, País Vasco","tags":["city"],"expect":{"city":"San Sebastián País Vasco"}}
+{"q":"Valencia, España, previsión","tags":["city"],"expect":{"city":"Valencia España"}}
+{"q":"Cómo está el tiempo en Valencia, Venezuela","tags":["city"],"expect":{"city":"Valencia Venezuela"}}
+{"q":"El tiempo en Las Palmas de Gran Canaria","tags":["city"],"expect":{"city":"Las Palmas de Gran Canaria"}}
+{"q":"Clima de La Paz, Bolivia","tags":["city"],"expect":{"city":"La Paz Bolivia"}}
+{"q":"Pronóstico en San Cristóbal de las Casas","tags":["city"],"expect":{"city":"San Cristóbal de las Casas"}}
+{"q":"Tiempo por horas en Palma de Mallorca","tags":["city"],"expect":{"city":"Palma de Mallorca"}}
+{"q":"El tiempo de El Puerto de Santa María, Cádiz","tags":["city"],"expect":{"city":"El Puerto de Santa María Cádiz"}}
+{"q":"El clima en Los Ángeles, California","tags":["city"],"expect":{"city":"Los Ángeles California"}}
+{"q":"Predicción meteorológica para Ciudad de México, México","tags":["city"],"expect":{"city":"Ciudad de México México"}}
+{"q":"Montevideo, Uruguay, pronóstico meteorológico","tags":["city"],"expect":{"city":"Montevideo Uruguay"}}
+{"q":"Toledo, Castilla-La Mancha","tags":["city"],"expect":{"city":"Toledo Castilla-La Mancha"}}
+{"q":"Barcelona","tags":["city"],"expect":{"city":"Barcelona"}}
+{"q":"Buenos Aires, Argentina, tiempo por horas","tags":["city"],"expect":{"city":"Buenos Aires Argentina"}}
+{"q":"Las Rozas de Madrid, previsión del tiempo","tags":["city"],"expect":{"city":"Las Rozas de Madrid"}}
+{"q":"¿Qué tiempo hace ahora mismo?","tags":["day","colloquial"],"expect":{"city":"","dayOffset":0}}
+{"q":"El tiempo en Bilbao mañana por la mañana","tags":["day"],"expect":{"city":"Bilbao","dayOffset":1}}
+{"q":"Tiempo esta noche en Murcia","tags":["day"],"expect":{"city":"Murcia","dayOffset":0}}
+{"q":"Pasado mañana, el tiempo en Oviedo","tags":["day","order"],"expect":{"city":"Oviedo","dayOffset":2}}
+{"q":"¿Cómo está el tiempo hoy en Santander?","tags":["day"],"expect":{"city":"Santander","dayOffset":0}}
+{"q":"¿Qué tiempo hará mañana en Gijón?","tags":["day"],"expect":{"city":"Gijón","dayOffset":1}}
+{"q":"Tiempo en León el lunes","tags":["weekday"],"expect":{"city":"León","weekday":1}}
+{"q":"Martes, clima en Salamanca","tags":["weekday"],"expect":{"city":"Salamanca","weekday":2}}
+{"q":"El miércoles, pronóstico para Segovia","tags":["weekday"],"expect":{"city":"Segovia","weekday":3}}
+{"q":"El tiempo en Zamora el próximo jueves","tags":["weekday"],"expect":{"city":"Zamora","weekday":4}}
+{"q":"El tiempo el viernes","tags":["weekday"],"expect":{"city":"","weekday":5}}
+{"q":"Ávila pronóstico este sábado","tags":["weekday"],"expect":{"city":"Ávila","weekday":6}}
+{"q":"Tiempo el domingo en Soria","tags":["weekday"],"expect":{"city":"Soria","weekday":0}}
+{"q":"Tiempo en Logroño dentro de tres días","tags":["day","number"],"expect":{"city":"Logroño","dayOffset":3}}
+{"q":"Pronóstico en 4 días para Zaragoza","tags":["day","number"],"expect":{"city":"Zaragoza","dayOffset":4}}
+{"q":"Tiempo en Huesca dentro de una semana","tags":["day","number"],"expect":{"city":"Huesca","dayOffset":7}}
+{"q":"En diez días, clima en Teruel","tags":["day","number"],"expect":{"city":"Teruel","dayOffset":10}}
+{"q":"Previsión dentro de trece días en Lérida","tags":["day","number"],"expect":{"city":"Lérida","dayOffset":13}}
+{"q":"Tiempo en Tarragona ahora","tags":["day","current"],"expect":{"city":"Tarragona","dayOffset":0}}
+{"q":"¿Qué clima hay en Reus actualmente?","tags":["day","current"],"expect":{"city":"Reus","dayOffset":0}}
+{"q":"Tiempo en Girona para un día","tags":["period","number"],"expect":{"city":"Girona","days":1}}
+{"q":"Dime el tiempo para tres días","tags":["period","number"],"expect":{"city":"","days":3}}
+{"q":"5 días de tiempo en Castellón de la Plana","tags":["period","number"],"expect":{"city":"Castellón de la Plana","days":5}}
+{"q":"Clima para ocho días en Alicante","tags":["period","number"],"expect":{"city":"Alicante","days":8}}
+{"q":"Diecisiete días de pronóstico en Benidorm","tags":["period","number"],"expect":{"city":"Benidorm","days":17}}
+{"q":"El tiempo en Cartagena para veintitrés días","tags":["period","number"],"expect":{"city":"Cartagena","days":23}}
+{"q":"Veintinueve días de tiempo para Lorca","tags":["period","number"],"expect":{"city":"Lorca","days":29}}
+{"q":"Tiempo en Almería para treinta y siete días","tags":["period","number"],"expect":{"city":"Almería","days":37}}
+{"q":"Pronóstico en Cádiz a 46 días","tags":["period","number"],"expect":{"city":"Cádiz","days":46}}
+{"q":"Previsión a doce días para Tarifa","tags":["period","number"],"expect":{"city":"Tarifa","days":12}}
+{"q":"El tiempo en Málaga la próxima semana","tags":["period"],"expect":{"city":"Málaga","days":7}}
+{"q":"Pronóstico semanal en Marbella","tags":["period"],"expect":{"city":"Marbella","days":7}}
+{"q":"El tiempo para dos semanas","tags":["period"],"expect":{"city":"","days":14}}
+{"q":"Tiempo para una quincena en Estepona","tags":["period"],"expect":{"city":"Estepona","days":14}}
+{"q":"Previsión para medio mes en Fuengirola","tags":["period"],"expect":{"city":"Fuengirola","days":15}}
+{"q":"El tiempo por un mes en Gibraltar","tags":["period"],"expect":{"city":"Gibraltar","days":30}}
+{"q":"Previsión mensual para Ronda","tags":["period"],"expect":{"city":"Ronda","days":30}}
+{"q":"Tiempo en Jaén para las próximas cuatro semanas","tags":["period"],"expect":{"city":"Jaén","days":28}}
+{"q":"Pronóstico para cinco semanas en Córdoba","tags":["period"],"expect":{"city":"Córdoba","days":35}}
+{"q":"Para catorce días, Sevilla, tiempo","tags":["period","order"],"expect":{"city":"Sevilla","days":14}}
+{"q":"Velocidad del viento en Huelva","tags":["metric"],"expect":{"city":"Huelva","metric":"wind"}}
+{"q":"Ráfagas de viento mañana en Elche","tags":["metric"],"expect":{"city":"Elche","metric":"wind","dayOffset":1}}
+{"q":"Viento hoy en Denia","tags":["metric"],"expect":{"city":"Denia","metric":"wind","dayOffset":0}}
+{"q":"¿Va a llover mañana en Ibiza?","tags":["metric"],"expect":{"city":"Ibiza","metric":"rain","dayOffset":1}}
+{"q":"Probabilidad de lluvia en Formentera hoy","tags":["metric"],"expect":{"city":"Formentera","metric":"rain","dayOffset":0}}
+{"q":"Precipitaciones en Santiago de Chile","tags":["metric"],"expect":{"city":"Santiago de Chile","metric":"rain"}}
+{"q":"Nieve en Bariloche el domingo","tags":["metric"],"expect":{"city":"Bariloche","metric":"rain","weekday":0}}
+{"q":"Presión atmosférica en Mendoza","tags":["metric"],"expect":{"city":"Mendoza","metric":"pressure"}}
+{"q":"Presión barométrica ahora en Rosario","tags":["metric"],"expect":{"city":"Rosario","metric":"pressure","dayOffset":0}}
+{"q":"Humedad relativa en Cusco","tags":["metric"],"expect":{"city":"Cusco","metric":"humidity"}}
+{"q":"Humedad pasado mañana en Lima","tags":["metric"],"expect":{"city":"Lima","metric":"humidity","dayOffset":2}}
+{"q":"Temperaturas en Arequipa","tags":["metric"],"expect":{"city":"Arequipa","metric":"temp"}}
+{"q":"¿Cuántos grados hará mañana en Quito?","tags":["metric"],"expect":{"city":"Quito","metric":"temp","dayOffset":1}}
+{"q":"¿Cuántos grados va a hacer pasado mañana en Guayaquil?","tags":["metric"],"expect":{"city":"Guayaquil","metric":"temp","dayOffset":2}}
+{"q":"Sensación térmica en Bogotá","tags":["metric"],"expect":{"city":"Bogotá","metric":"feels"}}
+{"q":"Temperatura percibida hoy en Medellín","tags":["metric"],"expect":{"city":"Medellín","metric":"feels","dayOffset":0}}
+{"q":"¿A qué hora es el amanecer en Cali?","tags":["metric"],"expect":{"city":"Cali","metric":"sun"}}
+{"q":"Puesta del sol el viernes en Barranquilla","tags":["metric"],"expect":{"city":"Barranquilla","metric":"sun","weekday":5}}
+{"q":"Lluvia para siete días en Santa Marta","tags":["metric","period"],"expect":{"city":"Santa Marta","metric":"rain","days":7}}
+{"q":"Temperatura para dos semanas en Maracaibo","tags":["metric","period"],"expect":{"city":"Maracaibo","metric":"temp","days":14}}
+{"q":"Prnóstico en Madrd mañana","tags":["typo"],"expect":{"city":"Madrd","dayOffset":1}}
+{"q":"Preson atmosférica en Monterrey","tags":["typo"],"expect":{"city":"Monterrey","metric":"pressure"}}
+{"q":"Humedda en Guadalajara","tags":["typo"],"expect":{"city":"Guadalajara","metric":"humidity"}}
+{"q":"Tiempo para sieta días en Querétaro","tags":["typo"],"expect":{"city":"Querétaro","days":7}}
+{"q":"Previsión para catorse días en Puebla","tags":["typo"],"expect":{"city":"Puebla","days":14}}
+{"q":"Tiempo zavtra en Moskve","tags":["transliteration"],"expect":{"city":"Moskve","dayOffset":1}}
+{"q":"Pohoda v Kyievi hoy","tags":["transliteration"],"expect":{"city":"Kyievi","dayOffset":0}}
+{"q":"Velocidad del viento tomorrow en Veracruz","tags":["mixed"],"expect":{"city":"Veracruz","metric":"wind","dayOffset":1}}
+{"q":"Lluvia today en Oaxaca","tags":["mixed"],"expect":{"city":"Oaxaca","metric":"rain","dayOffset":0}}
+{"q":"El tiempo en Acapulco for two weeks","tags":["mixed"],"expect":{"city":"Acapulco","days":14}}
+{"q":"Météo mañana en Campeche","tags":["mixed"],"expect":{"city":"Campeche","dayOffset":1}}
+{"q":"Humidity el miércoles en Mérida","tags":["mixed"],"expect":{"city":"Mérida","metric":"humidity","weekday":3}}
+{"q":"Cancún, Quintana Roo: hoy presión","tags":["order"],"expect":{"city":"Cancún Quintana Roo","dayOffset":0,"metric":"pressure"}}
+{"q":"Temperatura, Chetumal, 30 días","tags":["order"],"expect":{"city":"Chetumal","metric":"temp","days":30}}
+{"q":"Boletos de autobús para Madrid","tags":["negative"],"expect":{"city":"Boletos de autobús para Madrid","days":null,"dayOffset":null,"metric":null,"recognized":false}}
+{"q":"Receta de tortilla","tags":["negative"],"expect":{"city":"Receta de tortilla","days":null,"dayOffset":null,"metric":null,"recognized":false}}
+{"q":"Zzqjxvb","tags":["negative"],"expect":{"city":"Zzqjxvb","days":null,"dayOffset":null,"metric":null,"recognized":false}}
+{"q":"???","tags":["negative"],"expect":{"city":"???","days":null,"dayOffset":null,"metric":null,"recognized":false}}
+{"q":"Cambiar la rueda de una bicicleta","tags":["negative"],"expect":{"city":"Cambiar la rueda de una bicicleta","days":null,"dayOffset":null,"metric":null,"recognized":false}}
+{"q":"Tiempo para 90 días en Albacete","tags":["negative"],"expect":{"days":null,"dayOffset":null}}
+{"q":"Tiempo para 0 días en Cuenca","tags":["negative"],"expect":{"days":null,"dayOffset":null}}
+{"q":"Tiempo para 1,5 días en Guadalajara","tags":["negative"],"expect":{"days":null,"dayOffset":null}}
+{"q":"El tiempo en Almagro la semana pasada","tags":["negative"],"expect":{"days":null,"dayOffset":null}}
+{"q":"El tiempo ayer en Talavera de la Reina","tags":["negative"],"expect":{"dayOffset":null}}
+{"q":"Tiempo para Ciudad Real para siete días o dos semanas","tags":["conflict","negative"],"expect":{"city":"Ciudad Real","days":null,"conflicts":["days"]}}
+{"q":"El tiempo en Aranjuez hoy o mañana","tags":["conflict","negative"],"expect":{"city":"Aranjuez","dayOffset":null,"conflicts":["dayOffset"]}}
+{"q":"El tiempo en Chinchón el lunes o el martes","tags":["conflict","negative"],"expect":{"city":"Chinchón","weekday":null,"conflicts":["weekday"]}}
+{"q":"Viento o lluvia en Getafe","tags":["conflict","negative"],"expect":{"city":"Getafe","metric":null,"conflicts":["metric"]}}
+{"q":"El tiempo en Leganés, no mañana","tags":["negative","negation"],"expect":{"city":"Leganés","dayOffset":null}}
+{"q":"Tiempo en Fuenlabrada la semana siguiente, siete días","tags":["deduplication"],"expect":{"city":"Fuenlabrada","days":7}}
+{"q":"El tiempo en Guadalajara","tags":["city","ambiguous"],"expect":{"city":"Guadalajara"}}
+{"q":"Guadalajara, Jalisco, México, tiempo","tags":["city","ambiguous"],"expect":{"city":"Guadalajara Jalisco México"}}
+{"q":"¿Necesito paraguas para el viernes en Córdoba?","tags":["colloquial","metric"],"expect":{"city":"Córdoba","metric":"rain","weekday":5}}
+{"q":"¿Llueve hoy en Mérida?","tags":["colloquial","metric"],"expect":{"city":"Mérida","metric":"rain","dayOffset":0}}
+{"q":"¿Habrá bochorno mañana en San José?","tags":["colloquial","metric"],"expect":{"city":"San José","metric":"humidity","dayOffset":1}}
+{"q":"¿Ventoso pasado mañana en San Luis Potosí?","tags":["colloquial","metric"],"expect":{"city":"San Luis Potosí","metric":"wind","dayOffset":2}}
+{"q":"¿Hará calor esta noche en Monterrey?","tags":["colloquial","metric"],"expect":{"city":"Monterrey","metric":"temp","dayOffset":0}}
+{"q":"Aguacero zavtra en Odessa","tags":["mixed","transliteration","metric"],"expect":{"city":"Odessa","metric":"rain","dayOffset":1}}
+{"q":"Burgos tiempo para siete días, mañana ráfagas","tags":["metric","period","order"],"expect":{"city":"Burgos","days":7,"dayOffset":1,"metric":"wind"}}
+{"q":"Tiempo en Bilbao para siete o catorce días","tags":["conflict","negative"],"expect":{"city":"Bilbao","days":null,"conflicts":["days"]}}
+{"q":"Tiempo para 7 a 14 días en Madrid","tags":["conflict","negative","range"],"expect":{"city":"Madrid","days":null,"conflicts":["days"]}}
+{"q":"Tiempo para 7–14 días en Barcelona","tags":["conflict","negative","range"],"expect":{"city":"Barcelona","days":null,"conflicts":["days"]}}
+{"q":"Sin lluvia, viento mañana en Pamplona","tags":["negative","negation"],"expect":{"city":"Pamplona","dayOffset":1,"metric":"wind"}}

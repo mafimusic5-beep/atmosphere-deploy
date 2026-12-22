@@ -1,0 +1,116 @@
+{"q":"Como vai estar o tempo amanhã?","tags":["relative-day","colloquial"],"expect":{"city":"","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Depois de amanhã, previsão para Curitiba","tags":["city","relative-day","reordered"],"expect":{"city":"Curitiba","days":null,"dayOffset":2,"weekday":null,"metric":null}}
+{"q":"Hoje em Braga, como estará o tempo?","tags":["city","relative-day","colloquial","reordered"],"expect":{"city":"Braga","days":null,"dayOffset":0,"weekday":null,"metric":null}}
+{"q":"Tempo em Porto Alegre amanhã de manhã","tags":["city","relative-day"],"expect":{"city":"Porto Alegre","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Qual é a previsão para esta manhã em Évora?","tags":["city","relative-day","colloquial"],"expect":{"city":"Évora","days":null,"dayOffset":0,"weekday":null,"metric":null}}
+{"q":"Hoje à noite, o tempo em Natal","tags":["city","relative-day","reordered"],"expect":{"city":"Natal","days":null,"dayOffset":0,"weekday":null,"metric":null}}
+{"q":"Agora mesmo, previsão em Castelo Branco","tags":["city","relative-day","reordered"],"expect":{"city":"Castelo Branco","days":null,"dayOffset":0,"weekday":null,"metric":null}}
+{"q":"Daqui a três dias, tempo em Ponta Delgada","tags":["city","relative-day","written-number","reordered"],"expect":{"city":"Ponta Delgada","days":null,"dayOffset":3,"weekday":null,"metric":null}}
+{"q":"Previsão em Teresina daqui a 5 dias","tags":["city","relative-day"],"expect":{"city":"Teresina","days":null,"dayOffset":5,"weekday":null,"metric":null}}
+{"q":"Daqui a uma semana, previsão em Aracaju","tags":["city","relative-day","written-number","reordered"],"expect":{"city":"Aracaju","days":null,"dayOffset":7,"weekday":null,"metric":null}}
+{"q":"Previsão de domingo em Porto","tags":["city","weekday"],"expect":{"city":"Porto","days":null,"dayOffset":null,"weekday":0,"metric":null}}
+{"q":"Temperatura na terça-feira em Valença","tags":["city","weekday","metric"],"expect":{"city":"Valença","days":null,"dayOffset":null,"weekday":2,"metric":"temp"}}
+{"q":"Na quinta-feira, tempo em Maceió","tags":["city","weekday","reordered"],"expect":{"city":"Maceió","days":null,"dayOffset":null,"weekday":4,"metric":null}}
+{"q":"Previsão por hora na sexta-feira em Luanda","tags":["city","weekday"],"expect":{"city":"Luanda","days":null,"dayOffset":null,"weekday":5,"metric":null}}
+{"q":"No sábado, previsão em Viseu","tags":["city","weekday","reordered"],"expect":{"city":"Viseu","days":null,"dayOffset":null,"weekday":6,"metric":null}}
+{"q":"Previsão de segunda-feira para Aveiro","tags":["city","weekday"],"expect":{"city":"Aveiro","days":null,"dayOffset":null,"weekday":1,"metric":null}}
+{"q":"Na quarta-feira em Bragança, vai chover?","tags":["city","weekday","metric","colloquial","reordered"],"expect":{"city":"Bragança","days":null,"dayOffset":null,"weekday":3,"metric":"rain"}}
+{"q":"Previsão para os próximos sete dias","tags":["duration","written-number"],"expect":{"city":"","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Tempo em Santarém para duas semanas","tags":["city","duration","written-number"],"expect":{"city":"Santarém","days":14,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Previsão para um mês em Belém","tags":["city","duration","written-number"],"expect":{"city":"Belém","days":30,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Tempo da próxima semana em Sintra","tags":["city","duration","colloquial"],"expect":{"city":"Sintra","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Previsão semanal para Setúbal","tags":["city","duration"],"expect":{"city":"Setúbal","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Uma quinzena de previsão em Coimbra","tags":["city","duration","colloquial"],"expect":{"city":"Coimbra","days":14,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Tempo para meio mês em Funchal","tags":["city","duration","colloquial"],"expect":{"city":"Funchal","days":15,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Belo Horizonte, previsão de 30 dias","tags":["city","duration","reordered"],"expect":{"city":"Belo Horizonte","days":30,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Tempo para vinte e um dias em Florianópolis","tags":["city","duration","written-number"],"expect":{"city":"Florianópolis","days":21,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Quatorze dias de previsão para Lisboa","tags":["city","duration","written-number","reordered"],"expect":{"city":"Lisboa","days":14,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Catorze dias de previsão em Viana do Castelo","tags":["city","duration","written-number"],"expect":{"city":"Viana do Castelo","days":14,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Previsão em Manaus para três semanas","tags":["city","duration","written-number"],"expect":{"city":"Manaus","days":21,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Previsão de 46 dias em Niterói","tags":["city","duration"],"expect":{"city":"Niterói","days":46,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Previsão em Guarda por dezasseis dias","tags":["city","duration","written-number"],"expect":{"city":"Guarda","days":16,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Maringá — previsão para dezesseis dias","tags":["city","duration","written-number","reordered"],"expect":{"city":"Maringá","days":16,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Tempo em Beja para os próximos nove dias","tags":["city","duration","written-number"],"expect":{"city":"Beja","days":9,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Os próximos 24 dias em Vila Real, previsão do tempo","tags":["city","duration","reordered"],"expect":{"city":"Vila Real","days":24,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Previsão mensal em Viseu","tags":["city","duration"],"expect":{"city":"Viseu","days":30,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Pressão atmosférica hoje em São Paulo","tags":["city","relative-day","metric"],"expect":{"city":"São Paulo","days":null,"dayOffset":0,"weekday":null,"metric":"pressure"}}
+{"q":"Humidade do ar amanhã em Faro","tags":["city","relative-day","metric"],"expect":{"city":"Faro","days":null,"dayOffset":1,"weekday":null,"metric":"humidity"}}
+{"q":"Quantos graus vai fazer amanhã em Franca?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Franca","days":null,"dayOffset":1,"weekday":null,"metric":"temp"}}
+{"q":"Será que vai chover depois de amanhã em Maputo?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Maputo","days":null,"dayOffset":2,"weekday":null,"metric":"rain"}}
+{"q":"Rajadas de vento nos próximos 7 dias em Peniche","tags":["city","duration","metric"],"expect":{"city":"Peniche","days":7,"dayOffset":null,"weekday":null,"metric":"wind"}}
+{"q":"Nascer do sol em Vila Nova de Gaia amanhã","tags":["city","relative-day","metric"],"expect":{"city":"Vila Nova de Gaia","days":null,"dayOffset":1,"weekday":null,"metric":"sun"}}
+{"q":"Sensação térmica agora em Recife","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Recife","days":null,"dayOffset":0,"weekday":null,"metric":"feels"}}
+{"q":"Qual é a velocidade do vento em Cascais hoje?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Cascais","days":null,"dayOffset":0,"weekday":null,"metric":"wind"}}
+{"q":"Na quarta-feira, ventos em Campinas","tags":["city","weekday","metric","inflection","reordered"],"expect":{"city":"Campinas","days":null,"dayOffset":null,"weekday":3,"metric":"wind"}}
+{"q":"Vai nevar amanhã em Bragança?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Bragança","days":null,"dayOffset":1,"weekday":null,"metric":"rain"}}
+{"q":"Precipitação em Figueira da Foz para duas semanas","tags":["city","duration","metric","written-number"],"expect":{"city":"Figueira da Foz","days":14,"dayOffset":null,"weekday":null,"metric":"rain"}}
+{"q":"Chance de chuva em Santos na sexta-feira","tags":["city","weekday","metric","colloquial"],"expect":{"city":"Santos","days":null,"dayOffset":null,"weekday":5,"metric":"rain"}}
+{"q":"Pressão barométrica em Fortaleza depois de amanhã","tags":["city","relative-day","metric"],"expect":{"city":"Fortaleza","days":null,"dayOffset":2,"weekday":null,"metric":"pressure"}}
+{"q":"Agora, umidade relativa em Uberlândia","tags":["city","relative-day","metric","reordered"],"expect":{"city":"Uberlândia","days":null,"dayOffset":0,"weekday":null,"metric":"humidity"}}
+{"q":"Pôr do sol hoje em Praia","tags":["city","relative-day","metric"],"expect":{"city":"Praia","days":null,"dayOffset":0,"weekday":null,"metric":"sun"}}
+{"q":"Mostre a pressão atmosférica da próxima semana em Palmela","tags":["city","duration","metric","colloquial"],"expect":{"city":"Palmela","days":7,"dayOffset":null,"weekday":null,"metric":"pressure"}}
+{"q":"Temperaturas em São Luís para onze dias","tags":["city","duration","metric","written-number"],"expect":{"city":"São Luís","days":11,"dayOffset":null,"weekday":null,"metric":"temp"}}
+{"q":"Vai ventar amanhã em Itajaí?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Itajaí","days":null,"dayOffset":1,"weekday":null,"metric":"wind"}}
+{"q":"Vai esfriar amanhã em São Joaquim?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"São Joaquim","days":null,"dayOffset":1,"weekday":null,"metric":"temp"}}
+{"q":"Será que cai chuva hoje em Goiânia?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Goiânia","days":null,"dayOffset":0,"weekday":null,"metric":"rain"}}
+{"q":"Umidade em Picos, Piauí","tags":["city","metric","region"],"expect":{"city":"Picos, Piauí","days":null,"dayOffset":null,"weekday":null,"metric":"humidity"}}
+{"q":"Previsão horária em Tomar","tags":["city","metric"],"expect":{"city":"Tomar","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true}}
+{"q":"Está calor em Ribeirão Preto agora?","tags":["city","relative-day","metric","colloquial"],"expect":{"city":"Ribeirão Preto","days":null,"dayOffset":0,"weekday":null,"metric":"temp"}}
+{"q":"Como fica o tempo em Fafe?","tags":["city","colloquial"],"expect":{"city":"Fafe","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true}}
+{"q":"São João da Madeira","tags":["city","literal"],"expect":{"city":"São João da Madeira","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"Previsão em Alcácer do Sal","tags":["city","literal"],"expect":{"city":"Alcácer do Sal","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true}}
+{"q":"Tempo em Lisboa, Portugal","tags":["city","country"],"expect":{"city":"Lisboa, Portugal","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true}}
+{"q":"Previsão em Paris, Texas, Estados Unidos, amanhã","tags":["city","relative-day","region","country"],"expect":{"city":"Paris, Texas, Estados Unidos","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Ontário, London, previsão para a próxima semana","tags":["city","duration","region","reordered"],"expect":{"city":"Ontário, London","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Tempo em São José, Santa Catarina, Brasil","tags":["city","region","country"],"expect":{"city":"São José, Santa Catarina, Brasil","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true}}
+{"q":"Pressão depois de amanhã em Genebra, Suíça","tags":["city","relative-day","metric","country","reordered"],"expect":{"city":"Genebra, Suíça","days":null,"dayOffset":2,"weekday":null,"metric":"pressure"}}
+{"q":"Madri, Espanha — temperatura para um mês","tags":["city","duration","metric","country"],"expect":{"city":"Madri, Espanha","days":30,"dayOffset":null,"weekday":null,"metric":"temp"}}
+{"q":"Chuva amanhã em Las Vegas, Nevada","tags":["city","relative-day","metric","region","reordered"],"expect":{"city":"Las Vegas, Nevada","days":null,"dayOffset":1,"weekday":null,"metric":"rain"}}
+{"q":"Temperatura amanhã em A Coruña","tags":["city","relative-day","metric","literal"],"expect":{"city":"A Coruña","days":null,"dayOffset":1,"weekday":null,"metric":"temp"}}
+{"q":"Previsão em Vitória, Espírito Santo, para 21 dias","tags":["city","duration","region"],"expect":{"city":"Vitória, Espírito Santo","days":21,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Santiago do Cacém, Setúbal","tags":["city","region"],"expect":{"city":"Santiago do Cacém, Setúbal","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"Previsão para Sao Joao del Rei amanhã","tags":["city","relative-day","transliteration"],"expect":{"city":"Sao Joao del Rei","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Pressão em Kyiv, Ucrânia, amanhã","tags":["city","relative-day","metric","transliteration","country"],"expect":{"city":"Kyiv, Ucrânia","days":null,"dayOffset":1,"weekday":null,"metric":"pressure"}}
+{"q":"Temperatura em Lodz esta manhã","tags":["city","relative-day","metric","transliteration"],"expect":{"city":"Lodz","days":null,"dayOffset":0,"weekday":null,"metric":"temp"}}
+{"q":"Tempo em Moskva para duas semanas","tags":["city","duration","transliteration","written-number"],"expect":{"city":"Moskva","days":14,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Previsão em London amanhã","tags":["city","relative-day","mixed"],"expect":{"city":"London","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Madrid — previsão next week","tags":["city","duration","mixed","reordered"],"expect":{"city":"Madrid","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Amanhã humidity em Dublin","tags":["city","relative-day","metric","mixed","reordered"],"expect":{"city":"Dublin","days":null,"dayOffset":1,"weekday":null,"metric":"humidity"}}
+{"q":"Tempo Friday em Bergen","tags":["city","weekday","mixed"],"expect":{"city":"Bergen","days":null,"dayOffset":null,"weekday":5,"metric":null}}
+{"q":"Chance de rain amanhã em Salvador","tags":["city","relative-day","metric","mixed"],"expect":{"city":"Salvador","days":null,"dayOffset":1,"weekday":null,"metric":"rain"}}
+{"q":"Tokyo — air pressure hoje","tags":["city","relative-day","metric","mixed","reordered"],"expect":{"city":"Tokyo","days":null,"dayOffset":0,"weekday":null,"metric":"pressure"}}
+{"q":"Sevilha, weather for a month","tags":["city","duration","mixed"],"expect":{"city":"Sevilha","days":30,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Wind em Milão daqui a dois dias","tags":["city","relative-day","metric","mixed","written-number"],"expect":{"city":"Milão","days":null,"dayOffset":2,"weekday":null,"metric":"wind"}}
+{"q":"Previsão em Barcelona tomorow","tags":["city","relative-day","mixed","typo"],"expect":{"city":"Barcelona","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Portimão amanhã, qual a prevsão?","tags":["city","relative-day","typo","reordered"],"expect":{"city":"Portimão","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Humiddae em Albufeira amanhã","tags":["city","relative-day","metric","typo"],"expect":{"city":"Albufeira","days":null,"dayOffset":1,"weekday":null,"metric":"humidity"}}
+{"q":"Precipitacão em Botucatu hoje","tags":["city","relative-day","metric","typo"],"expect":{"city":"Botucatu","days":null,"dayOffset":0,"weekday":null,"metric":"rain"}}
+{"q":"Tempo em Leiria por quatorde dias","tags":["city","duration","typo","written-number"],"expect":{"city":"Leiria","days":14,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Depois de amanhã, previsão em Rie de Janeiro","tags":["city","relative-day","typo","reordered"],"expect":{"city":"Rie de Janeiro","days":null,"dayOffset":2,"weekday":null,"metric":null}}
+{"q":"Preivisão em Campo Grande pra um mês","tags":["city","duration","typo","colloquial"],"expect":{"city":"Campo Grande","days":30,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Temperautra em Caruaru daqui a dois dias","tags":["city","relative-day","metric","typo","written-number"],"expect":{"city":"Caruaru","days":null,"dayOffset":2,"weekday":null,"metric":"temp"}}
+{"q":"passagem de ônibus para Belém","tags":["negative","off-topic"],"expect":{"days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"receita de bacalhau com batatas","tags":["negative","off-topic"],"expect":{"days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"código postal 1100-008","tags":["negative","literal"],"expect":{"days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"Como renovar o passaporte brasileiro?","tags":["negative","off-topic"],"expect":{"days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"2070 estimativa de população","tags":["negative","off-topic"],"expect":{"days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"endereço do museu em Óbidos","tags":["negative","off-topic"],"expect":{"days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"Previsão para 60 dias em Joinville","tags":["city","negative","unsupported"],"expect":{"city":"Joinville","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true,"blocked":["days"]}}
+{"q":"Tempo para zero dias em Macapá","tags":["city","negative","unsupported"],"expect":{"city":"Macapá","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true,"blocked":["days"]}}
+{"q":"Previsão para 7 ou 14 dias em Lagos","tags":["city","conflict","negative"],"expect":{"city":"Lagos","days":null,"dayOffset":null,"weekday":null,"metric":null,"conflicts":["days"]}}
+{"q":"Tempo amanhã ou depois de amanhã em Olinda","tags":["city","conflict","negative"],"expect":{"city":"Olinda","days":null,"dayOffset":null,"weekday":null,"metric":null,"conflicts":["dayOffset"]}}
+{"q":"Previsão em Loulé na quarta ou sexta-feira","tags":["city","conflict","negative"],"expect":{"city":"Loulé","days":null,"dayOffset":null,"weekday":null,"metric":null,"conflicts":["weekday"]}}
+{"q":"Pressão ou humidade em Tavira amanhã","tags":["city","relative-day","conflict","negative"],"expect":{"city":"Tavira","days":null,"dayOffset":1,"weekday":null,"metric":null,"conflicts":["metric"]}}
+{"q":"Tempo em Arraiolos por sete dias, uma semana","tags":["city","duration","equivalent","written-number"],"expect":{"city":"Arraiolos","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Tempo amanhã em Gravataí, tomorrow","tags":["city","relative-day","equivalent","mixed"],"expect":{"city":"Gravataí","days":null,"dayOffset":1,"weekday":null,"metric":null}}
+{"q":"Previsão da semana passada em Angra do Heroísmo","tags":["city","negative","past"],"expect":{"city":"Angra do Heroísmo","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":true,"blocked":["days"]}}
+{"q":"Previsão em Porto, não amanhã","tags":["city","negative","negation"],"expect":{"city":"Porto","days":null,"dayOffset":null,"weekday":null,"metric":null,"blocked":["dayOffset"]}}
+{"q":"Previsão em Porto, não para sete dias mas para quatorze dias","tags":["city","duration","negation","correction","written-number"],"expect":{"city":"Porto","days":14,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Não hoje, mas depois de amanhã: previsão em Praia","tags":["city","relative-day","negation","correction"],"expect":{"city":"Praia","days":null,"dayOffset":2,"weekday":null,"metric":null}}
+{"q":"Serra de Guanarubo","tags":["city","negative","fake"],"expect":{"city":"Serra de Guanarubo","days":null,"dayOffset":null,"weekday":null,"metric":null,"recognized":false}}
+{"q":"Previsão em Coimbra entre sete e catorze dias","tags":["city","conflict","negative","range","written-number"],"expect":{"city":"Coimbra","days":null,"dayOffset":null,"weekday":null,"metric":null,"conflicts":["days"]}}
+{"q":"Tempo para 1,5 semanas em Lisboa","tags":["city","negative","unsupported"],"expect":{"city":"Lisboa","days":null,"dayOffset":null,"weekday":null,"metric":null,"blocked":["days"]}}
+{"q":"Amanhã ou domingo, pressão em Alenquer","tags":["city","metric","conflict","negative"],"expect":{"city":"Alenquer","days":null,"dayOffset":null,"weekday":null,"metric":"pressure","conflicts":["dayOffset","weekday"]}}
+{"q":"Nesta sexta-feira em Ponta Grossa, previsão de umidade","tags":["city","weekday","metric","colloquial"],"expect":{"city":"Ponta Grossa","days":null,"dayOffset":null,"weekday":5,"metric":"humidity"}}
+{"q":"Previsão do tempo em Angola por uma semana","tags":["city","duration","country"],"expect":{"city":"Angola","days":7,"dayOffset":null,"weekday":null,"metric":null}}
+{"q":"Previsão em Minas Gerais amanhã","tags":["city","relative-day","region"],"expect":{"city":"Minas Gerais","days":null,"dayOffset":1,"weekday":null,"metric":null}}
