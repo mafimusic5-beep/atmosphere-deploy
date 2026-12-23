@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { forecastURL, validForecast, forecastExpiry, forecastDayEnd, forecastUnits } from './core.mjs';
 import { seasonalURL, seasonalExpiry, seasonalUnits } from './periods.mjs';
+import { publicationView } from './publication.mjs';
 import { backgroundShare, limits, minute, nextCohort } from './quota.mjs';
 
 const maxInFlight = 8;
@@ -9,7 +10,7 @@ const maxBackgroundInFlight = 2;
 const refreshAhead = 12 * minute;
 const sitemapGrace = 15 * minute;
 
-export function openCache(path, request = fetch, now = Date.now) {
+export function openCache(path, request = fetch, now = Date.now, plan) {
   const db = new DatabaseSync(path);
   db.exec(`PRAGMA busy_timeout=2000; PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS forecasts(
@@ -29,7 +30,8 @@ export function openCache(path, request = fetch, now = Date.now) {
   `);
   const setting = db.prepare('SELECT value FROM settings WHERE key=?');
   const set = db.prepare('INSERT OR REPLACE INTO settings VALUES(?,?)');
-  const countReady = db.prepare('SELECT COUNT(*) AS count FROM readiness WHERE expires>? AND rank<=?');
+  publicationView(db, plan);
+  const countReady = db.prepare('SELECT COUNT(*) AS count FROM published WHERE expires>? AND rank<=?');
   const increment = db.prepare(`INSERT INTO settings VALUES(?,1)
     ON CONFLICT(key) DO UPDATE SET value=value+1`);
   let backgroundInFlight = 0, widgetInFlight = 0;
@@ -238,13 +240,13 @@ export function openCache(path, request = fetch, now = Date.now) {
   }
 
   const readyById = db.prepare('SELECT 1 FROM readiness WHERE id=? AND expires=?');
-  const bounds = db.prepare('SELECT DISTINCT ((rank-1)/10000)+1 AS shard FROM readiness WHERE expires>? AND rank<=? ORDER BY shard');
-  const shard = db.prepare('SELECT id FROM readiness WHERE rank BETWEEN ? AND ? AND expires>? ORDER BY rank');
-  const imminent = db.prepare('SELECT id FROM readiness WHERE expires>? AND expires<=? AND rank<=? ORDER BY expires LIMIT ?');
+  const bounds = db.prepare('SELECT DISTINCT ((rank-1)/10000)+1 AS shard FROM published WHERE expires>? AND rank<=? ORDER BY shard');
+  const shard = db.prepare('SELECT id FROM published WHERE rank BETWEEN ? AND ? AND expires>? ORDER BY rank');
+  const imminent = db.prepare('SELECT id FROM published WHERE expires>? AND expires<=? AND rank<=? ORDER BY expires LIMIT ?');
   const recent = db.prepare('SELECT id FROM readiness WHERE id=? AND expires>?');
-  const popular = db.prepare('SELECT id FROM readiness WHERE expires>? AND rank<=? ORDER BY rank LIMIT ?');
-  const countries = db.prepare("SELECT DISTINCT country FROM readiness WHERE expires>? AND rank<=? AND country<>'' ORDER BY country");
-  const regional = db.prepare('SELECT id,rank FROM readiness WHERE country=? AND rank>? AND rank<=? AND expires>? ORDER BY rank LIMIT ?');
+  const popular = db.prepare('SELECT id FROM published WHERE expires>? AND rank<=? ORDER BY rank LIMIT ?');
+  const countries = db.prepare("SELECT DISTINCT country FROM published WHERE expires>? AND rank<=? AND country<>'' ORDER BY country");
+  const regional = db.prepare('SELECT id,rank FROM published WHERE country=? AND rank>? AND rank<=? AND expires>? ORDER BY rank LIMIT ?');
   const clearForecasts = db.prepare('DELETE FROM forecasts WHERE expires<?');
   const clearReady = db.prepare('DELETE FROM readiness WHERE expires<=?');
   const clearUsage = db.prepare('DELETE FROM usage WHERE minute<?');

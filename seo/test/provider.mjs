@@ -16,7 +16,8 @@ export function forecastResponse(url, now) {
     utc_offset_seconds:0, timezone:'GMT',
     current:{ time:timestamp, ...fields('current', 20) },
     hourly:{ time:hourly, ...fields('hourly', hourly.map(() => 20)) },
-    daily:{ time:daily, ...fields('daily', daily.map(() => 20)) },
+    daily:{ time:daily, ...fields('daily', daily.map(() => 20)),
+      sunrise:daily.map(day => day + 'T07:15'), sunset:daily.map(day => day + 'T16:30') },
   });
 }
 const clock = process.env.MF_TEST_CLOCK;

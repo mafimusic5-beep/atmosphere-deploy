@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { resolve } from 'node:path';
 import { statSync } from 'node:fs';
+import { publicationPlan, publicationView } from '../publication.mjs';
 import { minute, limits } from '../quota.mjs';
 
 const data = resolve(process.env.MF_DATA || '/var/lib/meteofact');
@@ -15,12 +16,22 @@ const windows = limits.map(([minutes, ceiling]) => {
   const { reserved, foreground } = summary.get(bucket - minutes);
   return { minutes, ceiling, reserved, foreground, background:reserved-foreground };
 });
-const fresh = db.prepare('SELECT COUNT(*) AS count FROM readiness WHERE expires>? AND rank<=?');
 const floor = Number(process.env.MF_INDEX_LIMIT ?? 40);
-const cohort = Number(process.env.MF_INDEX_MAX ?? floor) > floor ? (value('cohort') ?? floor) : floor;
+const ceiling = Number(process.env.MF_INDEX_MAX ?? floor);
+const cohort = Math.min(ceiling, Math.max(floor, value('cohort') ?? floor));
+const catalog = new DatabaseSync(resolve(process.env.MF_CATALOG || resolve(data,'places.sqlite')), {readOnly:true});
+const plan = publicationPlan(catalog, ceiling);
+publicationView(db, plan);
+const fresh = db.prepare('SELECT COUNT(*) AS count FROM published WHERE expires>? AND rank<=?');
+const city = catalog.prepare('SELECT id, name, country FROM places WHERE rank=?');
+const preview = [];
+for (let slot = plan.keep + 1; slot <= Math.min(ceiling, plan.keep+12); slot++) {
+  preview.push({slot,active:slot<=cohort,...city.get(plan.original(slot))});
+}
+catalog.close();
 console.log(JSON.stringify({
   at:iso(time), observedFrom:iso(value('telemetryStart')), units:'locally reserved, not provider billing',
-  windows, cohort, indexedFreshCities:fresh.get(time,cohort).count,
+  windows, cohort, ceiling, protectedRanks:plan.keep, markets:plan.markets, preview, indexedFreshCities:fresh.get(time,cohort).count,
   forecastRequests:value('forecastRequests') ?? 0, geocodingRequests:value('geocodingRequests') ?? 0,
   widgetForecastRequests:value('widgetForecastRequests') ?? 0,
   cohortObservedDays:value('cohortObservedDays') ?? null, cohortPeakForeground:value('cohortPeakForeground') ?? null,

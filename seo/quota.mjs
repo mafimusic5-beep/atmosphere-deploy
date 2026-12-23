@@ -16,12 +16,14 @@ export function nextCohort({ floor, ceiling, active, measuredFor, observedDays, 
   const unitsPerCityDay = forecastUnits * 16;
   const available = Math.min(
     limits[2][1] * backgroundShare,
+    limits[3][1] * backgroundShare / 31,
     limits[2][1] - foregroundDay * 2,
     (limits[3][1] - foregroundMonth * 2) / 31,
   ) * 0.85 - forecastUnits * 90; // Leave room for the separate widget allowance.
   const capacity = Math.max(floor, Math.min(ceiling, Math.floor(available / unitsPerCityDay)));
-  if (active > capacity) return Math.max(floor, ...steps.filter(step => step <= capacity));
+  if (active > capacity) return capacity;
   if (coverage < 0.95) return active;
   const next = steps.find(step => step > active);
-  return next && next <= capacity ? next : active;
+  // A partial step is useful when the next round number exceeds the safe budget.
+  return next ? Math.min(next, capacity) : active;
 }

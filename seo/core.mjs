@@ -1,3 +1,5 @@
+import { regionFor } from './regions.mjs';
+import { russianOverview } from './overview.mjs';
 import { periodIntent } from './period-intent.mjs';
 const LANGS = ['ru', 'en', 'de', 'nl', 'uk', 'es', 'fr', 'pt'];
 // The installed IndexNow helper accepts only the four established sitemap locales.
@@ -66,9 +68,20 @@ const countryName = (country, lang) => /^[A-Z]{2}$/.test(country) ? regions[lang
 const directoryLabel = {
   ru: 'Прогнозы по странам', en: 'Forecasts by country', de: 'Wetter nach Land', nl: 'Weer per land', uk: 'Прогнози за країнами', es:'Pronósticos por país',fr:'Prévisions par pays',pt:'Previsões por país',
 };
+function distinctRegion(p, l) {
+  const region = regionFor(p, l);
+  const key = region && normalizeName(region.replace(/ City$/i, ''));
+  return key && ![nameFor(p,l), p.ascii_name, p.name].some(value =>
+    value && normalizeName(value) === key) ? region : '';
+}
+
+export function placeLabel(p, l) {
+  return [nameFor(p,l), distinctRegion(p,l)].filter(Boolean).join(' · ');
+}
+
 function metadata(p, l) {
   const n = nameFor(p, l);
-  const where = [p.region, countryName(p.country, l)].filter(Boolean).join(', ');
+  const where = [distinctRegion(p,l), countryName(p.country, l)].filter(Boolean).join(', ');
   const heading = {
     ru: locative.has(n) ? 'Погода в ' + locative.get(n) : 'Погода: ' + n,
     en: 'Weather in ' + n, de: 'Wetter in ' + n, nl: 'Weer in ' + n, uk: 'Погода: ' + n, es:'Tiempo en ' + n, fr:'Météo à ' + n, pt:'Tempo em ' + n,
@@ -78,7 +91,7 @@ function metadata(p, l) {
     de: 'heute, morgen, 7, 14 und 30 Tage', nl: 'vandaag, morgen, 7, 14 en 30 dagen', uk: 'сьогодні, завтра, на 7, 14 і 30 днів', es:'hoy, mañana, 7, 14 y 30 días',fr:'aujourd’hui, demain, 7, 14 et 30 jours',pt:'hoje, amanhã, 7, 14 e 30 dias',
   }[l];
   const description = {
-    ru: 'Погода сегодня, завтра и послезавтра по часам, прогноз на неделю, 14 и 30 дней. Долгосрочный прогноз ориентировочный. Температура, вероятность осадков, ветер и влажность.',
+    ru: 'Погода по часам сегодня, завтра и послезавтра. Температура, осадки и ветер на неделю и 14 дней. С 15-го дня прогноз ориентировочный.',
     en: 'Hourly weather today, tomorrow and the day after, plus weekly, 14-day and approximate 30-day forecasts with temperatures, chance of rain, wind and humidity.',
     de: 'Wetter pro Stunde, für 7 und 14 Tage und eine ungefähre 30-Tage-Prognose. Temperatur, Regenwahrscheinlichkeit, Wind und Luftfeuchtigkeit.',
     nl: 'Weer per uur, voor een week en 14 dagen, met een indicatie voor 30 dagen. Temperatuur, neerslagkans, wind en luchtvochtigheid.',
@@ -166,10 +179,11 @@ function renderPage(templates, p, l, c, eligible, related = []) {
   for (const [k,v] of Object.entries({url:m.canonical,title:m.title,description:m.description,locale:{ru:'ru_RU',en:'en_GB',de:'de_DE',nl:'nl_NL',uk:'uk_UA',es:'es_ES',fr:'fr_FR',pt:'pt_PT'}[l]})) {
     patch(new RegExp('<meta property="og:'+k+'" content="[^"]*">'), '<meta property="og:'+k+'" content="'+E(v)+'">');
   }
+  const overview = c && l === 'ru' ? russianOverview(c.data) : null;
   const boot = {
     lang: l, title: m.title, heading: m.heading, links: Object.fromEntries(LANGS.map(lang => [lang, pathFor(p, lang)])),
     place: { id: p.id, name: n, latitude: p.latitude, longitude: p.longitude },
-    forecast: c?.data, at: c?.at, expires: c?.expires,
+    forecast: overview ? {...c.data, overview} : c?.data, at: c?.at, expires: c?.expires,
   };
   patch(/<head>/, '<head><script>window.mfSeoEnabled=true;window.mfPage=' + json(boot) + ';</script>' +
     (eligible ? (c ? alternatives : '') : '<meta name="robots" content="noindex,follow">'));
@@ -179,7 +193,7 @@ function renderPage(templates, p, l, c, eligible, related = []) {
   if (related.length) {
     const title = pageLabels[l][8], country = countryName(p.country, l);
     const links = related.map(place => '<li><a href="' + E(pathFor(place,l)) + '">' +
-      E([nameFor(place,l), place.region].filter(Boolean).join(' · ')) + '</a></li>').join('');
+      E(placeLabel(place,l)) + '</a></li>').join('');
     patch(/<!-- MF_RELATED -->/, '<details class="mf-related"><summary>' + E(title) + '</summary><ul>' +
       links + '<li><a href="/' + l + '/places/' + p.country.toLowerCase() + '/">' + E(country) + '</a></li></ul></details>');
   }
@@ -210,7 +224,9 @@ function renderPage(templates, p, l, c, eligible, related = []) {
     percent(d.daily.precipitation_probability_max[i]) + '</span></div>');
   patch(/<div class="day-list" id="days"><\/div>/,
     '<div class="day-list" id="days">' + days.slice(0,4).join('') +
-    '<details class="mf-ssr-days"><summary>' + E(fortnight) + '</summary>' + days.slice(4).join('') + '</details></div>');
+    '<details class="mf-ssr-days"><summary>' + E(fortnight) + '</summary>' + days.slice(4).join('') + '</details></div>' +
+    (overview ? '<details class="mf-overview" id="forecastOverview"><summary>Погода на завтра и прогноз на неделю</summary>' +
+      '<div>' + overview.map(line => '<p>' + E(line) + '</p>').join('') + '</div></details>' : ''));
   const windSpeed = Number.isFinite(d.current.wind_speed_10m) ? numberFormats[l].format(d.current.wind_speed_10m) + ' ' + unit : '—';
   const metrics = [[humidity, percent(d.current.relative_humidity_2m)], [wind, windSpeed]];
   patch(/<div class="metrics" id="metrics"><\/div>/, '<div class="metrics" id="metrics">' +
