@@ -184,7 +184,18 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   assert.deepEqual(website.alternateName,['Метеофакт','meteofact.ru']);
   assert.match(shell,/<h1 class="brand">[\s\S]*?meteofact\.ru<\/h1>/);
   assert.match(shell,/<title>Meteofact — погода/);
-  assert.match(shell,/<link rel="icon" href="\/icon-192.png"/);
+  for (const size of [32,48]) {
+    const path = `/favicon-${size}.png`;
+    assert.ok(shell.includes(`<link rel="icon" href="${path}" type="image/png" sizes="${size}x${size}">`));
+    const res = await get(path,{redirect:'manual'});
+    assert.equal(res.status,200);
+    assert.match(res.headers.get('content-type'),/^image\/png/);
+    const png = Buffer.from(await res.arrayBuffer());
+    assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+    assert.equal(png.readUInt32BE(16),size);
+    assert.equal(png.readUInt32BE(20),size);
+  }
+  assert.ok(shell.includes('<link rel="apple-touch-icon" href="/icon-192.png" sizes="192x192">'));
   assert.equal((await get('/favicon.ico')).status,200);
   assert.equal((await get('/index.html?utm_source=test',{redirect:'manual'})).headers.get('location'),'/?utm_source=test');
   const alternateHost = await new Promise((resolve,reject) => {
