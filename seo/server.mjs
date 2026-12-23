@@ -1,3 +1,4 @@
+import { regionFor, russianRegion } from './regions.mjs';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, statSync } from 'node:fs';
@@ -7,8 +8,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { setInterval } from 'node:timers';
 import {
   LANGS, INDEX_LANGS, ORIGIN, E, parsePath, pathFor, nameFor, brandHome, prepareTemplates, renderPage, sitemapIndex, sitemap,
-  searchTerms, countryName, directoryLabel, directoryLink,
+  searchTerms, countryName, directoryLabel, directoryLink, placeLabel,
 } from './core.mjs';
+import { russianOverview } from './overview.mjs';
+import { publicationPlan } from './publication.mjs';
 import { parsePeriodRedirect } from './periods.mjs';
 import { openCache } from './forecast-cache.mjs';
 import { disambiguate, qualifiedPlaces } from './localities.mjs';
@@ -29,11 +32,20 @@ const db = new DatabaseSync(catalog, { readOnly: true });
 const join = 'places p LEFT JOIN regions r ON r.code=p.country||\'.\'||p.admin1';
 const byId = db.prepare(`SELECT p.*,r.name AS region FROM ${join} WHERE p.id=? AND p.rank IS NOT NULL`);
 const getPlace = id => disambiguate(byId.get(id));
-const roll = db.prepare('SELECT * FROM places WHERE rank BETWEEN ? AND ? ORDER BY rank LIMIT 12');
+const plan = publicationPlan(db, indexCeiling);
+const byRank = db.prepare('SELECT * FROM places WHERE rank=?');
+function roll(after, limit) {
+  const batch = [];
+  for (let slot = after + 1; slot <= Math.min(after + 12,limit); slot++) {
+    const place = byRank.get(plan.original(slot));
+    if (place) batch.push(place);
+  }
+  return batch;
+}
 const exact = db.prepare('SELECT id FROM aliases WHERE name=? ORDER BY population DESC,id LIMIT 8');
 const prefix = db.prepare('SELECT DISTINCT id FROM (SELECT id FROM aliases WHERE name>? AND name<? ORDER BY name LIMIT 256) LIMIT 8');
 const findPlaces = createPlaceSearch(db);
-const cache = openCache(resolve(data, 'weather.sqlite'));
+const cache = openCache(resolve(data, 'weather.sqlite'), fetch, Date.now, plan);
 const catalogStat = statSync(catalog);
 cache.useCatalog(catalogStat.mtimeMs);
 let indexLimit = cache.cohort(indexFloor, indexCeiling);
@@ -103,7 +115,9 @@ function getPlaces(rows) {
   return rows.map(({ id }) => getPlace(id)).filter(Boolean);
 }
 function homePage() {
-  const places = getPlaces(cache.popular(indexLimit,6));
+  const local = plan.markets.slice(0,4).flatMap(code => cache.regional(code,0,indexLimit,3));
+  const cities = [...cache.popular(indexLimit,6), ...local];
+  const places = getPlaces([...new Map(cities.map(row => [row.id,row])).values()]);
   if (!places.length) return home;
   const items = places.map(place => {
     const names = Object.fromEntries(LANGS.map(lang=>[lang,nameFor(place,lang)]));
@@ -127,7 +141,7 @@ function searchWidgetPlaces(query, lang) {
 }
 function placeResult(place, lang) {
   return {
-    id: place.id, name: nameFor(place, lang), admin1: place.region, country: countryName(place.country, lang),
+    id: place.id, name: nameFor(place, lang), admin1: regionFor(place,lang), country: countryName(place.country, lang),
     ...(place.subregion && place.subregion !== place.region ? {admin2:place.subregion} : {}),
     latitude: place.latitude, longitude: place.longitude, href: pathFor(place, lang),
   };
@@ -158,7 +172,7 @@ function requestedFilters(parsed) {
 async function searchForecast(query, lang) {
   const parsed = parseSearchIntent(query);
   // A full catalog name can contain a word that also describes the weather.
-  const literal = parsed.recognized && parsed.city ? findPlaces(query, lang, {literalOnly:true}) : null;
+  const literal = parsed.recognized && (parsed.city || parsed.serviceMentioned) ? findPlaces(query, lang, {literalOnly:true}) : null;
   const isLiteral = Boolean(literal?.exact);
   const recovered = isLiteral ? null : recoverLiteralCity(parsed.literalCityHints, lang);
   const filters = recovered ? {...parsed, ...recovered.hint} : parsed;
@@ -171,7 +185,7 @@ async function searchForecast(query, lang) {
     return {results:[], intent, conflicts, blocked, cityRequested:false, ambiguous:false, exact:false};
   }
 
-  const match = isLiteral ? literal : recovered?.match ?? findPlaces(city, lang);
+  const match = isLiteral ? literal : recovered?.match ?? findPlaces(city, lang, {suggest:parsed.recognized});
   let {ambiguous, exact} = match;
   // A standalone weather word may also be an exact city name, such as Rain.
   const currentIntent = recovered && !parsed.city ? requestedFilters(parsed) : null;
@@ -196,9 +210,12 @@ async function searchForecast(query, lang) {
     ambiguous = results.length > 1;
     exact = results.length === 1;
   }
-  const areas = match.areas.map(({code, region}) => ({code, region, country:countryName(code.slice(0,2), lang)}));
+  const areas = match.areas.map(({code, region}) => ({
+    code, region:lang === 'ru' ? russianRegion(code) || region : region, country:countryName(code.slice(0,2), lang),
+  }));
   return {results:results.map(place => ({...place, ...intent})), intent, conflicts, blocked,
     cityRequested:true, ambiguous, exact, locationIssue:match.issue, areas,
+    matchSource:match.places.length ? match.source : results.length ? 'geocoder' : null,
     ...(chooseInterpretation ? {currentIntent} : {})};
 }
 function forecastPlace(query) {
@@ -223,7 +240,7 @@ function directory(path) {
     const rows = cache.regional(country, Number(page ?? 0), indexLimit, 101);
     if (!rows.length) return null;
     const items = rows.slice(0, 100);
-    links = getPlaces(items).map(p => [pathFor(p, lang), [nameFor(p, lang), p.region].filter(Boolean).join(' · ')]);
+    links = getPlaces(items).map(p => [pathFor(p, lang), placeLabel(p,lang)]);
     if (rows.length === 101) {
       const more = {ru:'Ещё города',en:'More cities',de:'Weitere Orte',nl:'Meer plaatsen',uk:'Ще міста',es:'Más ciudades',fr:'Plus de villes',pt:'Mais cidades'};
       links.push([regionPath + items.at(-1).rank + '/', more[lang]]);
@@ -325,7 +342,9 @@ const server = createServer(async (req, res) => {
       const place = forecastPlace(url.searchParams);
       if (!place) return send(req, res, 404, JSON_TYPE, '{}', noindex);
       const forecast = await cache.get(place);
-      return forecast ? send(req, res, 200, JSON_TYPE, JSON.stringify(forecast), noindex) :
+      const result = forecast && url.searchParams.get('lang') === 'ru' ?
+        {...forecast, data:{...forecast.data, overview:russianOverview(forecast.data)}} : forecast;
+      return result ? send(req, res, 200, JSON_TYPE, JSON.stringify(result), noindex) :
         send(req, res, 503, JSON_TYPE, '{}', retry);
     }
     if (path === '/api/forecast/extended') {
@@ -354,7 +373,7 @@ const server = createServer(async (req, res) => {
       if (path !== canonical) return send(req, res, 301, TXT, 'Moved', { Location:canonical + url.search });
       const forecast = await cache.get(place);
       const fresh = forecast?.expires > Date.now() ? forecast : null;
-      const eligible = INDEX_LANGS.includes(route.lang) && place.rank <= indexLimit && (fresh || cache.recentlyReady(place.id));
+      const eligible = INDEX_LANGS.includes(route.lang) && plan.rank(place.rank) <= indexLimit && (fresh || cache.recentlyReady(place.id));
       const related = fresh && eligible && /^[A-Z]{2}$/.test(place.country) ?
         getPlaces(cache.regional(place.country, 0, indexLimit, 7)).filter(item => item.id !== place.id).slice(0,6) : [];
       const body = renderPage(templates, place, route.lang, fresh, eligible, related)
@@ -383,14 +402,14 @@ async function warm() {
   try {
     indexLimit = cache.cohort(indexFloor, indexCeiling);
     const cursor = cache.cursor();
-    let rows = roll.all(cursor + 1, indexLimit);
-    if (!rows.length) rows = roll.all(1, indexLimit);
+    let rows = roll(cursor, indexLimit);
+    if (!rows.length) rows = roll(0, indexLimit);
     const due = getPlaces(cache.due(indexLimit,4));
     const batch = [...new Map([...due,...rows].map(place=>[place.id,place])).values()];
     for (let i = 0; i < batch.length; i += 2) {
       await Promise.all(batch.slice(i, i + 2).map(place => cache.get(place, true)));
     }
-    if (rows.length) cache.saveCursor(rows.at(-1).rank);
+    if (rows.length) cache.saveCursor(plan.rank(rows.at(-1).rank));
   } catch (error) {
     console.error('Forecast refresh:', error);
   } finally {

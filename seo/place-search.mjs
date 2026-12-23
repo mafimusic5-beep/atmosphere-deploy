@@ -1,3 +1,4 @@
+import { russianRegion } from './regions.mjs';
 import { LANGS, countryName, searchTerms } from './core.mjs';
 import { disambiguate, qualifiedPlaces } from './localities.mjs';
 
@@ -24,6 +25,12 @@ const toLatin = (name, ukrainian) => name.replace(/\p{Script=Cyrillic}/gu, lette
 const toCyrillic = name => fold(name).replace(/shch|zh|kh|ts|ch|sh|ya|yu|ye|yo|[a-z]/g, letter => latin[letter]);
 
 const caseEndings = [
+  [/(?:ых|их)$/, ['ые', 'ие']],
+  [/ах$/, ['ы', 'и', 'а']],
+  [/ях$/, ['и', 'я']],
+  [/(?<=[бвгджзклмнпрстфхцчшщ])ле$/, ['ел']],
+  [/(?<=[бвгджзклмнпрстфхцчшщ])ке$/, ['ок']],
+  [/нем$/, ['ний']],
   [/ові$|еві$|єві$/, ['ів', 'їв', 'ов', 'ев']],
   [/ыми$|ими$/, ['ый', 'ий', 'ые', 'ие']],
   [/ого$|ому$|ої$|ій$/, ['ий', 'ый', 'ой', 'ая', 'яя', 'а']],
@@ -38,9 +45,11 @@ function caseForms(name) {
   const words = name.split(' ');
   let variants = [name];
   for (const [index, word] of words.entries()) {
-    if (!/^[\p{Script=Cyrillic}]{4,}$/u.test(word)) continue;
+    if (!/^[\p{Script=Cyrillic}]{3,}$/u.test(word)) continue;
     const forms = new Set(caseEndings.flatMap(([end, replacements]) =>
       end.test(word) ? replacements.map(replacement => word.replace(end, replacement)) : []));
+    // Avoid exhausting the combination budget on identical variants.
+    forms.delete(word);
     const extra = [];
     for (const variant of variants) {
       for (const form of forms) {
@@ -49,7 +58,7 @@ function caseForms(name) {
         extra.push(parts.join(' '));
       }
     }
-    variants = [...variants, ...extra].slice(0, 64);
+    variants = [...new Set([...variants, ...extra])].slice(0, 96);
   }
   return variants;
 }
@@ -161,6 +170,11 @@ export function createPlaceSearch(db) {
   for (const {code, name} of db.prepare('SELECT code,name FROM regions').all()) {
     regionNames.set(code, name);
     addArea(localRegions, name, code);
+    const ru = russianRegion(code);
+    if (ru) {
+      addArea(localRegions, ru, code);
+      if (ru.startsWith('Республика ')) addArea(localRegions, ru.slice('Республика '.length), code);
+    }
     const [, subdivision] = code.split('.');
     if (/^[A-Z]{2,3}$/.test(subdivision)) addArea(localRegions, subdivision, code);
   }
@@ -254,8 +268,8 @@ export function createPlaceSearch(db) {
     return keys.length ? exact.all(locations ? JSON.stringify([...locations]) : null, JSON.stringify(keys)) : [];
   }
 
-  function results(places, exact, {areas = [], issue = '', ambiguous = places.length > 1} = {}) {
-    return {places:places.map(disambiguate), ambiguous, exact, issue,
+  function results(places, exact, {areas = [], issue = '', ambiguous = places.length > 1, source = 'literal'} = {}) {
+    return {places:places.map(disambiguate), ambiguous, exact, issue, source,
       areas:[...areas].slice(0, limit).map(code => ({code, region:regionNames.get(code) ??
         (code.split('.').length > 2 ? subdivisionName?.get(code)?.name : undefined)}))};
   }
@@ -273,7 +287,24 @@ export function createPlaceSearch(db) {
       }
     }
     const hits = [...hitsById.values()].sort((a,b) => b.population - a.population || a.id - b.id);
-    return hits.length ? results(hits.slice(0,limit), variants !== nearby || trusted.has(hits[0].id)) : null;
+    const source = variants === transliterations ? 'transliteration' : variants === nearby ? 'spelling' :
+      variants === nativeCaseForms ? 'inflection' : 'literal';
+    const confident = variants !== transliterations && (variants !== nearby || trusted.has(hits[0]?.id));
+    return hits.length ? results(hits.slice(0,limit), confident, {source}) : null;
+  }
+
+  // The prepositional form of one city can be another town's literal name.
+  // Never discard that literal alternative or auto-select the larger town.
+  function withInflections(literal, candidates) {
+    const inflected = candidates.filter(({name}) => /(?:е|ах|ях)$/u.test(name));
+    const extra = inflected.flatMap(({name,locations}) =>
+      matches(nativeCaseForms(name).filter(form => form !== name), locations));
+    const distinct = new Map([...literal, ...extra].map(place => [place.id, place]));
+    if (distinct.size === literal.length) return results(literal, true);
+    const ranked = [...distinct.values()].sort((a,b) => b.population - a.population || a.id - b.id);
+    const kept = ranked.slice(0,limit);
+    if (!kept.some(place => place.id === literal[0].id)) kept[limit-1] = literal[0];
+    return results(kept, false, {source:'inflection', ambiguous:true});
   }
 
   function searchOne(city, literalOnly) {
@@ -302,14 +333,16 @@ export function createPlaceSearch(db) {
     const separated = /[,;()]/.test(city);
     if (literalOnly && !separated) return results(literal, Boolean(literal.length));
     const explicit = separated ? explicitCandidates(city, area) : null;
-    if (literal.length && !explicit?.hasQualifier) return results(literal, true);
+    if (literal.length && !explicit?.hasQualifier) {
+      return literalOnly ? results(literal, true) : withInflections(literal, [{name,locations:null}]);
+    }
     const qualified = explicit ? explicit.candidates : qualifiedCandidates(words, area);
     let candidates = qualified.filter(candidate => candidate.locations);
     if (!literalOnly && !explicit && !candidates.length) candidates.push({name, locations:null});
 
     for (const variants of literalOnly ? [directName] : [directName, nativeCaseForms, transliterations]) {
       const hit = lookupCandidates(candidates, variants);
-      if (hit) return hit;
+      if (hit) return !literalOnly && variants === directName ? withInflections(hit.places, candidates) : hit;
     }
     if (literalOnly) return results([], false);
     if (explicit?.hardConflict) return results([], false, {issue:'conflictingAreas'});
@@ -332,9 +365,27 @@ export function createPlaceSearch(db) {
     for (const candidate of candidates) {
       const places = prefix.all(candidate.locations ? JSON.stringify([...candidate.locations]) : null,
         candidate.name, candidate.name + '\u{10ffff}');
-      if (places.length) return results(places, false);
+      if (places.length) return results(places, false, {source:'prefix'});
     }
     return results([], false, {issue:explicit || candidates.some(candidate => candidate.locations) ? 'unknownPlaceInArea' : ''});
+  }
+
+  // Unfamiliar service or extra words: offer indexed city spans for confirmation
+  // only. Never weaken a failed region filter or fall back to a partial auto-pick.
+  function suggestFragments(city, match) {
+    if (match.places.length || match.issue || match.ambiguous || /[,;()\d]/u.test(city)) return match;
+    const words = normalize(city).split(' ');
+    if (words.length < 2 || words.length > 6) return match;
+    for (let size = words.length - 1; size > 0; size--) {
+      const spans = [];
+      for (let i=0; i+size<=words.length; i++) {
+        const name = words.slice(i, i+size).join(' ');
+        if (name.length >= 3) spans.push({name,locations:null});
+      }
+      const hit = lookupCandidates(spans, name => [name, ...nativeCaseForms(name)]);
+      if (hit) return {...hit, ambiguous:true, exact:false, source:'fragment'};
+    }
+    return match;
   }
 
   function search(city, literalOnly) {
@@ -364,10 +415,11 @@ export function createPlaceSearch(db) {
   }
 
   const recent = new Map();
-  return function find(city, _lang, {literalOnly = false} = {}) {
-    const key = `${literalOnly}:${city.normalize('NFC').toLowerCase()}`;
+  return function find(city, _lang, {literalOnly = false, suggest = false} = {}) {
+    const key = `${literalOnly}:${suggest}:${city.normalize('NFC').toLowerCase()}`;
     const previous = recent.get(key);
-    const match = previous ?? search(city, literalOnly);
+    let match = previous ?? search(city, literalOnly);
+    if (!previous && suggest && !literalOnly) match = suggestFragments(city, match);
     if (previous) recent.delete(key);
     else if (recent.size >= 512) recent.delete(recent.keys().next().value);
     recent.set(key, match);

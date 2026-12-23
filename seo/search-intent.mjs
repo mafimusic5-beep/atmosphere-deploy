@@ -1,3 +1,4 @@
+import { stripServices } from './weather-services.mjs';
 import { extraGrammar, extraMetrics, extraWeather, fillerPhrases } from './search-phrases.mjs';
 
 // Local vocabulary and grammar for the controls available on the forecast page.
@@ -475,16 +476,23 @@ function literalCityHints(query,tokens,used,spans,evidence,intent){
 }
 
 export function parseSearchIntent(input){
-  const query=String(input??'').trim();
+  const raw=String(input??'').trim().normalize('NFKC').replace(/\s+/gu,' ');
+  const stripped=stripServices(raw);
+  const hasService=stripped!==raw;
+  // Preserve the difference between a duration and a day offset if a place
+  // phrase was inserted between the number and its unit.
+  const query=stripped.replace(/(?<![\p{L}\p{N}])(на|через) (\d{1,2}) ((?:в|во) [\p{L}-]+(?: [\p{L}-]+){0,3}?) (день|дня|дней|неделю|недели|недель)(?!\p{L})/giu,
+    '$1 $2 $4 $3');
   const tokens=[...tokensOf(query)].map(match=>{
     const value=fold(match[0]);
     return {start:match.index,end:match.index+match[0].length,raw:match[0],value,spellings:spellings(value)};
   });
   const used=tokens.map(()=>false);
-  const intent={city:query,days:null,dayOffset:null,weekday:null,metric:null,recognized:false,conflicts:[],blocked:[]};
+  const intent={city:query,days:null,dayOffset:null,weekday:null,metric:null,recognized:hasService,conflicts:[],blocked:[]};
+  if(hasService)intent.serviceMentioned=true;
   const evidence=[];
   const lexicalSpans=[];
-  let weatherContext=false;
+  let weatherContext=hasService;
   for(let i=0;i<tokens.length;i++){
     if(used[i])continue;
     const previous=tokens[i-1], prior=tokens[i-2]?.value;
@@ -511,6 +519,8 @@ export function parseSearchIntent(input){
     const matches=[
       [startsOn?{...startsOn,rangeStart:true}:null,startsOnDay?'dayOffset':'weekday'],
       [clockAt(query,tokens,i,used),'time'],
+      [previous?.value==='на' && !tokens[i+1] && /^\d{1,2}$/.test(tokens[i].value) ?
+        {value:null,end:i+1,edits:0}:null,'days'],
       [previous?.value==='на'||modifiers.has(previous?.value)?implicitTimeAt(tokens,i,used):null,'time'],
       [distance,distance?.time?'time':'dayOffset'],
       [relative?{...duration,end:relative.end}:duration,duration?.time?'time':relative?'dayOffset':'days'],

@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { periodRows, seasonalExpiry, seasonalURL } from '../periods.mjs';
 import { parseSearchIntent } from '../search-intent.mjs';
 import { searchTerms, searchDays, searchDayOffset } from '../core.mjs';
+import { publicationPlan } from '../publication.mjs';
 import { nextCohort } from '../quota.mjs';
 import { openCache } from '../forecast-cache.mjs';
 import { forecastResponse } from './provider.mjs';
@@ -24,10 +25,11 @@ const at = time => writeFileSync(clock, String(time));
 const countCalls = () => readFileSync(clock + '.calls', 'utf8').trim().split('\n').length;
 let server, origin;
 
-async function start() {
+async function start(settings = {}) {
   server = spawn(process.execPath, ['--import', './seo/test/provider.mjs', 'seo/server.mjs'], {
     cwd:root, env:{ ...process.env, MF_DATA:dir, MF_CATALOG:join(dir,'places.sqlite'), MF_TEST_CLOCK:clock,
-      MF_INDEX_LIMIT:'8', MF_BACKGROUND:'0', PORT:'0', MF_HOST:'127.0.0.1' },
+      MF_INDEX_LIMIT:'12', MF_INDEX_MAX:'12', MF_INDEX_KEEP:'12', MF_INDEX_MARKETS:'RU', MF_INDEX_PRIORITY:'',
+      MF_BACKGROUND:'0', PORT:'0', MF_HOST:'127.0.0.1', ...settings },
   });
   const errors = [];
   server.stderr.on('data', data => errors.push(data.toString()));
@@ -50,6 +52,7 @@ function get(path, options) {
 }
 
 try {
+  execFileSync(process.execPath, ['seo/test/intent-orders.mjs'], {cwd:root, stdio:'inherit'});
   execFileSync(process.execPath, ['seo/test/search-corpus.mjs'], {cwd:root, stdio:'inherit'});
   execFileSync('python3', ['-c', `
 import sys, zipfile
@@ -76,6 +79,15 @@ places = [
     (2850808,"Rain","PPL",48.69,8000,"DE"),
     (2849649,"Regen","PPL",48.97,11000,"DE"),
     (2762423,"Vent","PPL",46.86,150,"AT"),
+    (479561,"Ufa","PPLA",54.74,1100000,"RU","08"),
+    (2733317,"Ufe","PPL",42.03,200,"PT"),
+    (515012,"Orel","PPLA",52.9,300000,"RU"),
+    (3090007,"Orle","PPL",54.64,1000,"PL"),
+    (476077,"Velikiye Luki","PPL",56.34,90000,"RU"),
+    (523750,"Naberezhnye Chelny","PPL",55.74,500000,"RU","73"),
+    (551487,"Kazan","PPLA",55.79,1300000,"RU","73"),
+    (9009902,"Testograd","PPL",46.96,100,"US"),
+    (9009901,"Meteofact Valley","PPL",46.97,100,"US"),
     (2635208,"Westray","PPL",59.3,25,"GB")
 ]
 with zipfile.ZipFile(out/"all.zip","w") as archive:
@@ -87,6 +99,8 @@ with zipfile.ZipFile(out/"all.zip","w") as archive:
     ])
     archive.writestr("allCountries.txt", "\\n".join("\\t".join(map(str,row)) for row in rows))
 aliases = [
+    (479561,"ru","Уфа"), (515012,"ru","Орёл"), (3090007,"ru","Орле"),
+    (476077,"ru","Великие Луки"), (523750,"ru","Набережные Челны"), (551487,"ru","Казань"),
     (701404,"ru","Мелитополь"), (3,"ru","Мелитополь"), (524901,"ru","Москва"),
     (2759794,"ru","Амстердам"), (2267057,"pt","Lisboa"), (2635208,"en","Westray Island"),
     (9000001,"fr","Comté de Sangamon"), (9000002,"en","Springfield"),
@@ -94,12 +108,23 @@ aliases = [
 with zipfile.ZipFile(out/"names.zip","w") as archive:
     archive.writestr("alternateNamesV2.txt", "\\n".join(
         f"{i}\\t{id}\\t{lang}\\t{name}\\t1\\t0\\t0\\t0\\t" for i,(id,lang,name) in enumerate(aliases,1)))
-(out/"regions.txt").write_text("US.IL\\tIllinois\\nUS.MO\\tMissouri\\nUS.TX\\tTexas\\nUS.GA\\tGeorgia\\nRU.48\\tMoscow\\n", encoding="utf-8")
+(out/"regions.txt").write_text("US.IL\\tIllinois\\nUS.MO\\tMissouri\\nUS.TX\\tTexas\\nUS.GA\\tGeorgia\\nRU.48\\tMoscow\\nRU.08\\tBashkortostan Republic\\nRU.73\\tTatarstan Republic\\n", encoding="utf-8")
 `, dir]);
   execFileSync('python3', ['seo/import_geonames.py', '--places', join(dir,'all.zip'), '--names', join(dir,'names.zip'),
     '--regions', join(dir,'regions.txt'), '--out', join(dir,'places.sqlite')], { cwd:root });
   const catalog = new DatabaseSync(join(dir,'places.sqlite'), {readOnly:true});
   const tables = new Set(catalog.prepare('SELECT name FROM sqlite_schema WHERE type=\'table\'').all().map(row=>row.name));
+  const plan = publicationPlan(catalog, 12, {MF_INDEX_KEEP:'7',MF_INDEX_MARKETS:'RU,US',MF_INDEX_PRIORITY:'2635208'});
+  const rank = id => catalog.prepare('SELECT rank FROM places WHERE id=?').get(id).rank;
+  assert.equal(plan.rank(rank(2635208)), 8);
+  assert.equal(plan.rank(rank(551487)), 9);
+  assert.equal(plan.rank(rank(4409896)), 10);
+  assert.equal(plan.rank(rank(479561)), 11);
+  for (const {rank:base} of catalog.prepare('SELECT rank FROM places WHERE rank IS NOT NULL').all()) {
+    assert.equal(plan.original(plan.rank(base)), base);
+    if (base <= 7) assert.equal(plan.rank(base), base);
+  }
+  assert.throws(() => publicationPlan(catalog, 12, {MF_INDEX_PRIORITY:'4'}), /inactive/);
   catalog.close();
   at(started);
   await start();
@@ -338,6 +363,10 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   const state = {floor:40, ceiling:1000, active:40, measuredFor:7*86400000, observedDays:7,
     foregroundDay:500, foregroundMonth:15000, coverage:1, time:started};
   assert.equal(nextCohort(state),60);
+  assert.equal(nextCohort({...state,active:60}),63,'monthly background budget allows a partial step');
+  assert.equal(nextCohort({...state,active:60,ceiling:61}),61);
+  assert.equal(nextCohort({...state,active:60,ceiling:60}),60);
+  assert.equal(nextCohort({...state,active:60,coverage:0.94}),60);
   assert.equal(nextCohort({...state, measuredFor:0}),40);
   assert.equal(nextCohort({...state, observedDays:6}),40);
   assert.equal(nextCohort({...state, coverage:0.8}),40);
@@ -483,6 +512,40 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
       for (const [key, value] of Object.entries(intent)) assert.equal(result.results[0][key], value, q);
     }
   }
+  for (const [q,id,intent] of [
+    ['погода в Уфе завтра',479561,{dayOffset:1}],
+    ['Метеофакт в Уфе, Россия завтра Гисметео',479561,{dayOffset:1}],
+    ['Гисметео на 7 Метеофакт дней в Великих Луках',476077,{days:7}],
+    ['на две недели РП5 погода в Набережных Челнах',523750,{days:14}],
+    ['в Казани, Татарстан через Яндекс.Погода 3 дня',551487,{dayOffset:3}],
+    ['метео факт Казань',551487,{}],
+    ['Казань foreca на 10 в Татарстане дней',551487,{days:10}],
+    ['погода на 10 в Уфе дней',479561,{days:10}],
+    ['по данным Гисметео на неделю в Казани',551487,{days:7}],
+    ['Метеофакт погода на завтра',null,{dayOffset:1}],
+    ['Gismeteo weather in London next week',2643743,{days:7}],
+    ['Meteofact Valley',9009901,{}],
+  ]) {
+    const reply = await search(q,'ru');
+    assert.equal(reply.results[0]?.id ?? null,id,q);
+    assert.deepEqual(reply.intent,intent,q);
+    assert.equal(reply.cityRequested,id !== null,q);
+  }
+  const eagle = await search('погода в Орле завтра','ru');
+  assert.equal(eagle.ambiguous,true);
+  assert.deepEqual(eagle.results.map(p=>p.id),[515012,3090007]);
+  const region = await search('погода в Казани, Татарстан','ru');
+  assert.equal(region.results[0].admin1,'Республика Татарстан');
+  const unknownService = await search('CloudBrand погода в Уфе завтра','ru');
+  assert.equal(unknownService.matchSource,'fragment');
+  assert.equal(unknownService.exact,false);
+  assert.equal(unknownService.results[0].id,479561);
+  const weak = await search('погода в Тестограде завтра','ru');
+  assert.equal(weak.matchSource,'transliteration');
+  assert.equal(weak.exact,false);
+  const unclear = await search('погода Уфа на 7','ru');
+  assert.deepEqual(unclear.blocked,['days']);
+  assert.equal(unclear.results[0].id,479561);
   const ambiguous = await search('Weather in Springfield tomorrow');
   assert.equal(ambiguous.ambiguous, true);
   assert.deepEqual(ambiguous.intent, {dayOffset:1});
@@ -633,6 +696,17 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   assert.equal((await get('/api/forecast/extended?id=99999')).status,404);
   // Execute the exact browser data selection logic in isolation.
   const source=await (await get(assetPath)).text();
+  const ui = createContext({period:14, selected:0,data:{daily:{time:Array(14)}},
+    rememberPeriod:()=>{},hourlyModes:new Set(),detailMetrics:new Set()});
+  runInContext(source.slice(source.indexOf('function setForecastPeriod('),source.indexOf('function revealForecastIntent(')),ui);
+  runInContext('updateForecastIntent({dayOffset:3});updateForecastIntent({days:3})',ui);
+  assert.equal(ui.selected,0);
+  assert.equal(ui.period,3);
+  runInContext('updateForecastIntent({dayOffset:1});updateForecastIntent({days:7})',ui);
+  assert.equal(ui.selected,1);
+  runInContext('setForecastPeriod(1);updateForecastIntent({dayOffset:2})',ui);
+  assert.equal(ui.selected,2);
+  assert.equal(ui.period,3);
   const logic=source.slice(source.indexOf('function dailyDisplayCode('),source.indexOf('function resetExtended('));
   const short=(await (await get('/api/forecast?id=701404')).json()).data.daily;
   const long=(await (await get(extended)).json()).data.daily;
@@ -685,6 +759,30 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.equal(longCalls,10,'seasonal requests have independent hourly limits');
     assert.ok(await longCache.get({latitude:1,longitude:10}),'standard forecast remains available');
   } finally { longCache.close(); }
+  const summary = (await (await get('/api/forecast?id=701404&lang=ru')).json()).data.overview;
+  assert.equal(summary.length,5);
+  for (const line of summary) assert.ok(city.includes(line),line);
+  assert.match(city,/Завтра, 14 декабря/);
+  assert.match(city,/с 15-го дня ориентировочные/);
+  assert.doesNotMatch(await (await get('/en/weather/melitopol-701404/')).text(), /id="forecastOverview"/);
+
+  // The forecast cached above is reused when its publication priority changes.
+  await stop();
+  await start({MF_INDEX_LIMIT:'8', MF_INDEX_MAX:'8', MF_INDEX_KEEP:'7', MF_INDEX_PRIORITY:'2635208'});
+  const promoted = await get('/ru/weather/westray-2635208/');
+  assert.equal(promoted.headers.get('x-robots-tag'), null);
+  assert.doesNotMatch(await promoted.text(), /name="robots" content="noindex/);
+  assert.equal((await get('/ru/weather/kazan-551487/')).headers.get('x-robots-tag'),'noindex, follow');
+  assert.match(await (await get('/ru/places/gb/')).text(), /westray-2635208/);
+  for (const lang of ['ru','en','de','nl']) {
+    const map = await (await get('/sitemaps/'+lang+'-1.xml')).text();
+    assert.match(map,/westray-2635208/);
+    assert.doesNotMatch(map,/kazan-551487/);
+  }
+  await stop();
+  await start({MF_INDEX_LIMIT:'8',MF_INDEX_MAX:'8'});
+  assert.doesNotMatch(await (await get('/sitemaps/ru-1.xml')).text(),/westray-2635208/);
+  assert.match(await (await get('/sitemaps/ru-1.xml')).text(),/kazan-551487/);
   console.log('Integration passed: inline period controls, seasonal cache and quota, redirects, canonical and sitemap;');
   console.log('Integration passed: widgets, cache and quota, regional search, SSR, backoff, sitemap and expiry');
 } finally {

@@ -110,6 +110,7 @@ async function get(url,timeout=12000){const c=new AbortController(),tm=setTimeou
 function forecastURL(p){
  if(window.mfSeoEnabled){
   const params=p.href||window.mfPage?.place===p?{id:p.id}:{latitude:p.latitude,longitude:p.longitude};
+  if($('forecastOverview'))params.lang='ru';
   return '/api/forecast?'+new URLSearchParams(params);
  }
  return 'https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({latitude:p.latitude,longitude:p.longitude,current:'temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,relative_humidity_2m,pressure_msl,wind_direction_10m',hourly:'temperature_2m,weather_code,is_day,apparent_temperature,pressure_msl,relative_humidity_2m,wind_speed_10m,wind_direction_10m,precipitation_probability',daily:'weather_code,temperature_2m_min,temperature_2m_max,sunrise,sunset,precipitation_probability_max',forecast_days:14,timezone:'auto',wind_speed_unit:'ms'})}
@@ -122,7 +123,7 @@ function mfReveal(el,duration=240,offset=4){
  const anim=el.animate([{opacity:.65,transform:'translateY('+offset+'px)'},{opacity:1,transform:'translateY(0)'}],{duration,easing:'cubic-bezier(.2,.75,.25,1)'});
  mfRunningMotion.set(el,anim);anim.onfinish=()=>{if(mfRunningMotion.get(el)===anim)mfRunningMotion.delete(el)};
 }
-// A period changes only this list; the city URL and detailed hourly forecast stay put.
+// The selected local day must remain within the displayed list.
 function savedPeriod(){try{const n=Number(sessionStorage.getItem('meteofact.period'));return Number.isInteger(n)&&n>=1&&n<=46?n:14}catch{return 14}}
 let period=savedPeriod(),periodToken=0,extendedForecast=null,extendedPending=false,extendedFailed=false;
 function rememberPeriod(value){try{sessionStorage.setItem('meteofact.period',String(value))}catch{}}
@@ -146,11 +147,20 @@ function locationIntent(){
 }
 function samePlace(a,b){return Number.isSafeInteger(a.id)&&Number.isSafeInteger(b.id)?a.id===b.id:key(a)===key(b)}
 let pendingIntent={intent:locationIntent()};
+function setForecastPeriod(days){
+ period=days;
+ rememberPeriod(days);
+ if(selected>=period)selected=0;
+}
+function setSelectedDay(index){
+ if(index>=period)setForecastPeriod(index+1);
+ selected=index;
+}
 function updateForecastIntent(intent){
- if(intent.days!==undefined){period=intent.days;rememberPeriod(period)}
+ if(intent.days!==undefined)setForecastPeriod(intent.days);
  const offset=intent.dayOffset??(intent.weekday===undefined?undefined:
   data.daily.time.findIndex(date=>new Date(date+'T12:00:00Z').getUTCDay()===intent.weekday));
- if(offset>=0&&offset<data.daily.time.length)selected=offset;
+ if(offset>=0&&offset<data.daily.time.length)setSelectedDay(offset);
  if(hourlyModes.has(intent.metric)||detailMetrics.has(intent.metric))$('hourOptions').open=true;
  if(hourlyModes.has(intent.metric))mode=intent.metric;
  if(detailMetrics.has(intent.metric))details=true;
@@ -229,9 +239,11 @@ async function maybeExtended(retry=false){
 }
 function choosePeriod(value){
  const n=Number(value);if(!Number.isInteger(n)||n<1||n>46)return;
- period=n;rememberPeriod(n);
+ const previous=selected;
+ setForecastPeriod(n);
  if(!data)return;
- renderDays();void maybeExtended(true);
+ if(previous!==selected)render();else renderDays();
+ void maybeExtended(true);
  $('forecastDays')?.scrollIntoView({block:'start',behavior:mfMotionPreference.matches?'instant':'smooth'});
 }
 function periodControls(rows){
@@ -260,7 +272,7 @@ function periodControls(rows){
 }
 function chooseDay(index,scroll=false){
  const i=Number(index);if(!data||!Number.isInteger(i)||i<0||i>=Math.min(14,data.daily.time.length))return;
- selected=i;render();mfReveal($('current'),180,2);mfReveal($('hours'),180,2);
+ setSelectedDay(i);render();mfReveal($('current'),180,2);mfReveal($('hours'),180,2);
  if(scroll)$('hourSection').scrollIntoView({block:'start',behavior:mfMotionPreference.matches?'instant':'smooth'});
 }
 $('periodControls')?.addEventListener('click',e=>{const day=e.target.closest('[data-day-offset]'),b=e.target.closest('[data-days]');if(day)chooseDay(day.dataset.dayOffset);else if(b)choosePeriod(b.dataset.days)});
@@ -270,6 +282,11 @@ function use(p,d,at,cached=false){
  const first=!data,change=!samePlace(place,p);
  if(change||data?.daily?.time?.[0]!==d.daily.time[0])resetExtended();
  place=p;data=d;loadedAt=at;
+ const overview=$('forecastOverview');
+ if(overview){
+  overview.hidden=!d.overview?.length;
+  overview.querySelector('div').replaceChildren(...(d.overview||[]).map(line=>n('p','',line)));
+ }
  if(change){selected=0;mode='temp'}
  const intent=pendingIntent&&(!pendingIntent.place||samePlace(pendingIntent.place,p))?pendingIntent.intent:null;
  pendingIntent=null;
