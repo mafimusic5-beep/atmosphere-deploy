@@ -187,7 +187,7 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   assert.ok(shell.includes('<meta name="description" content="Актуальная погода по всему миру. Почасовые прогнозы и метеоданные в едином сервисе.">'));
   assert.ok(shell.includes('<meta property="og:title" content="Метеофакт — мировая погода и прогнозы на 7, 14 и 30 дней">'));
   assert.ok(shell.includes('<meta property="og:description" content="Актуальная погода по всему миру. Почасовые прогнозы и метеоданные в едином сервисе.">'));
-  for (const size of [32,48]) {
+  for (const size of [32,48,96]) {
     const path = `/favicon-${size}.png`;
     assert.ok(shell.includes(`<link rel="icon" href="${path}" type="image/png" sizes="${size}x${size}">`));
     const res = await get(path,{redirect:'manual'});
@@ -197,9 +197,24 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
     assert.equal(png.readUInt32BE(16),size);
     assert.equal(png.readUInt32BE(20),size);
+    assert.equal(png[24],8); // Truecolor antialiasing, not the old 2-bit palette.
+    assert.ok([2,6].includes(png[25]));
   }
   assert.ok(shell.includes('<link rel="apple-touch-icon" href="/icon-192.png" sizes="192x192">'));
-  assert.equal((await get('/favicon.ico')).status,200);
+  const icoResponse = await get('/favicon.ico');
+  assert.equal(icoResponse.status,200);
+  assert.match(icoResponse.headers.get('content-type'),/^image\/x-icon/);
+  const ico = Buffer.from(await icoResponse.arrayBuffer());
+  assert.equal(ico.readUInt16LE(2),1);
+  assert.equal(ico.readUInt16LE(4),4);
+  assert.deepEqual(Array.from({length:4},(_,i) => [ico[6+i*16],ico[7+i*16]]),[[16,16],[32,32],[48,48],[96,96]]);
+  const touchResponse = await get('/icon-192.png');
+  assert.equal(touchResponse.status,200);
+  const touch = Buffer.from(await touchResponse.arrayBuffer());
+  assert.equal(touch.readUInt32BE(16),192);
+  assert.equal(touch.readUInt32BE(20),192);
+  assert.equal(touch[24],8);
+  assert.ok([2,6].includes(touch[25]));
   assert.equal((await get('/index.html?utm_source=test',{redirect:'manual'})).headers.get('location'),'/?utm_source=test');
   const alternateHost = await new Promise((resolve,reject) => {
     httpGet(origin + '/index.html',{headers:{Host:'www.meteofact.ru'}},response => {

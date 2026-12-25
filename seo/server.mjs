@@ -53,7 +53,7 @@ let indexLimit = cache.cohort(indexFloor, indexCeiling);
 const assets = new Map([
   ['app.js', 'application/javascript'], ['clock.js', 'application/javascript'], ['clock.css', 'text/css'],
   ['manifest.webmanifest', 'application/manifest+json'], ['icon-192.png', 'image/png'],
-  ['favicon-32.png', 'image/png'], ['favicon-48.png', 'image/png'],
+  ['favicon-32.png', 'image/png'], ['favicon-48.png', 'image/png'], ['favicon-96.png', 'image/png'],
   ['icon-512.png', 'image/png'], ['favicon.ico','image/x-icon'], ['sw.js', 'application/javascript'], ['widget.js', 'application/javascript'],
 ].map(([file, type]) => {
   const body = readFileSync(resolve(root,file));
