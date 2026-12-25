@@ -22,6 +22,7 @@ export function forecastResponse(url, now) {
 }
 const clock = process.env.MF_TEST_CLOCK;
 if (clock) {
+  const zones = JSON.parse(process.env.MF_TEST_ZONES || '{}');
   Date.now = () => Number(readFileSync(clock, 'utf8'));
   globalThis.fetch = async url => {
     appendFileSync(clock + '.calls', url.hostname + '\n');
@@ -30,6 +31,12 @@ if (clock) {
       return new Response('', { status:429, headers:{ 'Retry-After':'240' } });
     }
     if (url.searchParams.get('latitude') === '12') return Response.json({});
+    const zone = zones[url.searchParams.get('latitude')];
+    if (zone) {
+      const [timezone,offset] = zone;
+      const data = await forecastResponse(url,Date.now()+offset*3600000).json();
+      return Response.json({...data,timezone,utc_offset_seconds:offset*3600});
+    }
     return forecastResponse(url, Date.now());
   };
 }

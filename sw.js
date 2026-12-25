@@ -14,7 +14,7 @@ const offline = {
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.mode !== 'navigate' || url.origin !== self.location.origin ||
-      !/^\/(?:$|(?:ru|en|de|nl|uk|es|fr|pt)\/weather\/[a-z0-9-]+\/$)/.test(url.pathname)) return;
+      !/^\/(?:$|(?:ru|en|de|nl|uk|es|fr|pt)\/weather\/[a-z0-9-]+\/(?:tomorrow\/)?$)/.test(url.pathname)) return;
   event.respondWith(fetch(event.request).catch(() => {
     const locale = url.pathname.split('/')[1] || self.navigator.language?.split('-')[0];
     const lang = Object.hasOwn(offline, locale) ? locale : 'en';

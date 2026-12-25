@@ -360,18 +360,19 @@ summary:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline
 
 .mf-period-controls:not([hidden]){display:flex;align-items:center;gap:8px;margin:12px 0 0;padding:4px 0;border-bottom:1px solid var(--line);max-width:100%;overflow-x:auto;scrollbar-width:none}
 .mf-period-controls::-webkit-scrollbar{display:none}
+.mf-period-options a{display:inline-flex;align-items:center;text-decoration:none}
 .mf-period-options{display:flex;align-items:center;gap:3px;flex:0 0 auto;flex-wrap:nowrap}
-.mf-period-options button{white-space:nowrap;padding:9px 14px;min-height:40px;border-radius:8px;color:var(--muted);font-size:14px;font-weight:550;line-height:1.2}
-.mf-period-options button[aria-pressed=true]{background:var(--blue-soft);color:#1456b3;font-weight:650}
+.mf-period-options :is(button,a){white-space:nowrap;padding:9px 14px;min-height:40px;border-radius:8px;color:var(--muted);font-size:14px;font-weight:550;line-height:1.2}
+.mf-period-options :is(button[aria-pressed=true],a[aria-current=true]){background:var(--blue-soft);color:#1456b3;font-weight:650}
 .mf-period-custom{display:flex;align-items:center;flex:none;margin-left:auto}
 .mf-period-custom select{min-height:40px;max-width:148px;border:0;border-radius:8px;background:var(--soft);color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:7px 10px}
 .mf-period-status{font-size:13px;color:var(--muted);line-height:1.45;margin:8px 0}
 .day-row.mf-extended{cursor:default;background:var(--soft)}
 .day-row.mf-extended:hover{background:var(--soft)}
 .day-row.mf-extended .rain{font-size:11px;white-space:nowrap}
-.mf-period-controls button:focus-visible,.mf-period-custom select:focus-visible{outline:2px solid var(--blue);outline-offset:0}
-@media(max-width:640px){.mf-period-controls:not([hidden]){gap:4px;margin-top:8px}.mf-period-options{gap:1px;flex:1;min-width:0}.mf-period-options button{font-size:12px;padding-inline:7px;min-height:44px;min-width:0;flex:0 1 auto;white-space:normal}.mf-period-custom select{font-size:12px;min-height:44px;padding-inline:4px;max-width:104px}}
-@media(max-width:360px){.mf-period-options button{font-size:11px;padding-inline:5px}.mf-period-custom select{max-width:94px;font-size:11px}}
+.mf-period-controls :is(button,a):focus-visible,.mf-period-custom select:focus-visible{outline:2px solid var(--blue);outline-offset:0}
+@media(max-width:640px){.mf-period-controls:not([hidden]){gap:4px;margin-top:8px}.mf-period-options{gap:1px;flex:1;min-width:0}.mf-period-options :is(button,a){font-size:12px;padding-inline:7px;min-height:44px;min-width:0;flex:0 1 auto;white-space:normal}.mf-period-custom select{font-size:12px;min-height:44px;padding-inline:4px;max-width:104px}}
+@media(max-width:360px){.mf-period-options :is(button,a){font-size:11px;padding-inline:5px}.mf-period-custom select{max-width:94px;font-size:11px}}
 .day-row.mf-day{grid-template-columns:1fr repeat(3,minmax(36px,auto))}
 </style><style id="mf-seasonal-theme">
 /* Recurring, location-aware winter decoration; no layout changes. */
