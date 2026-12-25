@@ -183,7 +183,10 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   assert.equal(website.name,'Meteofact');
   assert.deepEqual(website.alternateName,['Метеофакт','meteofact.ru']);
   assert.match(shell,/<h1 class="brand">[\s\S]*?meteofact\.ru<\/h1>/);
-  assert.match(shell,/<title>Meteofact — погода/);
+  assert.ok(shell.includes('<title>Метеофакт — мировая погода и прогнозы</title>'));
+  assert.ok(shell.includes('<meta name="description" content="Актуальные метеоданные по всему миру. Погода сегодня, завтра и послезавтра по часам, прогноз на 7, 14 и 30 дней. После 14 дней — ориентировочный.">'));
+  assert.ok(shell.includes('<meta property="og:title" content="Метеофакт — мировая погода и прогнозы">'));
+  assert.ok(shell.includes('<meta property="og:description" content="Актуальные метеоданные по всему миру. Погода сегодня, завтра и послезавтра по часам, прогноз на 7, 14 и 30 дней. После 14 дней — ориентировочный.">'));
   for (const size of [32,48]) {
     const path = `/favicon-${size}.png`;
     assert.ok(shell.includes(`<link rel="icon" href="${path}" type="image/png" sizes="${size}x${size}">`));
