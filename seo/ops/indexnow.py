@@ -74,7 +74,8 @@ def main():
         doc = ET.fromstring(get(shard))  # retry later if readiness changes during enumeration
         for e in doc.findall("s:url/s:loc", NS):
             url = e.text or ""
-            if url == ROOT + "/" or re.fullmatch(re.escape(ROOT) + r"/(?:ru|en|de|nl)/weather/[a-z0-9-]+-[1-9][0-9]{0,11}/", url):
+            city = url.removesuffix("tomorrow/") if url.startswith(ROOT + "/ru/weather/") else url
+            if url == ROOT + "/" or re.fullmatch(re.escape(ROOT) + r"/(?:ru|en|de|nl)/weather/[a-z0-9-]+-[1-9][0-9]{0,11}/", city):
                 urls.add(url)
     revision_path = STATE / "content.json"
     revision = CONTENT.read_text().strip() if CONTENT.exists() else ""

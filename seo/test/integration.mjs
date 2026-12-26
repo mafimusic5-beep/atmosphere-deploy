@@ -7,6 +7,7 @@ import { searchTerms, searchDays, searchDayOffset } from '../core.mjs';
 import { publicationPlan } from '../publication.mjs';
 import { nextCohort } from '../quota.mjs';
 import { openCache } from '../forecast-cache.mjs';
+import { testTomorrow } from './tomorrow.mjs';
 import { forecastResponse } from './provider.mjs';
 import { spawn, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
@@ -354,6 +355,7 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   at(started + 2 * 3600000);
   assert.match(await (await get('/sitemaps/ru-1.xml')).text(),/melitopol-701404/,
     'previously ready URL survives a short rollover');
+  assert.doesNotMatch(await (await get('/sitemaps/ru-1.xml')).text(),/melitopol-701404\/tomorrow/);
   const staleFrame = await get('/embed/weather/701404/en/dark/compact/', {method:'HEAD'});
   assert.equal(staleFrame.status,503);
   assert.equal(staleFrame.headers.get('cache-control'),'no-store');
@@ -362,6 +364,9 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   assert.equal(rollover.status,503);
   assert.equal(rollover.headers.get('retry-after'),'60');
   assert.equal(rollover.headers.get('x-robots-tag'),null);
+  const staleDay = await get('/ru/weather/melitopol-701404/tomorrow/');
+  assert.equal(staleDay.status,503);
+  assert.equal(staleDay.headers.get('retry-after'),'60');
   const temporary = await rollover.text();
   assert.match(temporary,/rel="canonical"/);
   assert.doesNotMatch(temporary,/class="temperature"|noindex/);
@@ -697,7 +702,9 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   for (const [path, destination] of [
     ...[7,14,26,30,46].map(days => [base+days+'-days/', base+'#days='+days]),
     [base+'forecast/?days=26&utm_source=test', base+'?utm_source=test#days=26'],
-    [base+'tomorrow/', base+'#dayOffset=1'],
+    ['/en/weather/melitopol-701404/tomorrow/', '/en/weather/melitopol-701404/#dayOffset=1'],
+    ['/ru/weather/melitopol-3/tomorrow/', '/ru/weather/melitopol-3/#dayOffset=1'],
+    ['/ru/weather/701404/tomorrow?ref=test', base+'tomorrow/?ref=test'],
     [base+'day-after-tomorrow/', base+'#dayOffset=2'],
     ['/en/weather/7-days/', '/#mf-once-lang=en&days=7'],
   ]) {
@@ -812,6 +819,8 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   await start({MF_INDEX_LIMIT:'8',MF_INDEX_MAX:'8'});
   assert.doesNotMatch(await (await get('/sitemaps/ru-1.xml')).text(),/westray-2635208/);
   assert.match(await (await get('/sitemaps/ru-1.xml')).text(),/kazan-551487/);
+  await stop();
+  await testTomorrow({dir,start,stop,get,at,countCalls});
   console.log('Integration passed: inline period controls, seasonal cache and quota, redirects, canonical and sitemap;');
   console.log('Integration passed: widgets, cache and quota, regional search, SSR, backoff, sitemap and expiry');
 } finally {

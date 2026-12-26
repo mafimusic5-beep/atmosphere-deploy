@@ -1,5 +1,5 @@
 'use strict';
-let cityClockTimer;
+let cityClockTimer, rolloverAttempt;
 const clockFormats=new Map();
 function clockFormat(zone,kind){
   const k=(zone||'device')+'|'+kind;
@@ -26,6 +26,14 @@ function updateCityClock(){
   tz.textContent=zone?(short&&!/^GMT|^UTC/.test(short)?short+' · ':'')+offset:'';
   dateEl.hidden=!zone||clockFormat(zone,'day').format(now)===clockFormat(undefined,'day').format(now);
   if(!dateEl.hidden)dateEl.textContent=clockFormat(zone,'date').format(now);
+  // Reuse the minute tick. One refresh per expired forecast, only in a visible
+  // tomorrow tab when the city's calendar day has actually changed.
+  if(window.mfPage?.tomorrow && data && zone && !document.hidden && navigator.onLine!==false &&
+     !$('refresh').disabled && forecastExpires<=now.getTime() && rolloverAttempt!==loadedAt &&
+     clockFormat(zone,'day').format(loadedAt)!==clockFormat(zone,'day').format(now)){
+    rolloverAttempt=loadedAt;
+    void load(place,true);
+  }
   const updated=$('weather-updated');
   if(updated&&Number.isFinite(loadedAt)&&loadedAt>0){
     const age=Math.max(0,Math.floor((now.getTime()-loadedAt)/60000)),cached=updated.dataset.cached==='true';

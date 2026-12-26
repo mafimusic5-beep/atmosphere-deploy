@@ -23,12 +23,12 @@ class IndexNow(unittest.TestCase):
         (self.state / "key.txt").write_text(KEY)
         self.content = self.state / "content-revision.txt"
         nm = indexnow.NS["s"]
-        responses = {
+        self.responses = {
             ROOT + "/" + KEY + ".txt": KEY,
             ROOT + "/sitemap.xml": f'<sitemapindex xmlns="{nm}"><sitemap><loc>{ROOT}/sitemaps/en-1.xml</loc></sitemap></sitemapindex>',
             ROOT + "/sitemaps/en-1.xml": f'<urlset xmlns="{nm}"><url><loc>{URL}</loc></url></urlset>',
         }
-        self.enterContext(patch.multiple(indexnow, STATE=self.state, CONTENT=self.content, get=lambda url, limit=0: responses[url].encode()))
+        self.enterContext(patch.multiple(indexnow, STATE=self.state, CONTENT=self.content, get=lambda url, limit=0: self.responses[url].encode()))
         self.time = self.enterContext(patch.object(indexnow.time, "time", return_value=1800000000))
         self.send = self.enterContext(patch.object(indexnow.urllib.request, "urlopen"))
         self.response = MagicMock()
@@ -52,6 +52,16 @@ class IndexNow(unittest.TestCase):
         self.assertEqual(self.send.call_count, 3)
         indexnow.main()
         self.assertEqual(self.send.call_count, 3)
+
+    def test_only_ru_tomorrow(self):
+        target = ROOT + "/ru/weather/melitopol-701404/tomorrow/"
+        urls = [target, URL + "tomorrow/", target.replace("tomorrow/", "7-days/")]
+        self.responses[ROOT + "/sitemaps/en-1.xml"] = (
+            '<urlset xmlns="' + indexnow.NS["s"] + '">' +
+            ''.join(f'<url><loc>{url}</loc></url>' for url in urls) + '</urlset>')
+        self.response.status = 200
+        indexnow.main()
+        self.assertEqual(json.loads((self.state / "sent.json").read_text()), [target])
 
     def test_429(self):
         self.send.side_effect = HTTPError(ROOT, 429, "", {"Retry-After": "7200"}, None)

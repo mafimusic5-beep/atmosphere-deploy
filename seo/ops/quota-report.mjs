@@ -31,6 +31,8 @@ for (let slot = plan.keep + 1; slot <= Math.min(ceiling, plan.keep+12); slot++) 
 catalog.close();
 console.log(JSON.stringify({
   at:iso(time), observedFrom:iso(value('telemetryStart')), units:'locally reserved, not provider billing',
+  floor, backgroundEnabled: Boolean(cohort && process.env.MF_BACKGROUND !== '0'),
+  lastCohortCheck:iso(value('cohortChecked')), storedCohort:value('cohort') ?? null,
   windows, cohort, ceiling, protectedRanks:plan.keep, markets:plan.markets, preview, indexedFreshCities:fresh.get(time,cohort).count,
   forecastRequests:value('forecastRequests') ?? 0, geocodingRequests:value('geocodingRequests') ?? 0,
   widgetForecastRequests:value('widgetForecastRequests') ?? 0,
