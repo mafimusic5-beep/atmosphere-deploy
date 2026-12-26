@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
+import { gzipSync, gunzipSync } from 'node:zlib';
 import { tomorrowData } from '../tomorrow.mjs';
 
 const cities = [
@@ -51,7 +52,7 @@ export async function testTomorrow({dir, start, stop, get, at, countCalls}) {
     assert.ok(body.includes('href="'+path+'"'));
     assert.ok(body.includes('rel="canonical" href="https://meteofact.ru'+target+'"'));
     assert.doesNotMatch(body,/hreflang=|name="robots" content="noindex/);
-    const tags = [/<title>([^<]+)<\/title>/, /name="description" content="([^"]+)"/, /<h1[^>]*><button[^>]*>([^<]+)/];
+    const tags = [/<title>([^<]+)<\/title>/, /name="description" content="([^"]+)"/, /<h1[^>]*><button[^>]*><span>([^<]+)<\/span>/];
     tags.forEach((re,i) => {
       const value = body.match(re)[1];
       assert.match(value,/завтра/i);
@@ -60,6 +61,7 @@ export async function testTomorrow({dir, start, stop, get, at, countCalls}) {
     const stamps = [...body.matchAll(/<time class="hour-time" datetime="([^"]+)"/g)].map(m=>m[1]);
     assert.deepEqual(stamps,Array.from({length:24},(_,i)=>'2026-12-31T'+String(i).padStart(2,'0')+':00'));
     assert.match(body,/id="hourTitle">Завтра, 31 декабря/);
+    assert.match(body, /class="temperature">\+20°<\/div>/);
     assert.equal((await get(target,{method:'HEAD'})).status,200);
   }
   for (const values of unique) assert.equal(values.size,10);
@@ -76,6 +78,36 @@ export async function testTomorrow({dir, start, stop, get, at, countCalls}) {
     assert.doesNotMatch(text,/melitopol-3\//);
   }
   assert.equal(countCalls()-before,10,'all heads, links, sitemaps and city pairs share ten forecasts');
+  // A warm XML hit must not outlive a forecast change or a membership change.
+  assert.equal(await map('ru'),ru);
+  assert.equal(await map('ru'),ru);
+  const weather = new DatabaseSync(join(dir,'weather.sqlite'));
+  const key = cities[1].slice(4,6).join(',');
+  const row = weather.prepare('SELECT at,payload FROM forecasts WHERE key=?').get(key);
+  const write = weather.prepare('UPDATE forecasts SET at=?,payload=? WHERE key=?');
+  const incomplete = JSON.parse(gunzipSync(row.payload));
+  incomplete.hourly.temperature_2m[30] = null;
+  const target = paths[1]+'tomorrow/';
+  try {
+    write.run(row.at+1, gzipSync(JSON.stringify(incomplete)), key);
+    const changed = await map('ru');
+    assert.ok(changed.includes(paths[1]) && !changed.includes(target));
+    assert.ok(!(await (await get(paths[3]+'tomorrow/')).text()).includes(target));
+    const unavailable = await get(target);
+    assert.equal(unavailable.status,503);
+    assert.equal(unavailable.headers.get('retry-after'),'60');
+    assert.match(unavailable.headers.get('x-robots-tag'),/noindex/);
+    write.run(row.at+2, row.payload, key);
+    assert.equal(await map('ru'),ru);
+    const ready = weather.prepare('SELECT * FROM readiness WHERE id=?').get(cities[1][0]);
+    weather.prepare('DELETE FROM readiness WHERE id=?').run(ready.id);
+    assert.ok(!(await map('ru')).includes(paths[1]));
+    weather.prepare('INSERT INTO readiness VALUES(?,?,?,?)').run(ready.id,ready.rank,ready.country,ready.expires);
+    assert.equal(await map('ru'),ru);
+    assert.equal(countCalls()-before,10);
+  } finally {
+    weather.close();
+  }
   const cached = await (await get('/api/forecast?id=701404')).json();
   cached.data.hourly.temperature_2m[30]=null;
   assert.equal(tomorrowData(cached,initial),null);

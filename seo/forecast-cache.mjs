@@ -41,6 +41,9 @@ export function openCache(path, request = fetch, now = Date.now, plan) {
   const widgetCounts = [[1,12],[24,90],[31*24,1000]];
   const clearWidgetUsage = db.prepare('DELETE FROM settings WHERE key BETWEEN ? AND ?');
   const load = db.prepare('SELECT * FROM forecasts WHERE key=? AND expires>?');
+  // A published forecast can be replaced before its original expiry.
+  const publishedVersion = db.prepare(`SELECT f.at, f.expires FROM forecasts f, readiness r
+    WHERE f.key=? AND f.expires>? AND r.id=? AND r.expires>?`);
   const save = db.prepare('INSERT OR REPLACE INTO forecasts VALUES(?,?,?,?)');
   const ready = db.prepare('INSERT OR REPLACE INTO readiness VALUES(?,?,?,?)');
   const usage = db.prepare('SELECT SUM(total) AS total, SUM(foreground) AS foreground FROM usage WHERE minute>=?');
@@ -274,6 +277,10 @@ export function openCache(path, request = fetch, now = Date.now, plan) {
     },
     shards: limit => bounds.all(now() - sitemapGrace, limit).map(row => row.shard),
     shard: (number, limit) => shard.all((number - 1) * 10000 + 1, Math.min(number * 10000, limit), now() - sitemapGrace),
+    publishedVersion(place) {
+      const t = now();
+      return publishedVersion.get(keyFor(place), t, place.id, t - sitemapGrace);
+    },
     recentlyReady: id => Boolean(recent.get(id,now() - sitemapGrace)),
     due: (limit,count) => {
       const t = now();

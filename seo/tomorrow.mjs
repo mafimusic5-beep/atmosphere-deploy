@@ -8,17 +8,22 @@ export const pilot = new Map([
 const calendars = new Map();
 const displayDate = new Intl.DateTimeFormat('ru', {day:'numeric', month:'long', timeZone:'UTC'});
 
-// Open-Meteo timestamps are local wall-clock labels. Never add 24 hours to the
-// current instant or take the next 24 entries relative to the observation.
-export function tomorrowData(forecast, now = Date.now()) {
-  if (!forecast || forecast.expires <= now) return null;
-  const {timezone, daily, hourly} = forecast.data;
+export function localDay(timezone, now = Date.now()) {
   if (!calendars.has(timezone)) {
     try {
       calendars.set(timezone, new Intl.DateTimeFormat('sv-SE', {timeZone:timezone}));
     } catch { return null; }
   }
-  const today = calendars.get(timezone).format(now);
+  return calendars.get(timezone).format(now);
+}
+
+// Open-Meteo timestamps are local wall-clock labels. Never add 24 hours to the
+// current instant or take the next 24 entries relative to the observation.
+export function tomorrowData(forecast, now = Date.now()) {
+  if (!forecast || forecast.expires <= now) return null;
+  const {timezone, daily, hourly} = forecast.data;
+  const today = localDay(timezone, now);
+  if (!today) return null;
   const next = new Date(today + 'T00:00:00Z');
   next.setUTCDate(next.getUTCDate() + 1);
   const date = next.toISOString().slice(0,10);

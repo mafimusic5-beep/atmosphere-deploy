@@ -105,9 +105,15 @@ function timeFmt(ms,withDate=false){try{return new Intl.DateTimeFormat(mfLocale(
 function title(){
  const page=window.mfPage;
  const heading=page?.tomorrow&&data&&selected!==1?page.cityHeading:page?.heading;
- $('city').replaceChildren(n('span','',heading||mfT(place.name)),svg('chev',19));
- if(page)document.title=page.title;
- else if(!window.mfSeoEnabled)document.title=mfT(place.name)+mfT(" — погода | meteofact.ru");
+ const city=$('city'),label=heading||mfT(place.name);
+ if(!city.firstElementChild)city.replaceChildren(n('span','',label),svg('chev',19));
+ else{
+  if(city.firstElementChild.textContent!==label)city.firstElementChild.textContent=label;
+  if(!city.lastElementChild.matches('svg'))city.append(svg('chev',19));
+ }
+ if(page){
+  if(document.title!==page.title)document.title=page.title;
+ }else if(!window.mfSeoEnabled)document.title=mfT(place.name)+mfT(" — погода | meteofact.ru");
 }
 title();
 function notice(txt,retry=true){$('noticeText').textContent=txt;$('notice').hidden=!txt;$('retry').hidden=!retry}
@@ -319,7 +325,8 @@ function use(p,d,at,cached=false){
   selected=1;
  }
  if(intent)updateForecastIntent(intent);
- title();stamp(cached);$('skeleton').hidden=true;$('weatherBody').hidden=false;render();
+ if(!window.mfPage?.tomorrow)title();
+ stamp(cached);$('skeleton').hidden=true;$('weatherBody').hidden=false;render();
  if(first||change){mfReveal($('current'),280,5);mfReveal($('hourSection'),280,3);mfReveal($('days'),260,3)}
  if(!window.mfPage)storage('atmosphere.place',p);
  if(intent)revealForecastIntent(intent);
@@ -336,7 +343,13 @@ function renderCurrent(){
  if(window.mfPage?.tomorrow)title();
  const c=data.current,d=data.daily,i=selected,meta=n('div'),today=i===0,code=today?c.weather_code:d.weather_code[i],isDay=today?c.is_day:1;
  meta.append(n('div','condition',weather(code,isDay)[0]),n('div','feels',today?mfT("Ощущается ")+t(c.apparent_temperature):mfT("Максимум")),n('div','today-range',dayName(i,d.time[i])+' '+t(d.temperature_2m_min[i])+' / '+t(d.temperature_2m_max[i])));
- $('current').replaceChildren(n('div','temperature',t(today?c.temperature_2m:d.temperature_2m_max[i])),wi(code,isDay,true),meta);
+ // Retain the painted SSR temperature when hydrating the same forecast.
+ const current=$('current'),value=t(today?c.temperature_2m:d.temperature_2m_max[i]);
+ const temperature=current.firstElementChild;
+ if(temperature?.classList.contains('temperature')&&temperature.textContent===value){
+  while(current.lastElementChild!==temperature)current.lastElementChild.remove();
+  current.append(wi(code,isDay,true),meta);
+ }else current.replaceChildren(n('div','temperature',value),wi(code,isDay,true),meta);
  const section=$('current').closest('section');section?.setAttribute('aria-label',today?mfT("Текущая погода"):dayName(i,d.time[i]));
  $('brief').textContent=today?weatherBrief(Array.from({length:Math.min(12,data.hourly.time.length-currentIndex())},(_,i)=>currentIndex()+i)):'';
  const outlook=$('brief').closest('.weather-outlook');if(outlook)outlook.hidden=!today;

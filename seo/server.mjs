@@ -12,7 +12,7 @@ import {
 } from './core.mjs';
 import { russianOverview } from './overview.mjs';
 import { publicationPlan } from './publication.mjs';
-import { pilot, tomorrowData, nearestPilot } from './tomorrow.mjs';
+import { pilot, tomorrowData, nearestPilot, localDay } from './tomorrow.mjs';
 import { parsePeriodRedirect } from './periods.mjs';
 import { openCache } from './forecast-cache.mjs';
 import { disambiguate, qualifiedPlaces } from './localities.mjs';
@@ -117,11 +117,49 @@ function getPlaces(rows) {
   return rows.map(({ id }) => getPlace(id)).filter(Boolean);
 }
 const pilotCities = getPlaces([...pilot.keys()].map(id => ({id})));
+const pilotById = new Map(pilotCities.map(p => [p.id, p]));
 function inPilot(place, lang) {
   return lang === 'ru' && pilot.has(place.id) && plan.rank(place.rank) <= indexLimit;
 }
+// Only retain validation metadata for the ten pilots. Check publication,
+// the live SQLite version and the city's calendar even on a hit.
+const verified = new Map();
 function hasTomorrow(place) {
-  return inPilot(place, 'ru') && cache.recentlyReady(place.id) && Boolean(tomorrowData(cache.cached(place)));
+  if (!inPilot(place, 'ru')) return false;
+  const stamp = cache.publishedVersion(place);
+  if (!stamp) return false;
+  const prior = verified.get(place.id);
+  if (prior?.at === stamp.at && prior.expires === stamp.expires && prior.today === localDay(prior.zone)) return true;
+  const forecast = cache.cached(place);
+  if (!tomorrowData(forecast)) return false;
+  verified.set(place.id, {at:forecast.at, expires:forecast.expires,
+    today:forecast.data.daily.time[0], zone:forecast.data.timezone});
+  return true;
+}
+
+// The catalogue is immutable for the life of this process. Fetch only slug
+// fields in publication order, without one region join per city. Recheck
+// membership and pilot readiness before reusing the last XML document.
+const mapPlaces = db.prepare(`SELECT p.id,p.ascii_name,p.name
+  FROM json_each(?) j JOIN places p ON p.id=j.value WHERE p.rank IS NOT NULL ORDER BY j.key`);
+let lastMap;
+function cityMap(lang, shard) {
+  const members = cache.shard(shard, indexLimit);
+  if (!members.length) return null;
+  const ids = [], extra = [];
+  for (const {id} of members) {
+    ids.push(id);
+    const place = lang === 'ru' && pilotById.get(id);
+    if (place && hasTomorrow(place)) extra.push(pathFor(place,'ru') + 'tomorrow/');
+  }
+  const key = JSON.stringify(ids);
+  const periods = extra.join(',');
+  if (lastMap?.lang === lang && lastMap.key === key && lastMap.periods === periods) return lastMap.xml;
+  const rows = mapPlaces.all(key);
+  if (!rows.length) return null;
+  const xml = sitemap(rows,lang,extra);
+  lastMap = {lang,key,periods,xml};
+  return xml;
 }
 
 function homePage() {
@@ -297,9 +335,8 @@ const server = createServer(async (req, res) => {
     if (path === '/sitemaps/home.xml') return send(req,res,200,XML,sitemap([],undefined,INDEX_LANGS.map(builderPath)));
     const map = path.match(/^\/sitemaps\/(ru|en|de|nl|uk|es|fr|pt)-([1-9]\d{0,3})\.xml$/);
     if (map && INDEX_LANGS.includes(map[1])) {
-      const rows = getPlaces(cache.shard(Number(map[2]), indexLimit));
-      const extra = map[1] === 'ru' ? rows.filter(hasTomorrow).map(p => pathFor(p,'ru') + 'tomorrow/') : [];
-      return rows.length ? send(req, res, 200, XML, sitemap(rows, map[1], extra)) : send(req, res, 404, TXT, 'Not found', noindex);
+      const xml = cityMap(map[1],Number(map[2]));
+      return xml ? send(req, res, 200, XML, xml) : send(req, res, 404, TXT, 'Not found', noindex);
     }
     if (path === '/widget/') return send(req,res,302,TXT,'Found',{Location:builderPath('en')});
     const builder = path.match(/^\/(ru|en|de|nl|uk|es|fr|pt)\/widget\/$/);
