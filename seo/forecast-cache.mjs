@@ -42,8 +42,10 @@ export function openCache(path, request = fetch, now = Date.now, plan) {
   const clearWidgetUsage = db.prepare('DELETE FROM settings WHERE key BETWEEN ? AND ?');
   const load = db.prepare('SELECT * FROM forecasts WHERE key=? AND expires>?');
   // A published forecast can be replaced before its original expiry.
-  const publishedVersion = db.prepare(`SELECT f.at, f.expires FROM forecasts f, readiness r
-    WHERE f.key=? AND f.expires>? AND r.id=? AND r.expires>?`);
+  const publishedVersion = db.prepare(`SELECT f.at, f.expires, e.at AS longAt, e.expires AS longExpires
+    FROM forecasts f JOIN readiness r ON r.id=?
+    LEFT JOIN forecasts e ON e.key=? AND e.expires>?
+    WHERE f.key=? AND f.expires>? AND r.expires>?`);
   const save = db.prepare('INSERT OR REPLACE INTO forecasts VALUES(?,?,?,?)');
   const ready = db.prepare('INSERT OR REPLACE INTO readiness VALUES(?,?,?,?)');
   const usage = db.prepare('SELECT SUM(total) AS total, SUM(foreground) AS foreground FROM usage WHERE minute>=?');
@@ -244,7 +246,21 @@ export function openCache(path, request = fetch, now = Date.now, plan) {
 
   const readyById = db.prepare('SELECT 1 FROM readiness WHERE id=? AND expires=?');
   const bounds = db.prepare('SELECT DISTINCT ((rank-1)/10000)+1 AS shard FROM published WHERE expires>? AND rank<=? ORDER BY shard');
-  const shard = db.prepare('SELECT id FROM published WHERE rank BETWEEN ? AND ? AND expires>? ORDER BY rank');
+  const shard = db.prepare('SELECT id,expires FROM published WHERE rank BETWEEN ? AND ? AND expires>? ORDER BY rank');
+  // Cache only the last membership list. total_changes covers this connection,
+  // data_version covers other writers. Time can remove a member without a write.
+  const revision = db.prepare('SELECT total_changes() AS local, data_version AS external FROM pragma_data_version');
+  let lastShard;
+  function members(number, limit) {
+    const t = now(), rev = revision.get();
+    if (lastShard?.number === number && lastShard.limit === limit &&
+        lastShard.local === rev.local && lastShard.external === rev.external &&
+        lastShard.at <= t && t < lastShard.until) return lastShard.rows;
+    const rows = shard.all((number - 1) * 10000 + 1, Math.min(number * 10000, limit), t - sitemapGrace);
+    const until = rows.reduce((time,row) => Math.min(time,row.expires + sitemapGrace), Infinity);
+    lastShard = {...rev, number, limit, rows, at:t, until};
+    return rows;
+  }
   const imminent = db.prepare('SELECT id FROM published WHERE expires>? AND expires<=? AND rank<=? ORDER BY expires LIMIT ?');
   const recent = db.prepare('SELECT id FROM readiness WHERE id=? AND expires>?');
   const popular = db.prepare('SELECT id FROM published WHERE expires>? AND rank<=? ORDER BY rank LIMIT ?');
@@ -276,10 +292,10 @@ export function openCache(path, request = fetch, now = Date.now, plan) {
       }
     },
     shards: limit => bounds.all(now() - sitemapGrace, limit).map(row => row.shard),
-    shard: (number, limit) => shard.all((number - 1) * 10000 + 1, Math.min(number * 10000, limit), now() - sitemapGrace),
+    shard: members,
     publishedVersion(place) {
       const t = now();
-      return publishedVersion.get(keyFor(place), t, place.id, t - sitemapGrace);
+      return publishedVersion.get(place.id, seasonalKey(place), t, keyFor(place), t, t - sitemapGrace);
     },
     recentlyReady: id => Boolean(recent.get(id,now() - sitemapGrace)),
     due: (limit,count) => {

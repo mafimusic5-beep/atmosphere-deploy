@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree as ET
 
+PERIODS = ("tomorrow", "day-after-tomorrow", "7-days", "10-days", "14-days", "30-days")
 LANGS = {"ru", "en", "de", "nl", "x-default"}
 NS = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
 
@@ -49,8 +50,9 @@ def audit(origin, mode):
         assert item.text.startswith("https://meteofact.ru/sitemaps/"), item.text
         submap = ET.fromstring(get(origin + urlparse(item.text).path)[2])
         page = [entry.text for entry in submap.findall("s:url/s:loc", NS)]
-        periods = sum(url.endswith("/tomorrow/") for url in page)
-        assert 0 < len(page) - periods <= 10_000 and periods <= 10, item.text
+        periods = [url for url in page if url.rstrip("/").split("/")[-1] in PERIODS]
+        assert 0 < len(page) - len(periods) <= 10_000, item.text
+        assert len({url.rsplit("/", 2)[0] for url in periods}) <= 10, item.text
         by_shard[urlparse(item.text).path] = page
         urls.extend(page)
     inventory = set(urls)
@@ -86,9 +88,9 @@ def audit(origin, mode):
                     assert 'class="temperature">' in body, "missing SSR forecast"
                 if urlparse(url).path.endswith("/widget/"):
                     assert 'id="widget-preview"' in body and 'id="widget-code"' in body, "missing widget builder"
-                if url.endswith("/tomorrow/"):
+                if url.rstrip("/").split("/")[-1] in PERIODS:
                     assert urlparse(url).path.startswith("/ru/weather/") and not meta.alternates
-                    assert url.removesuffix("tomorrow/") in inventory, "missing base city"
+                    assert url.rsplit("/", 2)[0] + "/" in inventory, "missing base city"
                     return True, None
                 assert set(meta.alternates) == LANGS and set(meta.alternates.values()) <= inventory, "hreflang outside sitemap"
                 for lang, target in meta.alternates.items():

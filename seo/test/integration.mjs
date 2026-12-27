@@ -495,7 +495,8 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     for(const n of [7,14,30])assert.match(html,new RegExp('<option value="'+n+'"'));
     assert.match(html,/id="periodSelect"/);
     assert.match(html,/<option value="46">46 дней<\/option>/);
-    assert.doesNotMatch(html,/href="[^"]+\/\d+-days\//);
+    if (html === shell) assert.doesNotMatch(html,/href="[^"]+\/\d+-days\//);
+    else for (const days of [7,10,14]) assert.ok(html.includes('href="'+base+days+'-days/"'));
   }
   assert.match(city,/<title>Погода в Мелитополе.*30 дней/);
   assert.match(city,/<time datetime="[^"]+">Послезавтра<\/time>/);
@@ -703,12 +704,17 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   assert.doesNotMatch(await (await get('/sitemaps/en-1.xml')).text(), /westray-2635208/);
   assert.match(city,/rel="canonical" href="https:\/\/meteofact.ru\/ru\/weather\/melitopol-701404\/"/);
   for (const [path, destination] of [
-    ...[7,14,26,30,46].map(days => [base+days+'-days/', base+'#days='+days]),
+    ...[6,8,26,46].map(days => [base+days+'-days/', base+'#days='+days]),
     [base+'forecast/?days=26&utm_source=test', base+'?utm_source=test#days=26'],
     ['/en/weather/melitopol-701404/tomorrow/', '/en/weather/melitopol-701404/#dayOffset=1'],
     ['/ru/weather/melitopol-3/tomorrow/', '/ru/weather/melitopol-3/#dayOffset=1'],
     ['/ru/weather/701404/tomorrow?ref=test', base+'tomorrow/?ref=test'],
-    [base+'day-after-tomorrow/', base+'#dayOffset=2'],
+    [base+'forecast/?days=10&utm_source=test', base+'10-days/?utm_source=test'],
+    [base+'day-after-tomorrow',base+'day-after-tomorrow/'],
+    [base+'7-days/?days=10&src=old',base+'7-days/?src=old'],
+    ['/ru/weather/701404/7-days/',base+'7-days/'],
+    ['/ru/weather/melitopol-3/day-after-tomorrow/', '/ru/weather/melitopol-3/#dayOffset=2'],
+    ['/en/weather/melitopol-701404/14-days/', '/en/weather/melitopol-701404/#days=14'],
     ['/en/weather/7-days/', '/#mf-once-lang=en&days=7'],
   ]) {
     const redirect=await get(path,{redirect:'manual'});
@@ -730,7 +736,8 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   assert.equal(countCalls(),initialCalls+1,'all extended horizons share one seasonal request');
   for(const path of ['/sitemaps/ru-1.xml','/sitemaps/home.xml']){
     const text=await (await get(path)).text();
-    assert.doesNotMatch(text,/\/\d+-days\//);
+    if (path.includes('/home')) assert.doesNotMatch(text,/\/\d+-days\//);
+    else for (const days of [7,10,14,30]) assert.ok(text.includes(base+days+'-days/'));
   }
   assert.equal((await get('/api/forecast/extended?id=99999')).status,404);
   // Execute the exact browser data selection logic in isolation.

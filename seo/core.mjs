@@ -1,5 +1,5 @@
 import { regionFor } from './regions.mjs';
-import { pilot } from './tomorrow.mjs';
+import { pilot } from './pilot-periods.mjs';
 import { russianOverview } from './overview.mjs';
 import { periodIntent } from './period-intent.mjs';
 const LANGS = ['ru', 'en', 'de', 'nl', 'uk', 'es', 'fr', 'pt'];
@@ -198,15 +198,28 @@ function pageSlots(templates, lang) {
 
 function renderPage(templates, p, l, c, eligible, related = [], context = null) {
   const m = metadata(p, l), n = nameFor(p, l);
-  const day = context?.landing ? context.day : null;
+  const active = context?.active, day = active?.day, rows = active?.rows;
   const city = pathFor(p,l);
   const cityHeading = m.heading;
-  if (day) {
-    m.heading = 'Погода в ' + pilot.get(p.id) + ' на завтра';
-    m.title = m.heading + ', ' + day.label + ' — по часам | Meteofact';
-    m.description = n + (m.where ? ' (' + m.where + ')' : '') + '. Завтра, ' + day.label +
-      ', прогноз по местному времени. Температура, вероятность осадков и ветер по часам, восход и закат.';
-    m.canonical += 'tomorrow/';
+  let filter = '';
+  if (active) {
+    const location = n + (m.where ? ' (' + m.where + ')' : '');
+    m.canonical += active.slug;
+    m.heading = 'Погода в ' + pilot.get(p.id);
+    if (day) {
+      filter = '#dayOffset=' + active.offset;
+      m.heading += active.offset === 1 ? ' на завтра' : ' послезавтра';
+      m.title = m.heading + ', ' + day.label + ' — по часам | Meteofact';
+      m.description = location + '. ' + active.label + ', ' + day.label +
+        ', прогноз по местному времени. Температура, вероятность осадков и ветер по часам, восход и закат.';
+    } else {
+      filter = '#days=' + active.days;
+      m.heading += ' на ' + active.label;
+      m.title = m.heading + ' — прогноз по дням | Meteofact';
+      m.description = location + '. Прогноз на ' + active.label +
+        '. Минимальная и максимальная температура, осадки по дням.' +
+        (active.extended ? ' С 15-го дня прогноз ориентировочный по модели ECMWF EC46.' : '');
+    }
   }
   const {patch, html} = pageSlots(templates, l);
   patch(/<html lang="[^"]+">/, '<html lang="' + l + '">');
@@ -214,15 +227,17 @@ function renderPage(templates, p, l, c, eligible, related = [], context = null) 
   patch(/<meta name="description" content="[^"]*">/, '<meta name="description" content="' + E(m.description) + '">');
   patch(/<link rel="canonical" href="[^"]*">/, '<link rel="canonical" href="' + E(m.canonical) + '">');
   // The pilot has no equivalent landing pages in other languages.
-  const alternatives = day ? '' : INDEX_LANGS.map(lang => '<link rel="alternate" hreflang="' + lang + '" href="' + E(m.alternates[lang]) + '">')
+  const alternatives = active ? '' : INDEX_LANGS.map(lang => '<link rel="alternate" hreflang="' + lang + '" href="' + E(m.alternates[lang]) + '">')
     .join('') + '<link rel="alternate" hreflang="x-default" href="' + E(m.alternates.en) + '">';
   for (const [k,v] of Object.entries({url:m.canonical,title:m.title,description:m.description,locale:{ru:'ru_RU',en:'en_GB',de:'de_DE',nl:'nl_NL',uk:'uk_UA',es:'es_ES',fr:'fr_FR',pt:'pt_PT'}[l]})) {
     patch(new RegExp('<meta property="og:'+k+'" content="[^"]*">'), '<meta property="og:'+k+'" content="'+E(v)+'">');
   }
   const overview = c && l === 'ru' ? russianOverview(c.data) : null;
   const boot = {
-    lang: l, title: m.title, heading: m.heading, ...(day ? {tomorrow:true,cityHeading} : {}),
-    links: Object.fromEntries(LANGS.map(lang => [lang, pathFor(p, lang) + (day ? '#dayOffset=1' : '')])),
+    lang: l, title: m.title, heading: m.heading, ...(active ? {
+      cityHeading, dayOffset:active.offset, days:active.days, extended:active.extended,
+    } : {}),
+    links: Object.fromEntries(LANGS.map(lang => [lang, pathFor(p, lang) + filter])),
     place: { id: p.id, name: n, latitude: p.latitude, longitude: p.longitude },
     forecast: overview ? {...c.data, overview} : c?.data, at: c?.at, expires: c?.expires,
   };
@@ -230,23 +245,40 @@ function renderPage(templates, p, l, c, eligible, related = [], context = null) 
     (eligible ? (c ? alternatives : '') : '<meta name="robots" content="noindex,follow">'));
   patch(/<h1><button class="city-title" id="city"><\/button><\/h1>/,
     '<h1 class="mf-city-heading"><button class="city-title" id="city">' +
-    (day ? '<span>' + E(m.heading) + '</span>' : E(m.heading)) + '</button></h1>');
+    (active ? '<span>' + E(m.heading) + '</span>' : E(m.heading)) + '</button></h1>');
   patch(/<!-- MF_DIRECTORY -->/, directoryLink(l));
   let nearby = '';
   if (context) {
-    const other = day ? city : city + 'tomorrow/';
-    const offset = day ? 0 : 1;
-    const label = day ? 'Сегодня' : 'Завтра';
     patch(/id="periodControls" hidden>/, 'id="periodControls"><noscript><style>' +
       '#periodControls button,#periodControls .mf-period-custom{display:none}</style></noscript>');
-    patch(new RegExp('<button type="button" data-day-offset="' + offset + '" aria-pressed="[^"]+">[^<]+</button>'),
-      '<a href="' + E(other) + '" data-day-offset="' + offset + '" aria-current="false">' + label + '</a>');
-    if (day) patch(/data-day-offset="1" aria-pressed="false"/, 'data-day-offset="1" aria-pressed="true"');
-    const items = context.nearby.map(place => '<li><a href="' + E(pathFor(place,l) + (day ? 'tomorrow/' : '')) +
+    const links = [];
+    const tabs = [{offset:0, label:'Сегодня', slug:''}, ...context.periods.values()];
+    for (const tab of tabs) {
+      if (tab.days) {
+        if (tab !== active) links.push('<li><a href="' + E(city + tab.slug) + '">На ' + tab.label + '</a></li>');
+      } else if (tab.offset !== (active?.offset ?? 0)) {
+        patch(new RegExp('<button type="button" data-day-offset="' + tab.offset + '" aria-pressed="[^"]+">[^<]+</button>'),
+          '<a href="' + E(city + tab.slug) + '" data-day-offset="' + tab.offset + '" aria-current="false">' + tab.label + '</a>');
+      }
+    }
+    if (day) patch(new RegExp('data-day-offset="' + active.offset + '" aria-pressed="false"'),
+      'data-day-offset="' + active.offset + '" aria-pressed="true"');
+    if (rows) {
+      links.unshift('<li><a href="' + E(city) + '">Основной прогноз</a></li>');
+      if (active.days !== 14) {
+        patch(/<option value="14" selected>/, '<option value="14">');
+        patch(new RegExp('<option value="' + active.days + '">'), '<option value="' + active.days + '" selected>');
+      }
+      if (active.extended) patch(/id="periodStatus" role="status" hidden><\/p>/,
+        'id="periodStatus" role="status">После 14-го дня прогноз ориентировочный (ECMWF EC46), осадки в мм вместо вероятности.</p>');
+    }
+    if (links.length) nearby = '<details class="mf-related"><summary>Прогноз по дням</summary><ul>' +
+      links.join('') + '</ul></details>';
+    const items = context.nearby.map(place => '<li><a href="' + E(pathFor(place,l) + (active?.slug ?? '')) +
       '">' + E(nameFor(place,l) + ' · ' + countryName(place.country,l)) + '</a></li>');
-    nearby = items.length ? '<details class="mf-related"><summary>' +
-      (day ? 'Погода завтра в других городах' : 'Прогнозы в других городах') +
-      '</summary><ul>' + items.join('') + '</ul></details>' : '';
+    const title = day ? 'Погода ' + active.label.toLowerCase() : rows ? 'Прогноз на ' + active.label : 'Прогнозы';
+    if (items) nearby += '<details class="mf-related"><summary>' + title +
+      ' в других городах</summary><ul>' + items + '</ul></details>';
   }
   if (related.length) {
     const title = pageLabels[l][8], country = countryName(p.country, l);
@@ -270,33 +302,39 @@ function renderPage(templates, p, l, c, eligible, related = [], context = null) 
   patch(/<div id="skeleton" class="skeleton">[^<]*<\/div>/, '<div id="skeleton" class="skeleton" hidden></div>');
   patch(/<div class="weather-body" id="weatherBody" hidden>/, '<div class="weather-body" id="weatherBody">');
   if (day) {
-    patch(/aria-label="Текущая погода"/, 'aria-label="Завтра"');
-    patch(/<h2 id="hourTitle">По часам<\/h2>/, '<h2 id="hourTitle">Завтра, ' + E(day.label) + '</h2>');
+    patch(/aria-label="Текущая погода"/, 'aria-label="' + active.label + '"');
+    patch(/<h2 id="hourTitle">По часам<\/h2>/, '<h2 id="hourTitle">' + active.label + ', ' + E(day.label) + '</h2>');
     patch(/Ближайшие 24 часа<\/span>/, 'По часам · местное время</span>');
-    patch(/<h2 id="metricTitle">Сейчас в деталях<\/h2>/, '<h2 id="metricTitle">Завтра около 12:00</h2>');
+    patch(/<h2 id="metricTitle">Сейчас в деталях<\/h2>/, '<h2 id="metricTitle">' + active.label + ' около 12:00</h2>');
     patch(/<section class="weather-outlook">/, '<section class="weather-outlook" hidden>');
-    patch(/<h2 id="summaryTitle">Сегодня<\/h2>/, '<h2 id="summaryTitle">Завтра</h2>');
-    const rise = d.daily.sunrise[1], set = d.daily.sunset[1];
+    patch(/<h2 id="summaryTitle">Сегодня<\/h2>/, '<h2 id="summaryTitle">' + active.label + '</h2>');
+    const rise = d.daily.sunrise[active.offset], set = d.daily.sunset[active.offset];
     if (rise && set) patch(/<div id="sun"><\/div>/, '<div id="sun">Восход ' +
       E(rise.slice(11,16)) + ' · Закат ' + E(set.slice(11,16)) + '</div>');
   }
-  const maximum = d.daily.temperature_2m_max[1];
+  const maximum = d.daily.temperature_2m_max[active?.offset ?? 0];
   const mainValue = day ? (Math.round(maximum) > 0 ? '+' : '') + t(maximum) : t(d.current.temperature_2m);
-  const detail = day ? 'Максимум · минимум ' + t(d.daily.temperature_2m_min[1]) : E(feels) + ' ' + t(d.current.apparent_temperature);
+  const detail = day ? 'Максимум · минимум ' + t(d.daily.temperature_2m_min[active.offset]) : E(feels) + ' ' + t(d.current.apparent_temperature);
   patch(/<div class="primary-weather" id="current"><\/div>/,
     '<div class="primary-weather" id="current"><div class="temperature">' + mainValue +
     '</div><div class="feels">' + detail + '</div></div>');
   const afterTomorrow={ru:'Послезавтра',en:'Day after tomorrow',de:'Übermorgen',nl:'Overmorgen',uk:'Післязавтра',es:'Pasado mañana',fr:'Après-demain',pt:'Depois de amanhã'}[l];
-  const days = d.daily.time.slice(0,14).map((value, i) =>
+  const dayRow = (value, i, min, max, rain, extended) =>
     '<div class="day-row mf-day"><time datetime="' + E(value) + '">' + E([today,tomorrow,afterTomorrow][i] ??
-      date.format(new Date(value + 'T12:00Z'))) + '</time><span class="low">' + t(d.daily.temperature_2m_min[i]) +
-    '</span><span class="high">' + t(d.daily.temperature_2m_max[i]) + '</span><span class="rain">' +
-    percent(d.daily.precipitation_probability_max[i]) + '</span></div>');
+      date.format(new Date(value + 'T12:00Z'))) + '</time><span class="low">' + t(min) +
+    '</span><span class="high">' + t(max) + '</span><span class="rain">' +
+    (extended ? numberFormats[l].format(rain) + ' мм' : percent(rain)) + '</span></div>';
+  const days = rows ? rows.map((r,i) => dayRow(r.date,i,r.min,r.max,r.rain,r.extended)) :
+    d.daily.time.slice(0,14).map((value,i) => dayRow(value,i,d.daily.temperature_2m_min[i],
+      d.daily.temperature_2m_max[i],d.daily.precipitation_probability_max[i],false));
+  const summary = active?.summary ?? overview;
+  const summaryTitle = rows ? 'Температура и осадки на ' + active.label : 'Погода на завтра и прогноз на неделю';
   patch(/<div class="day-list" id="days"><\/div>/,
     '<div class="day-list" id="days">' + days.slice(0,4).join('') +
-    '<details class="mf-ssr-days"><summary>' + E(fortnight) + '</summary>' + days.slice(4).join('') + '</details></div>' +
-    (overview ? '<details class="mf-overview" id="forecastOverview"><summary>Погода на завтра и прогноз на неделю</summary>' +
-      '<div>' + overview.map(line => '<p>' + E(line) + '</p>').join('') + '</div></details>' : ''));
+    '<details class="mf-ssr-days"><summary>' + E(rows ? 'Прогноз на ' + active.label : fortnight) +
+    '</summary>' + days.slice(4).join('') + '</details></div>' +
+    (summary ? '<details class="mf-overview" id="forecastOverview"><summary>' + summaryTitle + '</summary>' +
+      '<div>' + summary.map(line => '<p>' + E(line) + '</p>').join('') + '</div></details>' : ''));
   const noon = day ? d.hourly.time.indexOf(day.date + 'T12:00') : -1;
   const speed = value => Number.isFinite(value) ? numberFormats[l].format(value) + ' ' + unit : '—';
   const metrics = day ? [[humidity, percent(d.hourly.relative_humidity_2m[noon])], [wind, speed(d.hourly.wind_speed_10m[noon])]] :

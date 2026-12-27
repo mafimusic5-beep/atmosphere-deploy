@@ -104,7 +104,8 @@ if(validPlace(window.mfPage?.place))place=window.mfPage.place;else if(last)place
 function timeFmt(ms,withDate=false){try{return new Intl.DateTimeFormat(mfLocale(),{timeZone:data?.timezone||'Europe/Moscow',...(withDate?{day:'numeric',month:'short'}:{}),hour:'2-digit',minute:'2-digit'}).format(new Date(ms))}catch{return '—'}}
 function title(){
  const page=window.mfPage;
- const heading=page?.tomorrow&&data&&selected!==1?page.cityHeading:page?.heading;
+ const away=data&&((page?.dayOffset&&selected!==page.dayOffset)||(page?.days&&period!==page.days));
+ const heading=away?page.cityHeading:page?.heading;
  const city=$('city'),label=heading||mfT(place.name);
  if(!city.firstElementChild)city.replaceChildren(n('span','',label),svg('chev',19));
  else{
@@ -302,9 +303,10 @@ $('periodRetry')?.addEventListener('click',()=>void maybeExtended(true));
 function use(p,d,at,cached=false){
  const first=!data,change=!samePlace(place,p);
  if(change||data?.daily?.time?.[0]!==d.daily.time[0])resetExtended();
- if(window.mfPage?.tomorrow && data && data.daily.time[1]!==d.daily.time[1]){
+ const offset=window.mfPage?.dayOffset;
+ if(offset && data && data.daily.time[offset]!==d.daily.time[offset]){
   const label=day=>date(day,{day:'numeric',month:'long'});
-  const update=value=>value.replace(label(data.daily.time[1]),label(d.daily.time[1]));
+  const update=value=>value.replace(label(data.daily.time[offset]),label(d.daily.time[offset]));
   window.mfPage.title=update(window.mfPage.title);
   for(const meta of document.querySelectorAll('meta[name="description"],meta[property="og:title"],meta[property="og:description"]')){
    meta.content=update(meta.content);
@@ -312,20 +314,26 @@ function use(p,d,at,cached=false){
  }
  place=p;data=d;loadedAt=at;
  const overview=$('forecastOverview');
- if(overview){
+ if(overview&&!(first&&window.mfPage?.days)){
+  // A refresh returns the shared city overview, never stale range statistics.
+  if(window.mfPage?.days)overview.querySelector('summary').textContent='Погода на завтра и прогноз на неделю';
   overview.hidden=!d.overview?.length;
   overview.querySelector('div').replaceChildren(...(d.overview||[]).map(line=>n('p','',line)));
  }
  if(change){selected=0;mode='temp'}
  const intent=pendingIntent&&(!pendingIntent.place||samePlace(pendingIntent.place,p))?pendingIntent.intent:null;
  pendingIntent=null;
- // A direct visit opens tomorrow without consuming a hash or auto-scrolling.
- if(first&&window.mfPage?.tomorrow){
-  period=Math.max(period,2);
-  selected=1;
+ // The URL wins over a saved selector on first paint. Explicit legacy
+ // fragments still take priority. Do not write defaults to session storage.
+ if(first&&offset){
+  period=Math.max(period,offset+1);
+  selected=offset;
+ }else if(first&&window.mfPage?.days){
+  period=window.mfPage.days;
+  extendedForecast=window.mfPage.extended??null;
  }
  if(intent)updateForecastIntent(intent);
- if(!window.mfPage?.tomorrow)title();
+ if(!offset&&!window.mfPage?.days)title();
  stamp(cached);$('skeleton').hidden=true;$('weatherBody').hidden=false;render();
  if(first||change){mfReveal($('current'),280,5);mfReveal($('hourSection'),280,3);mfReveal($('days'),260,3)}
  if(!window.mfPage)storage('atmosphere.place',p);
@@ -340,7 +348,7 @@ function peak(a){const v=a.filter(Number.isFinite);return v.length?Math.max(...v
 function weatherBrief(indices){const h=data.hourly;const near=indices.slice(0,12);const wet=near.find(i=>Number.isFinite(h.precipitation_probability[i])&&h.precipitation_probability[i]>=50);const w=peak(near.map(i=>h.wind_speed_10m[i]));const p=peak(near.map(i=>h.precipitation_probability[i]));let s=wet!==undefined?mfT("Осадки вероятны ")+(wet===currentIndex()?mfT("в ближайшее время"):mfT("около ")+clock(h.time[wet]))+'.':p!=null&&p<30?mfT("В ближайшие часы осадки маловероятны."):p!=null?mfT("Вероятность осадков до ")+pct(p)+'.':mfT("Нет данных о вероятности осадков.");if(w!=null)s+=mfT(" Ветер до ")+unit(w,mfT("м/с"),1)+'.';return s}
 function dayName(i,day){return i===0?mfT("Сегодня"):i===1?mfT("Завтра"):i===2?mfT("Послезавтра"):cap(date(day,{weekday:'short'}))}
 function renderCurrent(){
- if(window.mfPage?.tomorrow)title();
+ if(window.mfPage?.dayOffset)title();
  const c=data.current,d=data.daily,i=selected,meta=n('div'),today=i===0,code=today?c.weather_code:d.weather_code[i],isDay=today?c.is_day:1;
  meta.append(n('div','condition',weather(code,isDay)[0]),n('div','feels',today?mfT("Ощущается ")+t(c.apparent_temperature):mfT("Максимум")),n('div','today-range',dayName(i,d.time[i])+' '+t(d.temperature_2m_min[i])+' / '+t(d.temperature_2m_max[i])));
  // Retain the painted SSR temperature when hydrating the same forecast.
@@ -385,6 +393,11 @@ function renderDetail(idx,reset){
  if(reset)$('details').scrollLeft=0;
 }
 function renderDays(){
+ if(window.mfPage?.days){
+  title();
+  const overview=$('forecastOverview');
+  if(overview)overview.hidden=period!==window.mfPage.days;
+ }
  const rows=periodDisplayRows(data.daily,currentExtended(),period);
  const min=rows.length?Math.min(...rows.map(r=>r.lo)):0,max=rows.length?Math.max(...rows.map(r=>r.hi)):1,range=Math.max(max-min,1);
  $('days').replaceChildren();
@@ -399,7 +412,7 @@ function renderDays(){
   const precipitation=r.long?unit(r.rain,mfT("мм"),1):pct(r.rain);
   b.append(name,r.long?n('span'):wi(code),n('span','day-condition',desc),n('span','low',t(r.lo)),bar,n('span','high',t(r.hi)),n('span','rain',precipitation));
   b.setAttribute('aria-label',name.textContent+', '+desc+mfT(", минимум ")+t(r.lo)+mfT(", максимум ")+t(r.hi)+', '+precipitation);
-  if(!r.long)b.onclick=()=>{if(window.mfPage?.tomorrow)return chooseDay(i,true);selected=i;renderHours();renderDays();renderSide();mfReveal($('hours'),200,2);$('hourSection').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})};
+  if(!r.long)b.onclick=()=>{if(window.mfPage?.dayOffset)return chooseDay(i,true);selected=i;renderHours();renderDays();renderSide();mfReveal($('hours'),200,2);$('hourSection').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})};
   $('days').append(b)
  }
  periodControls(rows);

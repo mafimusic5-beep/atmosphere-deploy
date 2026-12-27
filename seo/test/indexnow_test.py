@@ -53,15 +53,17 @@ class IndexNow(unittest.TestCase):
         indexnow.main()
         self.assertEqual(self.send.call_count, 3)
 
-    def test_only_ru_tomorrow(self):
+    def test_only_ru_pilot_periods(self):
         target = ROOT + "/ru/weather/melitopol-701404/tomorrow/"
-        urls = [target, URL + "tomorrow/", target.replace("tomorrow/", "7-days/")]
+        valid = [target.replace("tomorrow/", slug + "/") for slug in
+                 ("tomorrow", "day-after-tomorrow", "7-days", "10-days", "14-days", "30-days")]
+        urls = valid + [URL + "tomorrow/", URL + "7-days/", target.replace("tomorrow/", "8-days/")]
         self.responses[ROOT + "/sitemaps/en-1.xml"] = (
             '<urlset xmlns="' + indexnow.NS["s"] + '">' +
             ''.join(f'<url><loc>{url}</loc></url>' for url in urls) + '</urlset>')
         self.response.status = 200
         indexnow.main()
-        self.assertEqual(json.loads((self.state / "sent.json").read_text()), [target])
+        self.assertEqual(json.loads((self.state / "sent.json").read_text()), sorted(valid))
 
     def test_429(self):
         self.send.side_effect = HTTPError(ROOT, 429, "", {"Retry-After": "7200"}, None)

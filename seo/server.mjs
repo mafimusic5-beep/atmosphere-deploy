@@ -12,7 +12,7 @@ import {
 } from './core.mjs';
 import { russianOverview } from './overview.mjs';
 import { publicationPlan } from './publication.mjs';
-import { pilot, tomorrowData, nearestPilot, localDay } from './tomorrow.mjs';
+import { pilot, availablePeriods, requestedPeriod, nearestPilot, localDay } from './pilot-periods.mjs';
 import { parsePeriodRedirect } from './periods.mjs';
 import { openCache } from './forecast-cache.mjs';
 import { disambiguate, qualifiedPlaces } from './localities.mjs';
@@ -121,45 +121,71 @@ const pilotById = new Map(pilotCities.map(p => [p.id, p]));
 function inPilot(place, lang) {
   return lang === 'ru' && pilot.has(place.id) && plan.rank(place.rank) <= indexLimit;
 }
-// Only retain validation metadata for the ten pilots. Check publication,
-// the live SQLite version and the city's calendar even on a hit.
+// Keep one decoded forecast and its validated slices per pilot city. Recheck
+// both SQLite versions and the local day before sharing it across routes.
 const verified = new Map();
-function hasTomorrow(place) {
-  if (!inPilot(place, 'ru')) return false;
+function pilotSnapshot(place, forecast) {
+  if (!inPilot(place, 'ru')) return;
   const stamp = cache.publishedVersion(place);
-  if (!stamp) return false;
+  if (!stamp) return;
   const prior = verified.get(place.id);
-  if (prior?.at === stamp.at && prior.expires === stamp.expires && prior.today === localDay(prior.zone)) return true;
-  const forecast = cache.cached(place);
-  if (!tomorrowData(forecast)) return false;
-  verified.set(place.id, {at:forecast.at, expires:forecast.expires,
-    today:forecast.data.daily.time[0], zone:forecast.data.timezone});
-  return true;
+  if (prior && prior.at === stamp.at && prior.expires === stamp.expires &&
+      prior.longAt === stamp.longAt && prior.longExpires === stamp.longExpires &&
+      prior.today === localDay(prior.zone)) return prior;
+  const short = forecast ?? cache.cached(place);
+  if (!short || short.at !== stamp.at || short.expires !== stamp.expires) return;
+  const extended = stamp.longAt == null ? null : cache.cachedSeasonal(place);
+  const periods = availablePeriods(short, extended);
+  const base = pathFor(place,'ru');
+  const snapshot = {...stamp, periods, forecast:short, urls:[...periods.keys()].map(slug => base + slug),
+    today:short.data.daily.time[0], zone:short.data.timezone};
+  verified.set(place.id, snapshot);
+  return snapshot;
 }
 
-// The catalogue is immutable for the life of this process. Fetch only slug
-// fields in publication order, without one region join per city. Recheck
-// membership and pilot readiness before reusing the last XML document.
+// Hold at most one shard (up to four translations). cache.shard changes
+// identity on SQLite writes, cohort changes or expiry of a published member.
 const mapPlaces = db.prepare(`SELECT p.id,p.ascii_name,p.name
   FROM json_each(?) j JOIN places p ON p.id=j.value WHERE p.rank IS NOT NULL ORDER BY j.key`);
 let lastMap;
 function cityMap(lang, shard) {
   const members = cache.shard(shard, indexLimit);
   if (!members.length) return null;
-  const ids = [], extra = [];
-  for (const {id} of members) {
-    ids.push(id);
-    const place = lang === 'ru' && pilotById.get(id);
-    if (place && hasTomorrow(place)) extra.push(pathFor(place,'ru') + 'tomorrow/');
+  if (lastMap?.members !== members) {
+    const key = JSON.stringify(members.map(row => row.id));
+    if (lastMap?.key !== key) {
+      const candidates = [];
+      for (const {id} of members) {
+        const place = pilotById.get(id);
+        if (place) candidates.push(place);
+      }
+      lastMap = {key, candidates, xml:new Map()};
+    }
+    lastMap.members = members;
+    lastMap.until = 0;
   }
-  const key = JSON.stringify(ids);
-  const periods = extra.join(',');
-  if (lastMap?.lang === lang && lastMap.key === key && lastMap.periods === periods) return lastMap.xml;
-  const rows = mapPlaces.all(key);
-  if (!rows.length) return null;
-  const xml = sitemap(rows,lang,extra);
-  lastMap = {lang,key,periods,xml};
-  return xml;
+  const now = Date.now();
+  if (lang === 'ru' && now >= lastMap.until) {
+    const extra = [];
+    // The pilot zones change calendar date on a UTC minute boundary.
+    // Recheck earlier if either forecast expires, even during sitemap grace.
+    let until = now - now % 60000 + 60000;
+    for (const place of lastMap.candidates) {
+      const snapshot = pilotSnapshot(place);
+      if (!snapshot) continue;
+      extra.push(...snapshot.urls);
+      until = Math.min(until, snapshot.expires, snapshot.longExpires ?? Infinity);
+    }
+    if (lastMap.extra?.join(',') !== extra.join(',')) lastMap.xml.delete('ru');
+    lastMap.extra = extra;
+    lastMap.until = until;
+  }
+  if (!lastMap.xml.has(lang)) {
+    const rows = mapPlaces.all(lastMap.key);
+    if (!rows.length) return null;
+    lastMap.xml.set(lang, sitemap(rows,lang,lang === 'ru' ? lastMap.extra : []));
+  }
+  return lastMap.xml.get(lang);
 }
 
 function homePage() {
@@ -404,9 +430,8 @@ const server = createServer(async (req, res) => {
     }
     // Keep legacy redirects for all periods and locales outside the active pilot.
     const period = parsePeriodRedirect(path, url.searchParams);
-    const tomorrow = period?.id && period.filters.get('dayOffset') === '1' &&
-      period.lang === 'ru' && pilot.has(period.id) && getPlace(period.id);
-    const landing = tomorrow && inPilot(tomorrow, period.lang);
+    const candidate = period?.id && period.lang === 'ru' && pilotById.get(period.id);
+    const landing = candidate && inPilot(candidate, period.lang) && requestedPeriod(period.filters);
     if (period && !landing) {
       const {id, lang, filters, query} = period;
       const place = id ? getPlace(id) : null;
@@ -418,16 +443,35 @@ const server = createServer(async (req, res) => {
     }
     const route = landing ? period : parsePath(path);
     if (route) {
-      const place = landing ? tomorrow : getPlace(route.id);
+      const place = landing ? candidate : getPlace(route.id);
       if (!place) return send(req, res, 404, TXT, 'Not found', noindex);
-      const canonical = pathFor(place, route.lang) + (landing ? 'tomorrow/' : '');
-      if (path !== canonical) return send(req, res, 301, TXT, 'Moved', { Location:canonical + url.search });
-      const forecast = landing && req.method === 'HEAD' ? cache.cached(place) : await cache.get(place);
+      const base = pathFor(place, route.lang);
+      const canonical = base + (landing?.slug ?? '');
+      if (path !== canonical || (landing && url.searchParams.has('days'))) {
+        const query = landing ? period.query : url.searchParams;
+        if (landing) query.delete('days');
+        return send(req, res, 301, TXT, 'Moved', {Location:canonical + (query.size ? '?' + query : '')});
+      }
+      // A crawler must never initiate an EC46 fetch. Until a complete cached
+      // run exists, keep the old inline 30-day view reachable without a 301.
+      const seasonal = landing?.days === 30;
+      const pilotRoute = inPilot(place,route.lang);
+      const snapshot = pilotRoute && pilotSnapshot(place);
+      const readOnly = seasonal || (landing && req.method === 'HEAD');
+      const forecast = snapshot?.forecast ?? (readOnly ? cache.cached(place) : await cache.get(place));
       const fresh = forecast?.expires > Date.now() ? forecast : null;
       const eligible = INDEX_LANGS.includes(route.lang) && plan.rank(place.rank) <= indexLimit && (fresh || cache.recentlyReady(place.id));
-      const day = inPilot(place,route.lang) && tomorrowData(fresh);
-      if (landing && !day) return send(req,res,503,TXT,'Temporarily unavailable',retry);
-      const context = day ? {day, landing, nearby:nearestPilot(place,pilotCities,hasTomorrow)} : null;
+      const periods = fresh && pilotRoute && (snapshot ?? pilotSnapshot(place,fresh))?.periods;
+      const active = landing && periods?.get(landing.slug);
+      if (seasonal && !active) {
+        const query = period.query.size ? '?' + period.query : '';
+        return send(req,res,302,TXT,'Temporary redirect',{Location:base + query + '#days=30'});
+      }
+      if (landing && !active) return send(req,res,503,TXT,'Temporarily unavailable',retry);
+      const context = periods?.size ? {periods, active, nearby:nearestPilot(place,pilotCities,other => {
+        const available = pilotSnapshot(other)?.periods;
+        return active ? available?.has(active.slug) : available?.size;
+      })} : null;
       const related = fresh && eligible && /^[A-Z]{2}$/.test(place.country) ?
         getPlaces(cache.regional(place.country, 0, indexLimit, 7)).filter(item => item.id !== place.id).slice(0,6) : [];
       const body = renderPage(templates, place, route.lang, fresh, eligible, related, context)

@@ -32,13 +32,22 @@ curl -fsS http://127.0.0.1:8787/sitemap.xml
 - `robots.txt` объявляет `/sitemap.xml`. Карта содержит главную и отдельные XML-файлы по языку и диапазонам рангов, по 10 000 городов на файл. В них попадают страницы текущей группы, для которых Meteofact уже получил прогноз. Ранее открытая страница остаётся в карте до 15 минут после истечения кэша. При сбое она отвечает 503 с Retry-After и исключается из карты при более длительном сбое. Просроченный прогноз не выводится. Каталог по странам связывает актуальные страницы обычными HTML-ссылками.
 - Бесплатный API доступен для некоммерческого использования. Полная база обеспечивает поиск и адреса всех действующих мест. Постоянное обновление и индексация миллионов прогнозов потребуют другой ёмкости API или собственного экземпляра Open-Meteo. См. [условия API](https://open-meteo.com/en/terms) и [расчёт вызовов](https://open-meteo.com/en/pricing).
 
-## Пилот прогноза на завтра
+## Пилот страниц прогноза по периодам
 
-Только для десяти GeoNames ID из `seo/tomorrow.mjs` предусмотрен самостоятельный адрес `/ru/weather/{slug}-{id}/tomorrow/`. Ограничения ранга и очереди сохраняются. Дополнительные URL в русской карте не расходуют места городов. Для публикации нужны свежие данные на следующий местный день. При неполном прогнозе страница временно отвечает 503 с Retry-After и исключается из карты. Основной прогноз сохраняет прежний льготный период.
+Самостоятельные страницы есть только у десяти GeoNames ID из `seo/pilot-periods.mjs`, когда город допущен очередью и есть свежие данные. К адресу `/ru/weather/{slug}-{id}/` добавляется один из следующих суффиксов.
 
-Вкладки «Сегодня» и «Завтра» связывают два документа. При включённом JavaScript обычный клик сохраняет мгновенное переключение. Переводы открываются через исходный локализованный прогноз с фильтром дня. Отдельных hreflang для одноязычного пилота нет. Географические ссылки ведут максимум в два ближайших доступных города пилота в радиусе 1100 км. Для этих ссылок сервер только читает кэш.
+| Суффикс | Серверный прогноз | Фильтр в интерфейсе |
+| --- | --- | --- |
+| `tomorrow/` | Часы следующего местного дня | `dayOffset=1` |
+| `day-after-tomorrow/` | Часы послезавтра | `dayOffset=2` |
+| `7-days/`, `10-days/`, `14-days/` | Ровно указанное число дней с сегодняшнего дня, экстремумы температуры и осадки | `days=7`, `days=10`, `days=14` |
+| `30-days/` | 14 обычных дней и 16 ориентировочных дней ECMWF EC46 | `days=30` |
 
-В отчёте `node seo/ops/quota-report.mjs` сравните floor, ceiling, storedCohort, cohort, lastCohortCheck, backgroundEnabled и indexedFreshCities под настройками службы. Считайте города по основным URL, исключая суффикс /tomorrow/. Внешний IndexNow-помощник устанавливается отдельно, см. `seo/ops/README.md`.
+При неполной почасовой или обычной суточной серии страница временно отвечает 503 с Retry-After и noindex. Для 30 дней обязательно полное покрытие дат двумя свежими сериями. Долгосрочный прогноз представляет среднее по ансамблю, осадки указаны в мм. Дополнительную модель запрашивает только прежний пользовательский механизм расширенного прогноза. Если данных пока нет, адрес временно перенаправляет на городской прогноз с `#days=30` (302). Нового фонового опроса нет. Доля доступных страниц на 30 дней может меняться в течение суток.
+
+В sitemap и ссылках видны только готовые периоды. Ранг и льготный период основного прогноза сохраняются. Дополнительные URL не расходуют места городов. Для десяти готовых городов добавляется до 50 URL сверх пилота «Завтра». При сверке с `node seo/ops/quota-report.mjs` считайте только исходные городские URL. IndexNow устанавливается отдельно, см. `seo/ops/README.md`.
+
+Вкладки и блок «Прогноз по дням» содержат обычные ссылки. Клик по вкладке при работающем JavaScript сохраняет мгновенное переключение. Географические ссылки ведут максимум в два ближайших доступных города пилота в радиусе 1100 км, с тем же периодом. Переводы открываются через исходный локализованный прогноз с фильтром. Для одноязычного пилота hreflang отсутствует.
 
 ## Распознавание запросов
 
@@ -77,21 +86,14 @@ node seo/test/integration.mjs
 
 Для Search Console, Яндекс Вебмастера и Bing Webmaster Tools подходит подтверждение через DNS. Для файлового подтверждения положите выданный платформой файл `google*.html`, `yandex_*.html` или `BingSiteAuth.xml` в читаемый сервисом каталог `$MF_DATA/verification/`. После проверки публичных ответов и подтверждения владения отправьте `https://meteofact.ru/sitemap.xml` в каждую панель.
 
-### Forecast periods on one canonical page
+### Inline forecast periods
 
-The root and existing city forecast pages share a single inline period selector.
-The 7, 14 and 30 day presets and the 1–46 day selector update the displayed rows
-without navigation or creating additional HTML pages. The ordinary 14-day forecast
-remains server-rendered, and the SEO title/description mention popular periods.
-Search phrases containing a duration return the ordinary city URL and a days field;
-the client uses it to select the requested horizon.
-
-Former period URLs permanently redirect to the city canonical. No period URLs are
-included in sitemap files. The first 14 days reuse the standard cache. The
-/api/forecast/extended endpoint loads ECMWF EC46 on demand, with a noindex header.
-Long-range values are approximate regional ensemble means, with precipitation
-in mm rather than probability. Missing dates are never fabricated, and the short
-forecast remains available if the extended provider fails.
+Search keeps the city URL and returns the original intent fields. The selector
+supports 1–46 days. A pilot URL initializes the same controls on first paint.
+Explicit search fragments still take priority. Other cities, languages and
+unsupported pilot durations keep the permanent redirects to inline views.
+The first 14 days reuse the standard cache. The noindex
+`/api/forecast/extended` endpoint loads ECMWF EC46 on demand.
 
 The shared compressed SQLite cache coalesces long forecasts per location.
 Long calls consume four weighted units and have a separate limit of 10/hour,

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { gzipSync, gunzipSync } from 'node:zlib';
-import { tomorrowData } from '../tomorrow.mjs';
+import { availablePeriods } from '../pilot-periods.mjs';
+import { testPeriods } from './pilot-periods.mjs';
 
 const cities = [
   [701404,'Melitopol','Мелитополь','UA',46.85,35.38,'Europe/Kyiv',2],
@@ -67,8 +68,8 @@ export async function testTomorrow({dir, start, stop, get, at, countCalls}) {
   for (const values of unique) assert.equal(values.size,10);
   const map = async lang => (await get('/sitemaps/'+lang+'-1.xml')).text();
   const ru = await map('ru');
-  assert.equal(ru.match(/<loc>/g).length,20);
-  assert.equal(ru.match(/tomorrow\//g).length,10);
+  assert.equal(ru.match(/<loc>/g).length,60);
+  assert.equal(ru.match(/\/tomorrow\//g).length,10);
   for (const lang of ['en','de','nl']) assert.doesNotMatch(await map(lang),/tomorrow/);
   for (const path of paths) {
     const text = await (await get(path+'tomorrow/')).text();
@@ -108,9 +109,10 @@ export async function testTomorrow({dir, start, stop, get, at, countCalls}) {
   } finally {
     weather.close();
   }
+  await testPeriods({dir,paths,get,at,initial,countCalls,map,cities});
   const cached = await (await get('/api/forecast?id=701404')).json();
   cached.data.hourly.temperature_2m[30]=null;
-  assert.equal(tomorrowData(cached,initial),null);
+  assert.ok(!availablePeriods(cached,null,initial).has('tomorrow/'));
   // The provider may emit a 23-hour or 25-hour local day at a DST boundary.
   for (const [today,day,offset,labels] of [
     ['2027-03-27','2027-03-28',1,[0,1,3]],
@@ -121,9 +123,9 @@ export async function testTomorrow({dir, start, stop, get, at, countCalls}) {
     const data = {timezone:'Europe/Berlin',utc_offset_seconds:offset*3600,daily:{time:[today,day]},
       hourly:{time,temperature_2m:hours,wind_speed_10m:hours,precipitation_probability:hours}};
     const forecast = {data,expires:Date.parse(day)};
-    assert.equal(tomorrowData(forecast,Date.parse(today)).end,hours.length);
+    assert.equal(availablePeriods(forecast,null,Date.parse(today)).get('tomorrow/').day.end,hours.length);
     time[5] = time[4];
-    assert.equal(tomorrowData(forecast,Date.parse(today)),null);
+    assert.ok(!availablePeriods(forecast,null,Date.parse(today)).has('tomorrow/'));
   }
   for (const offset of [3,2,1,0]) {
     const boundary = midnight-offset*3600000;
@@ -135,6 +137,12 @@ export async function testTomorrow({dir, start, stop, get, at, countCalls}) {
         const date = delta<0 ? '2026-12-31' : '2027-01-01';
         assert.ok(body.includes('class="hour-time" datetime="'+date+'T00:00"'),paths[i]+date);
         assert.ok(body.includes('class="hour-time" datetime="'+date+'T23:00"'));
+        const next = delta < 0 ? '2027-01-01' : '2027-01-02';
+        const after = await (await get(paths[i]+'day-after-tomorrow/')).text();
+        assert.ok(after.includes('class="hour-time" datetime="'+next+'T00:00"'));
+        const week = await (await get(paths[i]+'7-days/')).text();
+        assert.ok(week.includes('<time datetime="'+(delta<0?'2026-12-30':'2026-12-31')+'">Сегодня'));
+        if (delta>0) assert.ok(!(await map('ru')).includes(paths[i]+'30-days/'));
       }
     }
   }
@@ -142,6 +150,11 @@ export async function testTomorrow({dir, start, stop, get, at, countCalls}) {
   await start({...settings,MF_INDEX_LIMIT:'1',MF_INDEX_MAX:'1'});
   const excluded = await get(paths[1]+'tomorrow/',{redirect:'manual'});
   assert.equal(excluded.headers.get('location'),paths[1]+'#dayOffset=1');
+  for (const slug of ['day-after-tomorrow/','7-days/','10-days/','14-days/','30-days/']) {
+    const res = await get(paths[1]+slug,{redirect:'manual'});
+    assert.equal(res.status,301);
+    assert.equal(res.headers.get('location'),paths[1]+(slug.startsWith('day')?'#dayOffset=2':'#days='+parseInt(slug)));
+  }
   assert.doesNotMatch(await map('ru'),/moscow/);
   assert.doesNotMatch(await (await get(paths[0]+'tomorrow/')).text(),/href="[^"]+moscow/);
   console.log('Passed ten RU tomorrow routes, local year rollover, links, cache and cohort gate');

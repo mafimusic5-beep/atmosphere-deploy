@@ -27,8 +27,8 @@ function updateCityClock(){
   dateEl.hidden=!zone||clockFormat(zone,'day').format(now)===clockFormat(undefined,'day').format(now);
   if(!dateEl.hidden)dateEl.textContent=clockFormat(zone,'date').format(now);
   // Reuse the minute tick. One refresh per expired forecast, only in a visible
-  // tomorrow tab when the city's calendar day has actually changed.
-  if(window.mfPage?.tomorrow && data && zone && !document.hidden && navigator.onLine!==false &&
+  // period tab when the city's calendar day has actually changed.
+  if((window.mfPage?.dayOffset || window.mfPage?.days) && data && zone && !document.hidden && navigator.onLine!==false &&
      !$('refresh').disabled && forecastExpires<=now.getTime() && rolloverAttempt!==loadedAt &&
      clockFormat(zone,'day').format(loadedAt)!==clockFormat(zone,'day').format(now)){
     rolloverAttempt=loadedAt;

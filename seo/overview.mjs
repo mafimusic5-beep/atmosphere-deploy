@@ -22,3 +22,20 @@ export function russianOverview({daily, hourly}) {
   lines.push('В прогнозе на 30 дней значения с 15-го дня ориентировочные. Они загружаются при выборе периода.');
   return lines;
 }
+
+// Compare like units only. EC46 totals (mm) cannot be ranked as probabilities.
+export function rangeOverview(rows) {
+  const low = rows.reduce((a,b) => a.min <= b.min ? a : b);
+  const high = rows.reduce((a,b) => a.max >= b.max ? a : b);
+  const near = rows.filter(r => !r.extended);
+  const wet = near.reduce((a,b) => a.rain >= b.rain ? a : b);
+  const scope = near.length === rows.length ? '' : ' в первые ' + near.length + ' дней';
+  return [
+    'С ' + formatDay(rows[0].date) + ' по ' + formatDay(rows.at(-1).date) +
+      ' температура от ' + Math.round(low.min) + ' °C (' + formatDay(low.date) + ') до ' +
+      Math.round(high.max) + ' °C (' + formatDay(high.date) + ').',
+    wet.rain > 0 ? 'Наибольшая вероятность осадков' + scope + ' — ' +
+      Math.round(wet.rain) + '% (' + formatDay(wet.date) + ').' :
+      'Осадков' + scope + ' не ожидается.',
+  ];
+}
