@@ -233,7 +233,9 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
   // The actual dynamic loader must use exactly the same content hash as preload.
   assert.deepEqual([...shell.matchAll(/\/app\.js\?v=[a-zA-Z0-9_-]+/g)].map(m=>m[0]),[assetPath,assetPath]);
   assert.equal((await get('/app.js?v=city-seo-seasonal1')).headers.get('cache-control'),'no-cache');
+  assert.doesNotMatch(shell, /mf-seasonal-theme|mf-winter-cap|mf-snow-particles|data-mf-season|data-mf-snow/);
   const asset = await get(assetPath);
+  assert.doesNotMatch(await asset.clone().text(), /mfApplySeason|mfIsWinter|mfIsSnow|mfSeason|mfSnow/);
   assert.match(asset.headers.get('cache-control'), /immutable/);
   assert.equal((await get(assetPath,{headers:{'If-None-Match':asset.headers.get('etag')}})).status, 304);
   assert.equal((await get('/sw.js')).headers.get('cache-control'), 'no-cache');
@@ -255,6 +257,7 @@ with zipfile.ZipFile(out/"names.zip","w") as archive:
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('x-robots-tag'), ['ru','en','de','nl'].includes(lang)?null:'noindex, follow');
     const html = await response.text();
+    assert.doesNotMatch(html, /mf-seasonal-theme|mf-winter-cap|mf-snow-particles|data-mf-season|data-mf-snow/);
     assert.match(html, new RegExp('<html lang="' + lang + '">'));
     assert.ok(html.includes('<link rel="canonical" href="https://meteofact.ru' + path + '">'));
     assert.equal((html.match(/hreflang=/g) || []).length, ['ru','en','de','nl'].includes(lang)?5:0);
